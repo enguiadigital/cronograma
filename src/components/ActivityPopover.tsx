@@ -14,7 +14,10 @@ import { TooltipButton } from './Tooltip'
 export type ActivityFormValues = TimeRange & {
   typeId: string
   description: string
-  /** Só ao criar: todos os dias escolhidos (uma atividade igual em cada; `day` é um deles). */
+  /**
+   * Todos os dias escolhidos (`day` é um deles). Ao criar: uma atividade igual em cada. Ao editar: a atividade vai
+   * para `day` e os demais dias recebem uma cópia.
+   */
   days?: DayIndex[]
 }
 
@@ -34,7 +37,7 @@ type Props = {
   onClose: () => void
   /** Elemento da grade ao qual o popover se ancora (a atividade, ou o bloco provisório ao criar). */
   getAnchor: () => Element | null
-  /** Avisa mudanças de dia/horário (para os blocos provisórios acompanharem ao criar); `days` = todos os dias. */
+  /** Avisa mudanças de dia/horário (para os blocos provisórios acompanharem); `days` = todos os dias. */
   onRangeChange?: (range: TimeRange, days: DayIndex[]) => void
   /** Salva as categorias editadas na tela "Categorias" do próprio popover (botão ⚙ ao lado da categoria). */
   onSaveTypes: (types: ActivityType[]) => void
@@ -83,9 +86,8 @@ export function ActivityPopover({
     if (selectTypeId) setValues((v) => ({ ...v, typeId: selectTypeId }))
   }
 
-  /** Ao criar dá para escolher vários dias (uma atividade em cada); ao editar, um só. */
-  const multiDay = mode === 'create'
-  const [createDays, setCreateDays] = useState<DayIndex[]>(() => [initial.day])
+  /** Vários dias podem ser escolhidos (ao criar, uma atividade em cada; ao editar, cópias nos dias extras). */
+  const [selectedDays, setSelectedDays] = useState<DayIndex[]>(() => [initial.day])
   // Novo período escolhido na grade: atualiza dia(s), início e fim, mantendo categoria e descrição.
   const [lastPicked, setLastPicked] = useState(pickedRange)
   if (pickedRange !== lastPicked) {
@@ -93,20 +95,19 @@ export function ActivityPopover({
     if (pickedRange) {
       const { day, startMinutes, endMinutes } = pickedRange
       setValues((v) => ({ ...v, day, startMinutes, endMinutes }))
-      setCreateDays(pickedRange.days)
+      setSelectedDays(pickedRange.days)
     }
   }
-  const days = multiDay ? createDays : [values.day]
+  const days = selectedDays
   const toggleDay = (d: DayIndex) => {
-    if (!multiDay) return set('day', d)
-    if (createDays.includes(d)) {
-      if (createDays.length === 1) return // pelo menos um dia
-      const next = createDays.filter((x) => x !== d)
-      setCreateDays(next)
-      // O dia "principal" (onde fica o bloco provisório ao qual o popover se ancora) saiu: passa para outro.
+    if (selectedDays.includes(d)) {
+      if (selectedDays.length === 1) return // pelo menos um dia
+      const next = selectedDays.filter((x) => x !== d)
+      setSelectedDays(next)
+      // O dia "principal" (o bloco provisório ao criar, ou para onde vai a atividade ao editar) saiu: passa para outro.
       if (values.day === d) set('day', next[0])
     } else {
-      setCreateDays([...createDays, d].sort((a, b) => a - b))
+      setSelectedDays([...selectedDays, d].sort((a, b) => a - b))
     }
   }
 
@@ -184,7 +185,7 @@ export function ActivityPopover({
 
   const submit = () => {
     if (canSave)
-      onSave({ ...values, typeId, description: values.description.trim(), ...(multiDay ? { days: createDays } : {}) })
+      onSave({ ...values, typeId, description: values.description.trim(), days: selectedDays })
   }
 
   const label = mode === 'create' ? 'Nova atividade' : 'Editar atividade'
@@ -268,11 +269,10 @@ export function ActivityPopover({
       </div>
 
       {/*
-          Dia: bolinhas, uma por dia da grade. Ao criar, várias podem ser marcadas (caixas de seleção); ao editar,
-          é um grupo de opções (setas ←/→ trocam o dia).
+          Dia: bolinhas, uma por dia da grade; várias podem ser marcadas (caixas de seleção).
         */}
       <fieldset>
-        <legend className="sr-only">{multiDay ? 'Dias (um ou mais)' : 'Dia'}</legend>
+        <legend className="sr-only">Dias (um ou mais)</legend>
         <div className="flex flex-wrap gap-1.5">
           {dayOptions.map((d) => {
             const checked = days.includes(d)
@@ -290,7 +290,7 @@ export function ActivityPopover({
                 )}
               >
                 <input
-                  type={multiDay ? 'checkbox' : 'radio'}
+                  type="checkbox"
                   name="activity-day"
                   className="sr-only"
                   value={d}

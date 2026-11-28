@@ -54,7 +54,13 @@ type EditorState =
       /** bloco provisório arrastado: o formulário passa a usar este período e dias (novo objeto a cada arraste) */
       picked?: TimeRange & { days: DayIndex[] }
     }
-  | { mode: 'edit'; activityId: string }
+  | {
+      mode: 'edit'
+      activityId: string
+      /** dia/horário atual do formulário e todos os dias escolhidos (dias extras = cópias, com prévia na grade) */
+      range?: TimeRange
+      days?: DayIndex[]
+    }
   | null
 /** Modal de configurações aberto (na aba indicada) ou fechado. */
 type Dialog = 'settings' | null
@@ -533,6 +539,29 @@ export default function App() {
       notify(`${created.length} atividades criadas.`)
       return
     }
+    // Edição com vários dias: a atividade vai para o dia principal e cada dia extra recebe uma cópia (um passo de desfazer).
+    if (editingActivity && values.days && values.days.length > 1) {
+      const updated: Activity = {
+        id: editingActivity.id,
+        agendaId: editingActivity.agendaId,
+        typeId: values.typeId,
+        day: values.day,
+        startMinutes: values.startMinutes,
+        endMinutes: values.endMinutes,
+        ...(values.description ? { description: values.description } : {}),
+      }
+      const copies: Activity[] = values.days
+        .filter((day) => day !== values.day)
+        .map((day) => ({ ...updated, id: createId(), day }))
+      apply((d) => {
+        const next = ops.upsertActivity(d, updated)
+        return { ...next, activities: [...next.activities, ...copies] }
+      })
+      selectOnly([updated.id, ...copies.map((a) => a.id)])
+      setEditor(null)
+      notify(copies.length === 1 ? 'Atividade salva e copiada para mais 1 dia.' : `Atividade salva e copiada para mais ${copies.length} dias.`)
+      return
+    }
     const activity: Activity = {
       id: editingActivity?.id ?? createId(),
       agendaId,
@@ -776,10 +805,8 @@ export default function App() {
         onCreateType={createActivityType}
         selectTypeId={typeToSelect}
         pickedRange={editor.mode === 'create' ? editor.picked : undefined}
-        onRangeChange={
-          editor.mode === 'create'
-            ? (range, days) => setEditor((e) => (e?.mode === 'create' ? { ...e, range, days } : e))
-            : undefined
+        onRangeChange={(range, days) =>
+          setEditor((e) => (e && e.mode === editor.mode ? { ...e, range, days } : e))
         }
       />
     )
@@ -1109,6 +1136,11 @@ export default function App() {
                         draft={editor?.mode === 'create' ? editor.range : cellSelection}
                         draftDays={editor?.mode === 'create' ? editor.days : undefined}
                         editingId={editor?.mode === 'edit' ? editor.activityId : undefined}
+                        editCopies={
+                          editor?.mode === 'edit' && editor.range && editor.days
+                            ? { range: editor.range, days: editor.days }
+                            : undefined
+                        }
                         onDraftAdd={
                           editor?.mode !== 'create' && cellSelection ? () => openCreate(cellSelection) : undefined
                         }

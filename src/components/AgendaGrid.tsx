@@ -46,6 +46,8 @@ type Props = {
   onDraftAdd?: () => void
   /** Atividade com o popover de edição aberto (o botão ✎ dela some). */
   editingId?: string
+  /** Editando com vários dias: período do formulário e dias escolhidos (prévia nos dias fora do dia atual da atividade). */
+  editCopies?: { range: TimeRange; days: DayIndex[] }
   /** Recebe uma função que diz qual célula (dia e horário) está num ponto da tela, ou null fora da grade. */
   cellLocatorRef?: RefObject<CellLocator | null>
   /** Clique no cabeçalho de um dia. `additive` = Ctrl/⌘ pressionado. */
@@ -91,6 +93,7 @@ export function AgendaGrid({
   draftDays,
   onDraftAdd,
   editingId,
+  editCopies,
   cellLocatorRef,
   onDayHeaderClick,
   focusedDays = NO_DAYS,
@@ -364,6 +367,22 @@ export function AgendaGrid({
                     color={undefined}
                   />
                 )}
+
+                {/* Editando com vários dias: prévia de onde a atividade e as cópias vão ficar (fora do dia atual dela). */}
+                {editCopies &&
+                  !preview &&
+                  editCopies.days.length > 1 &&
+                  editCopies.days.includes(day) &&
+                  !activities.some((a) => a.id === editingId && a.day === day) && (
+                    <ActivityGhost
+                      range={{ ...editCopies.range, day }}
+                      valid={
+                        validateActivity(activities, { ...editCopies.range, day, agendaId }, editingId, settings) === null
+                      }
+                      dayStart={startMinutes}
+                      color={undefined}
+                    />
+                  )}
 
                 {preview && preview.day === day && (
                   <ActivityGhost

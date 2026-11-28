@@ -2,6 +2,15 @@
 
 @layer base {
   /*
+   * Sem zoom no celular: nada de toque duplo para ampliar (a pinça e o zoom ao focar campos saem pelo viewport).
+   * Em todos os elementos porque `touch-action` não é herdado e áreas com rolagem própria não olham os ancestrais;
+   * por estar na camada base, utilitários como `touch-none` continuam valendo.
+   */
+  * {
+    touch-action: manipulation;
+  }
+
+  /*
    * `.theme-neutral` volta às cores padrão (fundo branco, divisórias e textos cinza) dentro de um trecho da página,
    * mesmo com uma cor de cronograma escolhida: grade da agenda, menus suspensos, popovers e modais.
    */
