@@ -17,14 +17,14 @@ describe('parseAppData', () => {
 
   it('rejeita referências inexistentes e horários inválidos', () => {
     const data = createDefaultData()
-    expect(() => parseAppData({ ...data, activities: [{ ...data.activities[0], typeId: 'x' }] })).toThrow(/categoria inexistente/)
+    expect(() => parseAppData({ ...data, activities: [{ ...data.activities[0], categoryId: 'x' }] })).toThrow(/categoria inexistente/)
     expect(() => parseAppData({ ...data, activities: [{ ...data.activities[0], endMinutes: 1290 }] })).toThrow(/fora/)
     expect(() => parseAppData({ ...data, activities: [{ ...data.activities[0], day: 7 }] })).toThrow(/dia inválido/)
   })
 
   it('aceita a cor do cronograma (família do Tailwind) e ignora valores inválidos', () => {
     const data = createDefaultData()
-    const sch = (extra: object) => parseRootData({ schedules: [{ id: 'w', name: 'Escola', data, ...extra }] }).schedules[0]
+    const sch = (extra: object) => parseRootData({ schedules: [{ id: 's', name: 'Escola', data, ...extra }] }).schedules[0]
     expect(sch({ color: 'blue' })).toMatchObject({ color: 'blue' })
     expect(sch({ color: '#EFF6FF' })).not.toHaveProperty('color')
     expect(sch({ color: 'azul' })).not.toHaveProperty('color')
@@ -32,7 +32,7 @@ describe('parseAppData', () => {
 
   it('rejeita estrutura inválida', () => {
     expect(() => parseAppData(null)).toThrow()
-    expect(() => parseAppData({ agendas: [] })).toThrow(/activityTypes/)
+    expect(() => parseAppData({ agendas: [] })).toThrow(/categories/)
   })
 })
 

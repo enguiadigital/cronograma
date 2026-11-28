@@ -7,7 +7,7 @@ import { cn } from '../lib/misc'
 import { lastPointerWasTouch } from '../lib/pointer'
 import { DAYS, DAY_SHORT, ROW_HEIGHT, STEP, cellAtOffset, formatMinutes, rowCount, todayIndex } from '../lib/time'
 import type { CSSProperties } from 'react'
-import type { DayIndex, ScheduleSettings, Activity, ActivityType, TimeRange } from '../types'
+import type { DayIndex, GridSettings, Activity, Category, TimeRange } from '../types'
 import { ActivityBlock, ActivityGhost } from './ActivityBlock'
 import { TooltipButton } from './Tooltip'
 
@@ -15,9 +15,9 @@ type Props = {
   agendaId: string
   /** Atividades da agenda selecionada. */
   activities: Activity[]
-  activityTypes: Map<string, ActivityType>
+  categories: Map<string, Category>
   /** Dias exibidos e período da grade. */
-  settings: ScheduleSettings
+  grid: GridSettings
   /** Atividades selecionadas (Ctrl/⌘+clique seleciona várias). */
   selectedIds: ReadonlySet<string>
   onCreate: (range: TimeRange, clicked: boolean) => void
@@ -75,8 +75,8 @@ const PRINT_GRID_HEIGHT = 780
 export function AgendaGrid({
   agendaId,
   activities,
-  activityTypes,
-  settings,
+  categories,
+  grid,
   selectedIds,
   onCreate,
   onCommit,
@@ -100,8 +100,8 @@ export function AgendaGrid({
   sidePanelOpen = false,
   onMarqueeSelect,
 }: Props) {
-  const { days, startMinutes } = settings
-  const rows = rowCount(settings)
+  const { days, startMinutes } = grid
+  const rows = rowCount(grid)
   const rowStarts = useMemo(() => Array.from({ length: rows }, (_, i) => startMinutes + i * STEP), [rows, startMinutes])
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -144,7 +144,7 @@ export function AgendaGrid({
         if (r && r.width > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
           return {
             day,
-            startMinutes: cellAtOffset(y - r.top, rowHeight, settings.startMinutes, settings.endMinutes),
+            startMinutes: cellAtOffset(y - r.top, rowHeight, grid.startMinutes, grid.endMinutes),
           }
         }
       }
@@ -158,7 +158,7 @@ export function AgendaGrid({
   const { preview, startCreate, startActivityDrag, startDraftDrag } = useGridDrag({
     agendaId,
     rowHeight,
-    settings,
+    grid,
     activities,
     getColumn,
     scrollContainer: scrollRef,
@@ -192,7 +192,7 @@ export function AgendaGrid({
         className="flex gap-1 overflow-x-auto px-3 pb-2 md:hidden print:hidden"
       >
         {days.map((day) => {
-          const count = activities.filter((s) => s.day === day).length
+          const count = activities.filter((a) => a.day === day).length
           return (
             <button
               key={day}
@@ -302,7 +302,7 @@ export function AgendaGrid({
                   if (e.ctrlKey) return // Ctrl+clique no macOS: não é botão direito
                   if (lastPointerWasTouch()) return // celular: segurar o dedo é para escolher um período
                   const offset = e.clientY - e.currentTarget.getBoundingClientRect().top
-                  const startMinutes = cellAtOffset(offset, rowHeight, settings.startMinutes, settings.endMinutes)
+                  const startMinutes = cellAtOffset(offset, rowHeight, grid.startMinutes, grid.endMinutes)
                   onCellContextMenu?.({ day, startMinutes }, e.clientX, e.clientY)
                 }}
                 className={cn(
@@ -327,12 +327,12 @@ export function AgendaGrid({
                 ))}
 
                 {activities
-                  .filter((s) => s.day === day)
+                  .filter((a) => a.day === day)
                   .map((activity) => (
                     <ActivityBlock
                       key={activity.id}
                       activity={activity}
-                      activityType={activityTypes.get(activity.typeId)}
+                      category={categories.get(activity.categoryId)}
                       dayStart={startMinutes}
                       selected={selectedIds.has(activity.id)}
                       controls={selectedIds.size === 1 && selectedIds.has(activity.id)}
@@ -362,7 +362,7 @@ export function AgendaGrid({
                 {draft && !preview && draft.day !== day && draftDays?.includes(day) && (
                   <ActivityGhost
                     range={{ ...draft, day }}
-                    valid={validateActivity(activities, { ...draft, day, agendaId }, undefined, settings) === null}
+                    valid={validateActivity(activities, { ...draft, day, agendaId }, undefined, grid) === null}
                     dayStart={startMinutes}
                     color={undefined}
                   />
@@ -377,7 +377,7 @@ export function AgendaGrid({
                     <ActivityGhost
                       range={{ ...editCopies.range, day }}
                       valid={
-                        validateActivity(activities, { ...editCopies.range, day, agendaId }, editingId, settings) === null
+                        validateActivity(activities, { ...editCopies.range, day, agendaId }, editingId, grid) === null
                       }
                       dayStart={startMinutes}
                       color={undefined}
@@ -389,7 +389,7 @@ export function AgendaGrid({
                     range={preview}
                     valid={preview.valid}
                     dayStart={startMinutes}
-                    color={preview.typeId ? activityTypes.get(preview.typeId)?.color : undefined}
+                    color={preview.categoryId ? categories.get(preview.categoryId)?.color : undefined}
                   />
                 )}
               </div>

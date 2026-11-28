@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS } from './time'
+import { DEFAULT_GRID } from './time'
 import type { AppData, Activity } from '../types'
-import { addActivityType, duplicateAgenda, minutesByType, removeAgenda, replaceActivityTypes } from './operations'
-import { ACTIVITY_TYPE_COLORS, nextActivityTypeColor } from './palette'
+import { addCategory, duplicateAgenda, minutesByCategory, removeAgenda, replaceCategories } from './operations'
+import { CATEGORY_COLORS, nextCategoryColor } from './palette'
 
-const activity = (id: string, agendaId: string, day: Activity['day'], start: number, end: number, typeId = 'aula'): Activity => ({
+const activity = (id: string, agendaId: string, day: Activity['day'], start: number, end: number, categoryId = 'atendimento'): Activity => ({
   id,
   agendaId,
-  typeId,
+  categoryId,
   day,
   startMinutes: start,
   endMinutes: end,
@@ -18,12 +18,12 @@ const base = (): AppData => ({
     { id: 't1', name: 'Ana' },
     { id: 't2', name: 'Bruno' },
   ],
-  activityTypes: [
-    { id: 'aula', name: 'Aula', color: '#2563eb' },
+  categories: [
+    { id: 'atendimento', name: 'Atendimento', color: '#2563eb' },
     { id: 'reuniao', name: 'Reunião', color: '#7c3aed' },
   ],
   activities: [activity('a', 't1', 0, 480, 540), activity('b', 't1', 0, 600, 660, 'reuniao'), activity('c', 't1', 2, 480, 510), activity('d', 't2', 1, 480, 540)],
-  settings: DEFAULT_SETTINGS,
+  grid: DEFAULT_GRID,
 })
 
 let n = 0
@@ -32,46 +32,46 @@ const genId = () => `new-${++n}`
 describe('duplicateAgenda', () => {
   it('substitui a agenda do destino por uma cópia', () => {
     const out = duplicateAgenda(base(), 't1', 't2', genId)
-    const t2 = out.activities.filter((s) => s.agendaId === 't2')
+    const t2 = out.activities.filter((a) => a.agendaId === 't2')
     expect(t2).toHaveLength(3)
-    expect(t2.some((s) => s.id === 'd')).toBe(false)
-    expect(new Set(t2.map((s) => s.id)).size).toBe(3)
-    expect(out.activities.filter((s) => s.agendaId === 't1')).toHaveLength(3)
+    expect(t2.some((a) => a.id === 'd')).toBe(false)
+    expect(new Set(t2.map((a) => a.id)).size).toBe(3)
+    expect(out.activities.filter((a) => a.agendaId === 't1')).toHaveLength(3)
   })
 })
 
 describe('remoções', () => {
   it('removeAgenda remove também as atividades', () => {
     const out = removeAgenda(base(), 't1')
-    expect(out.agendas.map((t) => t.id)).toEqual(['t2'])
-    expect(out.activities.map((s) => s.id)).toEqual(['d'])
+    expect(out.agendas.map((a) => a.id)).toEqual(['t2'])
+    expect(out.activities.map((a) => a.id)).toEqual(['d'])
   })
 
-  it('replaceActivityTypes remove atividades de tipos excluídos', () => {
-    const out = replaceActivityTypes(base(), [{ id: 'aula', name: 'Aula', color: '#000000' }])
-    expect(out.activities.some((s) => s.typeId === 'reuniao')).toBe(false)
+  it('replaceCategories remove atividades de categorias excluídas', () => {
+    const out = replaceCategories(base(), [{ id: 'atendimento', name: 'Atendimento', color: '#000000' }])
+    expect(out.activities.some((a) => a.categoryId === 'reuniao')).toBe(false)
   })
 })
 
-describe('minutesByType', () => {
-  it('soma minutos por tipo de uma agenda', () => {
-    const totals = minutesByType(base().activities, 't1')
-    expect(totals.get('aula')).toBe(90)
+describe('minutesByCategory', () => {
+  it('soma minutos por categoria de uma agenda', () => {
+    const totals = minutesByCategory(base().activities, 't1')
+    expect(totals.get('atendimento')).toBe(90)
     expect(totals.get('reuniao')).toBe(60)
   })
 })
 
-describe('addActivityType / nextActivityTypeColor', () => {
-  it('acrescenta o tipo ao fim sem mexer nas atividades', () => {
+describe('addCategory / nextCategoryColor', () => {
+  it('acrescenta a categoria ao fim sem mexer nas atividades', () => {
     const data = base()
-    const next = addActivityType(data, { id: 'novo', name: 'Plantão', color: '#fff000' })
-    expect(next.activityTypes.at(-1)).toEqual({ id: 'novo', name: 'Plantão', color: '#fff000' })
-    expect(next.activityTypes).toHaveLength(data.activityTypes.length + 1)
+    const next = addCategory(data, { id: 'novo', name: 'Plantão', color: '#fff000' })
+    expect(next.categories.at(-1)).toEqual({ id: 'novo', name: 'Plantão', color: '#fff000' })
+    expect(next.categories).toHaveLength(data.categories.length + 1)
     expect(next.activities).toBe(data.activities)
   })
 
   it('escolhe a primeira cor da paleta ainda não usada', () => {
-    expect(nextActivityTypeColor([])).toBe(ACTIVITY_TYPE_COLORS[0].hex)
-    expect(nextActivityTypeColor([{ color: ACTIVITY_TYPE_COLORS[0].hex }])).toBe(ACTIVITY_TYPE_COLORS[1].hex)
+    expect(nextCategoryColor([])).toBe(CATEGORY_COLORS[0].hex)
+    expect(nextCategoryColor([{ color: CATEGORY_COLORS[0].hex }])).toBe(CATEGORY_COLORS[1].hex)
   })
 })

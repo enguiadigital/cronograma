@@ -31,8 +31,7 @@ npm run lint       # oxlint
 No primeiro acesso não há nenhum cronograma: o app abre a tela "Novo cronograma" (nome, tema e grade);
 ao criar, o cronograma já vem com uma agenda vazia ("Minha agenda") e sem categorias (crie no campo Categoria da atividade).
 Para recomeçar do zero, limpe o localStorage do site.
-Os dados ficam na chave `cronograma:data:v4`; chaves de versões antigas do app (inclusive a v3, com "espaços de trabalho") são
-apagadas automaticamente.
+Os dados ficam na chave `cronograma:data`.
 
 ## Como usar
 
@@ -55,7 +54,7 @@ fica vermelha e, ao soltar, a alteração é revertida.
 
 **Regras:** as atividades ficam dentro do período configurado (padrão 08:00–21:00) e dos dias habilitados, sempre dentro de um único dia, em múltiplos de 30 minutos,
 e não podem se sobrepor no mesmo dia da mesma agenda (atividades que só se encostam, como 08:00–09:00 e
-09:00–10:00, são permitidos).
+09:00–10:00, são permitidas).
 
 **Layout:** à esquerda, uma barra lateral só com ícones: no topo, o quadrado do **cronograma** aberto; depois, uma bolinha por agenda (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na da agenda aberta, ou clique com o botão
 direito em qualquer uma, para abrir o menu de ações dela: Renomear, Duplicar, Imprimir e Excluir;
@@ -116,37 +115,37 @@ Modelo de dados (`src/types.ts`). Cada cronograma guarda um `AppData`; o localSt
 
 ```ts
 type Agenda = { id: string; name: string }                     // agenda
-type ActivityType = { id: string; name: string; color: string } // categoria (no código: tipo de atividade)
+type Category = { id: string; name: string; color: string }     // categoria
 type Activity = {                                               // atividade
   id: string
   agendaId: string
-  typeId: string
+  categoryId: string
   day: 0 | 1 | 2 | 3 | 4 | 5 | 6   // 0 = segunda … 6 = domingo
   startMinutes: number             // minutos desde 00:00, ex.: 480 = 08:00
   endMinutes: number
   description?: string
 }
-type ScheduleSettings = { days: DayIndex[]; startMinutes: number; endMinutes: number }
-type AppData = { agendas: Agenda[]; activityTypes: ActivityType[]; activities: Activity[]; settings: ScheduleSettings }
+type GridSettings = { days: DayIndex[]; startMinutes: number; endMinutes: number } // grade: dias e período
+type AppData = { agendas: Agenda[]; categories: Category[]; activities: Activity[]; grid: GridSettings }
 type Schedule = { id: string; name: string; color?: string; data: AppData } // cronograma (color = família do Tailwind, ex.: 'blue')
 type RootData = { schedules: Schedule[] }                        // tudo o que é salvo
 ```
 
 ```
 src/
-├── types.ts                    # Agenda, ActivityType, Activity, ScheduleSettings, AppData, Schedule, RootData
+├── types.ts                    # Agenda, Category, Activity, GridSettings, AppData, Schedule, RootData
 ├── lib/                        # funções puras (testadas)
 │   ├── time.ts                 # constantes da grade, snap de 30 min, conversão px ↔ minutos, formatação
 │   ├── conflict.ts             # detecção de sobreposição e validação de atividades
 │   ├── operations.ts           # alterações imutáveis (duplicar, remover, colar…)
 │   ├── settingsDraft.ts        # regras do rascunho do modal de configurações
 │   ├── schedules.ts            # operações sobre os cronogramas (trocar, criar, renomear, excluir)
-│   ├── validation.ts           # valida dados externos (localStorage / JSON importado), incluindo os cronogramas
+│   ├── validation.ts           # valida os dados carregados (localStorage), incluindo os cronogramas
 │   ├── color.ts                # contraste automático (texto preto ou branco)
 │   ├── palette.ts              # cores das categorias (tons 300) e dos fundos das agendas (tons 50)
 │   └── *.test.ts
 ├── data/
-│   ├── scheduleRepository.ts   # camada de acesso a dados (localStorage) + export/import JSON
+│   ├── scheduleRepository.ts   # camada de acesso a dados (localStorage) e preferências de interface
 │   ├── defaults.ts             # categorias padrão, dados de um cronograma novo e dados de exemplo (testes)
 │   └── scheduleRepository.test.ts
 ├── hooks/
@@ -160,7 +159,7 @@ src/
 │   ├── ActivityPopover.tsx     # popover de criar/editar atividade
 │   ├── AnchoredPopover.tsx     # popover ancorado a um elemento (Popover do Base UI, animado ao abrir/fechar; painel embaixo no celular)
 │   ├── SettingsDialog.tsx      # modal de configurações (cronograma e grade numa página só; lixeira no cabeçalho)
-│   ├── ActivityTypesEditor.tsx # Gerenciar categorias (no popover da atividade): editar, cor, reordenar (animado com Motion), excluir
+│   ├── CategoriesEditor.tsx    # Gerenciar categorias (no popover da atividade): editar, cor, reordenar (animado com Motion), excluir
 │   ├── GridSettingsEditor.tsx  # seção grade: dias da semana e período
 │   ├── AgendaSidebar.tsx       # barra lateral de ícones: cronograma, bolinhas das agendas, + novo
 │   ├── ScheduleThemePicker.tsx # prévia do ícone com o ✎ que abre a paleta de temas (Padrão + cores do Tailwind)

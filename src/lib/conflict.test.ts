@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity } from '../types'
-import { findConflicts, hasConflict, isAligned, isWithinBounds, rangesOverlap, validateActivity } from './conflict'
+import { findConflicts, isAligned, isWithinBounds, rangesOverlap, validateActivity } from './conflict'
 
 const activity = (id: string, day: Activity['day'], start: number, end: number, agendaId = 't1'): Activity => ({
   id,
   agendaId,
-  typeId: 'aula',
+  categoryId: 'atendimento',
   day,
   startMinutes: start,
   endMinutes: end,
@@ -38,16 +38,16 @@ describe('rangesOverlap', () => {
   })
 })
 
-describe('findConflicts / hasConflict', () => {
+describe('findConflicts', () => {
   const activities = [activity('a', 0, 480, 540), activity('b', 0, 600, 660), activity('c', 1, 480, 540), activity('d', 0, 480, 540, 't2')]
 
   it('encontra conflitos no mesmo dia e mesma agenda', () => {
     const c = findConflicts(activities, { agendaId: 't1', day: 0, startMinutes: 510, endMinutes: 630 })
-    expect(c.map((s) => s.id).sort()).toEqual(['a', 'b'])
+    expect(c.map((a) => a.id).sort()).toEqual(['a', 'b'])
   })
 
   it('ignora outros dias', () => {
-    expect(hasConflict(activities, { agendaId: 't1', day: 2, startMinutes: 480, endMinutes: 540 })).toBe(false)
+    expect(findConflicts(activities, { agendaId: 't1', day: 2, startMinutes: 480, endMinutes: 540 })).toHaveLength(0)
   })
 
   it('ignora outras agendas', () => {
@@ -56,12 +56,12 @@ describe('findConflicts / hasConflict', () => {
   })
 
   it('ignora a própria atividade (ao mover/redimensionar)', () => {
-    expect(hasConflict(activities, { agendaId: 't1', day: 0, startMinutes: 480, endMinutes: 570 }, 'a')).toBe(false)
-    expect(hasConflict(activities, { agendaId: 't1', day: 0, startMinutes: 480, endMinutes: 630 }, 'a')).toBe(true)
+    expect(findConflicts(activities, { agendaId: 't1', day: 0, startMinutes: 480, endMinutes: 570 }, 'a')).toHaveLength(0)
+    expect(findConflicts(activities, { agendaId: 't1', day: 0, startMinutes: 480, endMinutes: 630 }, 'a')).toHaveLength(1)
   })
 
   it('permite encostar em atividades vizinhas', () => {
-    expect(hasConflict(activities, { agendaId: 't1', day: 0, startMinutes: 540, endMinutes: 600 })).toBe(false)
+    expect(findConflicts(activities, { agendaId: 't1', day: 0, startMinutes: 540, endMinutes: 600 })).toHaveLength(0)
   })
 })
 

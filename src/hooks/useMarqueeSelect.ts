@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 
 /** Retângulo da seleção por área, em px relativos ao conteúdo da grade (acompanha a rolagem). */
-export type MarqueeRect = { left: number; top: number; width: number; height: number }
+type MarqueeRect = { left: number; top: number; width: number; height: number }
 
 type Options = {
   /** Conteúdo da grade (onde o retângulo é desenhado; referência das coordenadas). */

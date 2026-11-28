@@ -63,7 +63,7 @@ export function MobileHome({
   const [order, setOrder] = useState<Agenda[] | null>(null)
   const organizing = order !== null
   const finishOrganizing = () => {
-    if (order && order.some((s, i) => s.id !== agendas[i]?.id)) onReorder(order.map((s) => s.id))
+    if (order && order.some((a, i) => a.id !== agendas[i]?.id)) onReorder(order.map((a) => a.id))
     setOrder(null)
   }
 
@@ -114,47 +114,47 @@ export function MobileHome({
             aria-label="Organizar agendas"
             className={listClass}
           >
-            {order.map((s) => (
-              <OrganizeRow key={s.id} agenda={s} />
+            {order.map((agenda) => (
+              <OrganizeRow key={agenda.id} agenda={agenda} />
             ))}
           </Reorder.Group>
         ) : (
           <ul className={listClass}>
-            {agendas.map((s) => (
-              <li key={s.id} className="flex items-center border-b border-(--theme-border-soft) last:border-b-0">
+            {agendas.map((agenda) => (
+              <li key={agenda.id} className="flex items-center border-b border-(--theme-border-soft) last:border-b-0">
                 <button
                   type="button"
-                  onClick={() => onOpen(s.id)}
+                  onClick={() => onOpen(agenda.id)}
                   className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left outline-none active:bg-slate-50 focus-visible:bg-slate-50"
                 >
                   <span
                     aria-hidden
                     className={cn(
                       'grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)',
-                      s.id === selectedId && 'ring-2 ring-(--theme-accent)',
+                      agenda.id === selectedId && 'ring-2 ring-(--theme-accent)',
                     )}
                   >
-                    {initials(s.name)}
+                    {initials(agenda.name)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-(--theme-text-900)">{s.name}</span>
-                    <span className="block truncate text-xs text-(--theme-text-500)">{stats(s.id)}</span>
+                    <span className="block truncate text-sm font-medium text-(--theme-text-900)">{agenda.name}</span>
+                    <span className="block truncate text-xs text-(--theme-text-500)">{stats(agenda.id)}</span>
                   </span>
                 </button>
                 <ActionMenu
-                  open={menuId === s.id}
-                  onOpenChange={(open) => setMenuId(open ? s.id : null)}
-                  heading={s.name}
-                  items={agendaActions(s)}
+                  open={menuId === agenda.id}
+                  onOpenChange={(open) => setMenuId(open ? agenda.id : null)}
+                  heading={agenda.name}
+                  items={agendaActions(agenda)}
                   placement="below"
                 >
                   <TooltipButton
                     render={<Menu.Trigger />}
                     content="Opções"
                     side="left"
-                    tooltipDisabled={menuId === s.id}
+                    tooltipDisabled={menuId === agenda.id}
                     className="mx-1 grid size-10 shrink-0 place-items-center rounded-full text-(--theme-text-500) outline-none active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-(--theme-accent) data-popup-open:bg-slate-100"
-                    aria-label={`Opções de ${s.name}`}
+                    aria-label={`Opções de ${agenda.name}`}
                   >
                     <MoreHorizontal size={18} />
                   </TooltipButton>

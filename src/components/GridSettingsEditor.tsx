@@ -1,13 +1,13 @@
 import { cn } from '../lib/misc'
 import { gridSettingsValid } from '../lib/settingsDraft'
 import { DAYS, DAY_INDICES, DAY_SHORT, MIDNIGHT, STEP, timeSelectOptions } from '../lib/time'
-import type { DayIndex, ScheduleSettings } from '../types'
+import type { DayIndex, GridSettings } from '../types'
 import { Select } from './Select'
 import { TooltipButton } from './Tooltip'
 
 type Props = {
-  value: ScheduleSettings
-  onChange: (settings: ScheduleSettings) => void
+  value: GridSettings
+  onChange: (grid: GridSettings) => void
   /** Quantas atividades ficariam fora desses dias/período (e seriam excluídas ao salvar). */
   outside: number
   /** Mostra o aviso de que dias e período valem para todas as agendas (padrão: sim). */
@@ -18,7 +18,7 @@ type Props = {
 export function GridSettingsEditor({ value, onChange, outside, showScopeNote = true }: Props) {
   const { days, startMinutes, endMinutes } = value
   const valid = gridSettingsValid(value)
-  const set = (patch: Partial<ScheduleSettings>) => onChange({ ...value, ...patch })
+  const set = (patch: Partial<GridSettings>) => onChange({ ...value, ...patch })
   const toggleDay = (day: DayIndex) =>
     set({ days: (days.includes(day) ? days.filter((d) => d !== day) : [...days, day]).sort((a, b) => a - b) })
 

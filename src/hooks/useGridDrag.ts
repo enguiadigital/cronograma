@@ -2,18 +2,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { validateActivity } from '../lib/conflict'
 import { STEP, cellAtOffset, clamp, pixelDeltaToMinutes } from '../lib/time'
-import type { DayIndex, ScheduleSettings, Activity, TimeRange } from '../types'
+import type { DayIndex, GridSettings, Activity, TimeRange } from '../types'
 
-export type DragMode = 'create' | 'move' | 'resize-start' | 'resize-end'
+type DragMode = 'create' | 'move' | 'resize-start' | 'resize-end'
 
 /** Id da prévia ao arrastar o bloco provisório (área selecionada ou atividade sendo criada). */
 export const DRAFT_ID = '__draft__'
 
 /** Prévia (ghost) da posição final durante o arraste. */
-export type DragPreview = TimeRange & {
+type DragPreview = TimeRange & {
   mode: DragMode
   activityId?: string
-  typeId?: string
+  categoryId?: string
   valid: boolean
   /** Mover com Ctrl (ou Alt/⌥) pressionado: solta uma cópia e mantém a original no lugar. */
   copy?: boolean
@@ -45,7 +45,7 @@ type Options = {
   /** Altura atual de uma linha de 30 min, em px. */
   rowHeight: number
   /** Dias exibidos e período da grade. */
-  settings: ScheduleSettings
+  grid: GridSettings
   /** Atividades da agenda atual (usadas para validar sobreposição). */
   activities: readonly Activity[]
   getColumn: (day: DayIndex) => HTMLElement | null
@@ -104,7 +104,7 @@ export function useGridDrag(options: Options) {
   }
 
   const dayAtX = (clientX: number): DayIndex | null => {
-    for (const day of optionsRef.current.settings.days) {
+    for (const day of optionsRef.current.grid.days) {
       const rect = optionsRef.current.getColumn(day)?.getBoundingClientRect()
       if (rect && rect.width > 0 && clientX >= rect.left && clientX < rect.right) return day
     }
@@ -113,8 +113,8 @@ export function useGridDrag(options: Options) {
 
   const computePreview = (session: Session, clientX: number, clientY: number): DragPreview => {
     const { activity, mode } = session
-    const { rowHeight, settings } = optionsRef.current
-    const { startMinutes: DAY_START, endMinutes: DAY_END } = settings
+    const { rowHeight, grid } = optionsRef.current
+    const { startMinutes: DAY_START, endMinutes: DAY_END } = grid
     const offset = columnOffset(session.day, clientY)
     let range: TimeRange
 
@@ -153,12 +153,12 @@ export function useGridDrag(options: Options) {
     const copy = mode === 'move' && session.copy
     // A cópia não pode sobrepor nem a própria original (que continua no lugar).
     const valid =
-      validateActivity(activities, { ...range, agendaId }, copy ? undefined : activity?.id, settings) === null
+      validateActivity(activities, { ...range, agendaId }, copy ? undefined : activity?.id, grid) === null
     return {
       ...range,
       mode,
       activityId: activity?.id,
-      typeId: activity?.typeId,
+      categoryId: activity?.categoryId,
       valid,
       copy,
     }
@@ -346,11 +346,11 @@ export function useGridDrag(options: Options) {
       const focused = document.activeElement
       if (e.button === 0 && focused instanceof HTMLElement && focused.closest('[data-activity]')) focused.blur()
       const offset = columnOffset(day, e.clientY)
-      const { rowHeight, settings } = optionsRef.current
+      const { rowHeight, grid } = optionsRef.current
       begin(e, {
         mode: 'create',
         day,
-        anchor: cellAtOffset(offset, rowHeight, settings.startMinutes, settings.endMinutes),
+        anchor: cellAtOffset(offset, rowHeight, grid.startMinutes, grid.endMinutes),
         originOffset: offset,
       })
     },
@@ -382,7 +382,7 @@ export function useGridDrag(options: Options) {
         day: range.day,
         anchor: range.startMinutes,
         originOffset: columnOffset(range.day, e.clientY),
-        activity: { id: DRAFT_ID, agendaId, typeId: '', ...range },
+        activity: { id: DRAFT_ID, agendaId, categoryId: '', ...range },
         draft: true,
       })
     },

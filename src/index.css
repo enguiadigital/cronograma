@@ -260,9 +260,6 @@
   .btn-ghost {
     @apply bg-transparent text-(--theme-text-700) hover:bg-slate-900/5 hover:text-(--theme-text-900) aria-expanded:bg-slate-900/10 aria-expanded:text-(--theme-text-900);
   }
-  .btn-danger {
-    @apply bg-red-50 text-red-700 hover:bg-red-100;
-  }
   .btn-icon {
     @apply inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--theme-text-500) transition hover:bg-slate-100 hover:text-(--theme-text-900);
   }

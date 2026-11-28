@@ -5,7 +5,7 @@ import { lastPointerWasTouch } from '../lib/pointer'
 import { cn } from '../lib/misc'
 import { TooltipButton } from './Tooltip'
 import { DAYS, STEP, formatRange } from '../lib/time'
-import type { Activity, ActivityType, TimeRange } from '../types'
+import type { Activity, Category, TimeRange } from '../types'
 
 const FALLBACK_COLOR = '#64748b'
 
@@ -57,7 +57,7 @@ function geometry(range: Pick<TimeRange, 'startMinutes' | 'endMinutes'>, dayStar
 
 type Props = {
   activity: Activity
-  activityType: ActivityType | undefined
+  category: Category | undefined
   /** Início do período da grade, em minutos. */
   dayStart: number
   selected: boolean
@@ -79,7 +79,7 @@ type Props = {
  */
 export function ActivityBlock({
   activity,
-  activityType,
+  category,
   dayStart,
   selected,
   controls,
@@ -89,9 +89,9 @@ export function ActivityBlock({
   onContextMenu,
   dimmed,
 }: Props) {
-  const color = activityType?.color ?? FALLBACK_COLOR
+  const color = category?.color ?? FALLBACK_COLOR
   const text = contrastText(color)
-  const typeName = activityType?.name ?? 'Categoria removida'
+  const typeName = category?.name ?? 'Categoria removida'
   const time = formatRange(activity.startMinutes, activity.endMinutes)
   const { top, height } = geometry(activity, dayStart)
   const compact = activity.endMinutes - activity.startMinutes <= STEP

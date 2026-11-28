@@ -1,5 +1,5 @@
-import type { DayIndex, AppData, ScheduleSettings, Activity, ActivityType, Agenda } from '../types'
-import { fitsSettings, validateActivity } from './conflict'
+import type { DayIndex, AppData, GridSettings, Activity, Category, Agenda } from '../types'
+import { fitsGrid, validateActivity } from './conflict'
 import { createId } from './misc'
 import { STEP } from './time'
 
@@ -9,10 +9,10 @@ import { STEP } from './time'
  */
 
 export function upsertAgenda(data: AppData, agenda: Agenda): AppData {
-  const exists = data.agendas.some((t) => t.id === agenda.id)
+  const exists = data.agendas.some((a) => a.id === agenda.id)
   return {
     ...data,
-    agendas: exists ? data.agendas.map((t) => (t.id === agenda.id ? agenda : t)) : [...data.agendas, agenda],
+    agendas: exists ? data.agendas.map((a) => (a.id === agenda.id ? agenda : a)) : [...data.agendas, agenda],
   }
 }
 
@@ -20,36 +20,32 @@ export function upsertAgenda(data: AppData, agenda: Agenda): AppData {
 export function removeAgenda(data: AppData, agendaId: string): AppData {
   return {
     ...data,
-    agendas: data.agendas.filter((t) => t.id !== agendaId),
-    activities: data.activities.filter((s) => s.agendaId !== agendaId),
+    agendas: data.agendas.filter((a) => a.id !== agendaId),
+    activities: data.activities.filter((a) => a.agendaId !== agendaId),
   }
 }
 
-/** Substitui a lista de tipos de atividade. Atividades de tipos removidos também são removidas. */
-export function replaceActivityTypes(data: AppData, activityTypes: ActivityType[]): AppData {
-  const ids = new Set(activityTypes.map((t) => t.id))
-  return { ...data, activityTypes, activities: data.activities.filter((s) => ids.has(s.typeId)) }
+/** Substitui a lista de categorias. Atividades de categorias removidas também são removidas. */
+export function replaceCategories(data: AppData, categories: Category[]): AppData {
+  const ids = new Set(categories.map((c) => c.id))
+  return { ...data, categories, activities: data.activities.filter((a) => ids.has(a.categoryId)) }
 }
 
-/** Acrescenta um tipo de atividade ao fim da lista. */
-export function addActivityType(data: AppData, activityType: ActivityType): AppData {
-  return { ...data, activityTypes: [...data.activityTypes, activityType] }
+/** Acrescenta uma categoria ao fim da lista. */
+export function addCategory(data: AppData, category: Category): AppData {
+  return { ...data, categories: [...data.categories, category] }
 }
 
 export function upsertActivity(data: AppData, activity: Activity): AppData {
-  const exists = data.activities.some((s) => s.id === activity.id)
+  const exists = data.activities.some((a) => a.id === activity.id)
   return {
     ...data,
-    activities: exists ? data.activities.map((s) => (s.id === activity.id ? activity : s)) : [...data.activities, activity],
+    activities: exists ? data.activities.map((a) => (a.id === activity.id ? activity : a)) : [...data.activities, activity],
   }
 }
 
 export function updateActivity(data: AppData, activityId: string, patch: Partial<Omit<Activity, 'id'>>): AppData {
-  return { ...data, activities: data.activities.map((s) => (s.id === activityId ? { ...s, ...patch } : s)) }
-}
-
-export function removeActivity(data: AppData, activityId: string): AppData {
-  return { ...data, activities: data.activities.filter((s) => s.id !== activityId) }
+  return { ...data, activities: data.activities.map((a) => (a.id === activityId ? { ...a, ...patch } : a)) }
 }
 
 /**
@@ -64,34 +60,34 @@ export function duplicateAgenda(
 ): AppData {
   if (fromAgendaId === toAgendaId) return data
   const copies = data.activities
-    .filter((s) => s.agendaId === fromAgendaId)
-    .map((s) => ({ ...s, id: genId(), agendaId: toAgendaId }))
-  return { ...data, activities: [...data.activities.filter((s) => s.agendaId !== toAgendaId), ...copies] }
+    .filter((a) => a.agendaId === fromAgendaId)
+    .map((a) => ({ ...a, id: genId(), agendaId: toAgendaId }))
+  return { ...data, activities: [...data.activities.filter((a) => a.agendaId !== toAgendaId), ...copies] }
 }
 
-/** Total de minutos por tipo de atividade de uma agenda. */
-export function minutesByType(activities: readonly Activity[], agendaId: string): Map<string, number> {
+/** Total de minutos por categoria de uma agenda. */
+export function minutesByCategory(activities: readonly Activity[], agendaId: string): Map<string, number> {
   const totals = new Map<string, number>()
-  for (const s of activities) {
-    if (s.agendaId !== agendaId) continue
-    totals.set(s.typeId, (totals.get(s.typeId) ?? 0) + (s.endMinutes - s.startMinutes))
+  for (const a of activities) {
+    if (a.agendaId !== agendaId) continue
+    totals.set(a.categoryId, (totals.get(a.categoryId) ?? 0) + (a.endMinutes - a.startMinutes))
   }
   return totals
 }
 
-/** Atividades que ficariam de fora com a configuração dada (dia desabilitado ou fora do período). */
-export function activitiesOutsideSettings(activities: readonly Activity[], settings: ScheduleSettings): Activity[] {
-  return activities.filter((s) => !fitsSettings(s, settings))
+/** Atividades que ficariam de fora com a grade dada (dia desabilitado ou fora do período). */
+export function activitiesOutsideGrid(activities: readonly Activity[], grid: GridSettings): Activity[] {
+  return activities.filter((a) => !fitsGrid(a, grid))
 }
 
 /**
- * Aplica uma nova configuração de dias e período. Atividades que não cabem nela são removidas
+ * Aplica uma nova grade de dias e período. Atividades que não cabem nela são removidas
  * (a interface avisa antes).
  */
-export function applySettings(data: AppData, settings: ScheduleSettings): AppData {
-  const days = [...new Set(settings.days)].sort((a, b) => a - b)
-  const next = { ...settings, days }
-  return { ...data, settings: next, activities: data.activities.filter((s) => fitsSettings(s, next)) }
+export function applyGrid(data: AppData, grid: GridSettings): AppData {
+  const days = [...new Set(grid.days)].sort((a, b) => a - b)
+  const next = { ...grid, days }
+  return { ...data, grid: next, activities: data.activities.filter((a) => fitsGrid(a, next)) }
 }
 
 /** Posição de uma atividade a colar (dia e horário). */
@@ -110,14 +106,14 @@ export function placeGroup(
   agendaId: string,
   group: readonly Placement[],
   target: { day: DayIndex; startMinutes: number } | null,
-  settings: ScheduleSettings,
+  grid: GridSettings,
 ): Placement[] | null {
   if (group.length === 0) return null
   const minDay = Math.min(...group.map((g) => g.day))
   const minStart = Math.min(...group.map((g) => g.startMinutes))
   const maxEnd = Math.max(...group.map((g) => g.endMinutes))
-  const lowest = settings.startMinutes - minStart // menor deslocamento que mantém tudo no período
-  const highest = settings.endMinutes - maxEnd // maior deslocamento que mantém tudo no período
+  const lowest = grid.startMinutes - minStart // menor deslocamento que mantém tudo no período
+  const highest = grid.endMinutes - maxEnd // maior deslocamento que mantém tudo no período
 
   const tryShift = (dayDelta: number, timeDelta: number): Placement[] | null => {
     const placed = group.map((g) => ({
@@ -129,7 +125,7 @@ export function placeGroup(
       (p) =>
         p.day >= 0 &&
         p.day <= 6 &&
-        validateActivity(activities, { agendaId, ...p }, undefined, settings) === null,
+        validateActivity(activities, { agendaId, ...p }, undefined, grid) === null,
     )
     return ok ? placed : null
   }

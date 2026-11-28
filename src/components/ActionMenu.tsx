@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 
-export type MenuItem = {
+type MenuItem = {
   label: string
   icon?: ReactNode
   onSelect: () => void
@@ -14,7 +14,7 @@ export type MenuItem = {
 }
 
 /** Item que abre um submenu ao lado (pode conter outros submenus). */
-export type MenuSubmenu = {
+type MenuSubmenu = {
   label: string
   icon?: ReactNode
   submenu: MenuEntry[]

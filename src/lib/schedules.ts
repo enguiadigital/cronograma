@@ -3,7 +3,7 @@ import type { AppData, RootData, Schedule } from '../types'
 /** Operações puras sobre a lista de cronogramas (usadas com o histórico de desfazer). */
 
 /**
- * Cronograma atual: o de `id`, ou o primeiro se ele não existir mais (excluído, desfeito, importado).
+ * Cronograma atual: o de `id`, ou o primeiro se ele não existir mais (excluído ou desfeito).
  * `undefined` quando não há nenhum cronograma (todos foram excluídos).
  */
 export function findSchedule(root: RootData, id: string | null): Schedule | undefined {

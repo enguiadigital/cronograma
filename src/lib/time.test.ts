@@ -2,23 +2,20 @@ import { describe, expect, it } from 'vitest'
 import {
   DAY_END,
   DAY_START,
-  ROW_COUNT,
   ROW_HEIGHT,
   cellAtOffset,
   formatDuration,
   formatMinutes,
   formatRange,
-  parseTime,
   pixelDeltaToMinutes,
   snapMinutes,
   timeOptions,
 } from './time'
 
 describe('constantes da grade', () => {
-  it('tem 26 linhas de 30 min entre 08:00 e 21:00', () => {
+  it('vai das 08:00 às 21:00', () => {
     expect(DAY_START).toBe(480)
     expect(DAY_END).toBe(1260)
-    expect(ROW_COUNT).toBe(26)
   })
 })
 
@@ -78,13 +75,6 @@ describe('formatação', () => {
     expect(formatMinutes(480)).toBe('08:00')
     expect(formatMinutes(1230)).toBe('20:30')
     expect(formatRange(480, 540)).toBe('08:00–09:00')
-  })
-
-  it('parseTime', () => {
-    expect(parseTime('08:00')).toBe(480)
-    expect(parseTime(' 9:30 ')).toBe(570)
-    expect(parseTime('25:00')).toBeNaN()
-    expect(parseTime('abc')).toBeNaN()
   })
 
   it('formatDuration', () => {

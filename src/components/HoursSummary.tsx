@@ -1,20 +1,20 @@
-import { minutesByType } from '../lib/operations'
+import { minutesByCategory } from '../lib/operations'
 import { formatDuration } from '../lib/time'
-import type { Activity, ActivityType } from '../types'
+import type { Activity, Category } from '../types'
 
 type Props = {
   agendaId: string
   activities: Activity[]
-  activityTypes: ActivityType[]
+  categories: Category[]
 }
 
-/** Resumo da semana: total de horas, quantidade de atividades e horas por tipo de atividade. */
-export function HoursSummary({ agendaId, activities, activityTypes }: Props) {
-  const totals = minutesByType(activities, agendaId)
-  const activityCount = activities.filter((s) => s.agendaId === agendaId).length
+/** Resumo da semana: total de horas, quantidade de atividades e horas por categoria. */
+export function HoursSummary({ agendaId, activities, categories }: Props) {
+  const totals = minutesByCategory(activities, agendaId)
+  const activityCount = activities.filter((a) => a.agendaId === agendaId).length
   const total = [...totals.values()].reduce((a, b) => a + b, 0)
-  const rows = activityTypes
-    .map((t) => ({ activityType: t, minutes: totals.get(t.id) ?? 0 }))
+  const rows = categories
+    .map((c) => ({ category: c, minutes: totals.get(c.id) ?? 0 }))
     .filter((r) => r.minutes > 0)
     .sort((a, b) => b.minutes - a.minutes)
 
@@ -35,17 +35,17 @@ export function HoursSummary({ agendaId, activities, activityTypes }: Props) {
         </div>
       </dl>
       <ul className="space-y-3">
-        {rows.map(({ activityType, minutes }) => (
-          <li key={activityType.id}>
+        {rows.map(({ category, minutes }) => (
+          <li key={category.id}>
             <div className="flex items-center justify-between gap-2 text-sm">
               <span className="flex min-w-0 items-center gap-2 text-(--theme-text-700)">
-                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: activityType.color }} />
-                <span className="truncate">{activityType.name}</span>
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
+                <span className="truncate">{category.name}</span>
               </span>
               <span className="shrink-0 font-medium tabular-nums text-(--theme-text-900)">{formatDuration(minutes)}</span>
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full" style={{ width: `${(minutes / total) * 100}%`, backgroundColor: activityType.color }} />
+              <div className="h-full rounded-full" style={{ width: `${(minutes / total) * 100}%`, backgroundColor: category.color }} />
             </div>
           </li>
         ))}

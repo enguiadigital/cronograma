@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { activitiesOutsideSettings } from '../lib/operations'
-import type { Activity, ScheduleSettings } from '../types'
+import { activitiesOutsideGrid } from '../lib/operations'
+import type { Activity, GridSettings } from '../types'
 import { gridSettingsValid } from '../lib/settingsDraft'
 import { GridSettingsEditor } from './GridSettingsEditor'
 import { useConfirm } from '../hooks/useConfirm'
@@ -18,11 +18,11 @@ type Props = {
   /** Família de cor do Tailwind do cronograma (ícone, fundo e bordas) ou undefined (padrão). */
   scheduleColor: string | undefined
   onDeleteSchedule: () => void
-  settings: ScheduleSettings
+  grid: GridSettings
   /** Todas as atividades (de todas as agendas). */
   activities: Activity[]
   /** Salva nome e cor do cronograma e grade de uma vez (um único passo de desfazer). */
-  onSave: (changes: { scheduleName: string; scheduleColor: string | undefined; settings: ScheduleSettings }) => void
+  onSave: (changes: { scheduleName: string; scheduleColor: string | undefined; grid: GridSettings }) => void
   /** Mostra a cor escolhida na página antes de salvar (prévia). */
   onPreviewColor: (color: string | undefined) => void
   onClose: () => void
@@ -40,16 +40,16 @@ export function SettingsDialog({
   scheduleColor,
   onPreviewColor,
   onDeleteSchedule,
-  settings,
+  grid: savedGrid,
   activities,
   onSave,
   onClose,
 }: Props) {
   const [name, setName] = useState(scheduleName)
   const [color, setColor] = useState(scheduleColor)
-  const [grid, setGrid] = useState<ScheduleSettings>(settings)
+  const [grid, setGrid] = useState<GridSettings>(savedGrid)
 
-  const outside = activitiesOutsideSettings(activities, grid).length
+  const outside = activitiesOutsideGrid(activities, grid).length
   const gridInvalid = !gridSettingsValid(grid)
   const nameInvalid = name.trim() === ''
 
@@ -67,7 +67,7 @@ export function SettingsDialog({
     ) {
       return
     }
-    onSave({ scheduleName: name.trim(), scheduleColor: color, settings: grid })
+    onSave({ scheduleName: name.trim(), scheduleColor: color, grid })
   }
 
   return (

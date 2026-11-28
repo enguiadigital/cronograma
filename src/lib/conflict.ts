@@ -1,5 +1,5 @@
-import type { ScheduleSettings, Activity, TimeRange } from '../types'
-import { DAYS, DEFAULT_SETTINGS, STEP, formatMinutes, formatRange } from './time'
+import type { GridSettings, Activity, TimeRange } from '../types'
+import { DAYS, DEFAULT_GRID, STEP, formatMinutes, formatRange } from './time'
 
 type Range = Pick<TimeRange, 'startMinutes' | 'endMinutes'>
 
@@ -11,27 +11,23 @@ export function rangesOverlap(a: Range, b: Range): boolean {
   return a.startMinutes < b.endMinutes && b.startMinutes < a.endMinutes
 }
 
-export type ActivityCandidate = TimeRange & { agendaId: string }
+type ActivityCandidate = TimeRange & { agendaId: string }
 
 /** Atividades da mesma agenda e do mesmo dia que conflitam com o candidato. */
 export function findConflicts(activities: readonly Activity[], candidate: ActivityCandidate, ignoreId?: string): Activity[] {
   return activities.filter(
-    (s) =>
-      s.id !== ignoreId &&
-      s.agendaId === candidate.agendaId &&
-      s.day === candidate.day &&
-      rangesOverlap(s, candidate),
+    (a) =>
+      a.id !== ignoreId &&
+      a.agendaId === candidate.agendaId &&
+      a.day === candidate.day &&
+      rangesOverlap(a, candidate),
   )
 }
 
-export function hasConflict(activities: readonly Activity[], candidate: ActivityCandidate, ignoreId?: string): boolean {
-  return findConflicts(activities, candidate, ignoreId).length > 0
-}
-
-type Period = Pick<ScheduleSettings, 'startMinutes' | 'endMinutes'>
+type Period = Pick<GridSettings, 'startMinutes' | 'endMinutes'>
 
 /** O intervalo está dentro do período configurado (padrão 08:00–21:00) e tem duração positiva? */
-export function isWithinBounds(range: Range, period: Period = DEFAULT_SETTINGS): boolean {
+export function isWithinBounds(range: Range, period: Period = DEFAULT_GRID): boolean {
   return (
     range.startMinutes >= period.startMinutes &&
     range.endMinutes <= period.endMinutes &&
@@ -39,9 +35,9 @@ export function isWithinBounds(range: Range, period: Period = DEFAULT_SETTINGS):
   )
 }
 
-/** A atividade cabe na configuração (dia habilitado e dentro do período)? */
-export function fitsSettings(range: TimeRange, settings: ScheduleSettings): boolean {
-  return settings.days.includes(range.day) && isWithinBounds(range, settings)
+/** A atividade cabe na grade (dia habilitado e dentro do período)? */
+export function fitsGrid(range: TimeRange, grid: GridSettings): boolean {
+  return grid.days.includes(range.day) && isWithinBounds(range, grid)
 }
 
 /** Início e fim são múltiplos de 30 minutos? */
@@ -54,11 +50,11 @@ export function validateActivity(
   activities: readonly Activity[],
   candidate: ActivityCandidate,
   ignoreId?: string,
-  settings: ScheduleSettings = DEFAULT_SETTINGS,
+  grid: GridSettings = DEFAULT_GRID,
 ): string | null {
-  if (!settings.days.includes(candidate.day)) return `${DAYS[candidate.day]} não está entre os dias configurados.`
-  if (!isWithinBounds(candidate, settings)) {
-    return `O horário deve ficar entre ${formatMinutes(settings.startMinutes)} e ${formatMinutes(settings.endMinutes)}, com fim depois do início.`
+  if (!grid.days.includes(candidate.day)) return `${DAYS[candidate.day]} não está entre os dias configurados.`
+  if (!isWithinBounds(candidate, grid)) {
+    return `O horário deve ficar entre ${formatMinutes(grid.startMinutes)} e ${formatMinutes(grid.endMinutes)}, com fim depois do início.`
   }
   if (!isAligned(candidate)) return 'Os horários devem ser múltiplos de 30 minutos.'
   const conflicts = findConflicts(activities, candidate, ignoreId)

@@ -21,15 +21,15 @@ type Props = {
  */
 export function ScheduleSwitcher({ schedules, currentId, onSwitch, onCreate }: Props) {
   const [open, setOpen] = useState(false)
-  const current = schedules.find((w) => w.id === currentId) ?? schedules[0]
+  const current = schedules.find((s) => s.id === currentId) ?? schedules[0]
 
   // Os cronogramas direto no menu (sem submenu), com ✓ no aberto; depois, criar um novo.
   const items: MenuEntry[] = [
-    ...schedules.map((w): MenuEntry => ({
-      label: w.name,
-      icon: <ScheduleAvatar name={w.name} color={w.color} size="sm" />,
-      trailing: w.id === current.id ? <Check size={15} className="text-(--theme-text-900)" /> : undefined,
-      onSelect: () => w.id !== current.id && onSwitch(w.id),
+    ...schedules.map((s): MenuEntry => ({
+      label: s.name,
+      icon: <ScheduleAvatar name={s.name} color={s.color} size="sm" />,
+      trailing: s.id === current.id ? <Check size={15} className="text-(--theme-text-900)" /> : undefined,
+      onSelect: () => s.id !== current.id && onSwitch(s.id),
     })),
     'separator',
     { label: 'Novo cronograma', icon: <Plus size={15} />, onSelect: onCreate },

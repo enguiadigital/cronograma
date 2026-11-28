@@ -3,16 +3,16 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
-import { activityTypesInvalid, activityTypesToSave, addBlankActivityType } from '../lib/settingsDraft'
+import { categoriesInvalid, categoriesToSave, addBlankCategory } from '../lib/settingsDraft'
 import { DAYS, DAY_SHORT, STEP, formatDuration, timeSelectOptions } from '../lib/time'
-import type { Activity, DayIndex, ScheduleSettings, ActivityType, TimeRange } from '../types'
-import { ActivityTypesEditor } from './ActivityTypesEditor'
+import type { Activity, DayIndex, GridSettings, Category, TimeRange } from '../types'
+import { CategoriesEditor } from './CategoriesEditor'
 import { AnchoredPopover } from './AnchoredPopover'
 import { Select } from './Select'
 import { TooltipButton } from './Tooltip'
 
 export type ActivityFormValues = TimeRange & {
-  typeId: string
+  categoryId: string
   description: string
   /**
    * Todos os dias escolhidos (`day` é um deles). Ao criar: uma atividade igual em cada. Ao editar: a atividade vai
@@ -27,9 +27,9 @@ type Props = {
   onClosed?: () => void
   mode: 'create' | 'edit'
   initial: ActivityFormValues
-  activityTypes: ActivityType[]
+  categories: Category[]
   /** Dias e período permitidos. */
-  settings: ScheduleSettings
+  grid: GridSettings
   /** Retorna a mensagem de erro, ou null se o intervalo for válido. */
   validate: (range: TimeRange) => string | null
   onSave: (values: ActivityFormValues) => void
@@ -40,50 +40,50 @@ type Props = {
   /** Avisa mudanças de dia/horário (para os blocos provisórios acompanharem); `days` = todos os dias. */
   onRangeChange?: (range: TimeRange, days: DayIndex[]) => void
   /** Salva as categorias editadas na tela "Categorias" do próprio popover (botão ⚙ ao lado da categoria). */
-  onSaveTypes: (types: ActivityType[]) => void
+  onSaveCategories: (categories: Category[]) => void
   /** Todas as atividades (para avisar ao excluir uma categoria em uso). */
   activities: Activity[]
-  /** Cria na hora um tipo de atividade com o nome buscado (que depois chega em `selectTypeId`). */
-  onCreateType: (name: string) => void
-  /** Tipo recém-criado a ser escolhido automaticamente. */
-  selectTypeId?: string
+  /** Cria na hora uma categoria com o nome buscado (que depois chega em `selectCategoryId`). */
+  onCreateCategory: (name: string) => void
+  /** Categoria recém-criada a ser escolhida automaticamente. */
+  selectCategoryId?: string
   /** Bloco provisório arrastado na grade com o popover aberto: passa a ser os dias, início e fim. */
   pickedRange?: TimeRange & { days: DayIndex[] }
 }
 
 /**
- * Popover ao lado da atividade para escolher o tipo e a descrição (e ajustar dia/horário).
+ * Popover ao lado da atividade para escolher a categoria e a descrição (e ajustar dia/horário).
  * No celular aparece como drawer que sobe de baixo.
  */
 export function ActivityPopover({
   mode,
   initial,
-  activityTypes,
-  settings,
+  categories,
+  grid,
   validate,
   onSave,
   onDelete,
   onClose,
   getAnchor,
   onRangeChange,
-  onSaveTypes,
+  onSaveCategories,
   activities,
-  onCreateType,
-  selectTypeId,
+  onCreateCategory,
+  selectCategoryId,
   open = true,
   onClosed,
   pickedRange,
 }: Props) {
   const [values, setValues] = useState<ActivityFormValues>(() => ({
     ...initial,
-    typeId: activityTypes.some((t) => t.id === initial.typeId) ? initial.typeId : (activityTypes[0]?.id ?? ''),
+    categoryId: categories.some((c) => c.id === initial.categoryId) ? initial.categoryId : (categories[0]?.id ?? ''),
   }))
-  // Quando um tipo é criado a partir da busca, ele passa a ser o escolhido
+  // Quando uma categoria é criada a partir da busca, ela passa a ser a escolhida
   // (ajuste de estado durante a renderização, quando a prop muda).
-  const [lastSelectTypeId, setLastSelectTypeId] = useState(selectTypeId)
-  if (selectTypeId !== lastSelectTypeId) {
-    setLastSelectTypeId(selectTypeId)
-    if (selectTypeId) setValues((v) => ({ ...v, typeId: selectTypeId }))
+  const [lastSelectTypeId, setLastSelectTypeId] = useState(selectCategoryId)
+  if (selectCategoryId !== lastSelectTypeId) {
+    setLastSelectTypeId(selectCategoryId)
+    if (selectCategoryId) setValues((v) => ({ ...v, categoryId: selectCategoryId }))
   }
 
   /** Vários dias podem ser escolhidos (ao criar, uma atividade em cada; ao editar, cópias nos dias extras). */
@@ -111,9 +111,9 @@ export function ActivityPopover({
     }
   }
 
-  const { startMinutes: DAY_START, endMinutes: DAY_END } = settings
+  const { startMinutes: DAY_START, endMinutes: DAY_END } = grid
   // Mantém o dia atual na lista mesmo que tenha sido desabilitado (o erro de validação explica).
-  const dayOptions = [...new Set([...settings.days, ...days])].sort((a, b) => a - b)
+  const dayOptions = [...new Set([...grid.days, ...days])].sort((a, b) => a - b)
   const set = <K extends keyof ActivityFormValues>(key: K, value: ActivityFormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }))
 
@@ -130,36 +130,36 @@ export function ActivityPopover({
     const message = validate({ ...values, day: d })
     return message && days.length > 1 ? `${DAYS[d]}: ${message}` : message
   }, null)
-  // Se o tipo escolhido foi excluído no gerenciador, usa o primeiro tipo disponível.
-  const typeId = activityTypes.some((t) => t.id === values.typeId) ? values.typeId : (activityTypes[0]?.id ?? '')
-  const canSave = !error && typeId !== ''
-  const typeOptions = useMemo(
-    () => activityTypes.map((c) => ({ value: c.id, label: c.name, color: c.color })),
-    [activityTypes],
+  // Se a categoria escolhida foi excluída no gerenciador, usa a primeira disponível.
+  const categoryId = categories.some((c) => c.id === values.categoryId) ? values.categoryId : (categories[0]?.id ?? '')
+  const canSave = !error && categoryId !== ''
+  const categoryOptions = useMemo(
+    () => categories.map((c) => ({ value: c.id, label: c.name, color: c.color })),
+    [categories],
   )
 
   /*
    * Tela "Categorias" dentro do popover (no lugar do formulário, com uma transição deslizando para o lado):
    * edita um rascunho das categorias, aplicado em "Salvar"; ‹, Cancelar ou Esc voltam ao formulário.
    */
-  const [view, setView] = useState<'form' | 'types'>('form')
-  const [typesDraft, setTypesDraft] = useState<ActivityType[]>([])
-  const [savedTypeIds, setSavedTypeIds] = useState<ReadonlySet<string>>(new Set())
+  const [view, setView] = useState<'form' | 'categories'>('form')
+  const [categoriesDraft, setCategoriesDraft] = useState<Category[]>([])
+  const [savedCategoryIds, setSavedCategoryIds] = useState<ReadonlySet<string>>(new Set())
   // A tela de categorias fica com a mesma altura do formulário (o popover não muda de tamanho ao trocar);
   // com muitas categorias, a lista rola por dentro.
   const formRef = useRef<HTMLFormElement>(null)
   const [formHeight, setFormHeight] = useState<number | undefined>()
-  const isNewType = (t: ActivityType) => !savedTypeIds.has(t.id)
-  const typesInvalid = activityTypesInvalid(typesDraft, isNewType)
-  function openTypes() {
+  const isNewCategory = (c: Category) => !savedCategoryIds.has(c.id)
+  const draftInvalid = categoriesInvalid(categoriesDraft, isNewCategory)
+  function openCategories() {
     setFormHeight(formRef.current?.offsetHeight)
-    setTypesDraft(activityTypes.map((t) => ({ ...t })))
-    setSavedTypeIds(new Set(activityTypes.map((t) => t.id)))
-    setView('types')
+    setCategoriesDraft(categories.map((c) => ({ ...c })))
+    setSavedCategoryIds(new Set(categories.map((c) => c.id)))
+    setView('categories')
   }
-  const saveTypes = () => {
-    if (typesInvalid) return
-    onSaveTypes(activityTypesToSave(typesDraft, isNewType))
+  const saveCategoriesDraft = () => {
+    if (draftInvalid) return
+    onSaveCategories(categoriesToSave(categoriesDraft, isNewCategory))
     setView('form')
   }
 
@@ -185,7 +185,7 @@ export function ActivityPopover({
 
   const submit = () => {
     if (canSave)
-      onSave({ ...values, typeId, description: values.description.trim(), days: selectedDays })
+      onSave({ ...values, categoryId, description: values.description.trim(), days: selectedDays })
   }
 
   const label = mode === 'create' ? 'Nova atividade' : 'Editar atividade'
@@ -216,23 +216,23 @@ export function ActivityPopover({
        */}
       <div className="relative">
         <Select
-          id="activity-type"
+          id="activity-category"
           label="Categoria"
           labelClassName="sr-only"
           icon={<Tag size={16} />}
           placeholder="Categoria"
-          value={typeId}
-          options={typeOptions}
-          onChange={(id) => set('typeId', id)}
+          value={categoryId}
+          options={categoryOptions}
+          onChange={(id) => set('categoryId', id)}
           searchPlaceholder="Buscar ou adicionar categoria…"
-          emptyMessage={activityTypes.length === 0 ? 'Nenhuma categoria ainda. Digite um nome para criar.' : undefined}
-          onCreate={onCreateType}
+          emptyMessage={categories.length === 0 ? 'Nenhuma categoria ainda. Digite um nome para criar.' : undefined}
+          onCreate={onCreateCategory}
           createLabel={(name) => `Criar categoria “${name}”`}
           triggerClassName="pr-9!"
           hideChevron
         />
         <TooltipButton
-          onClick={openTypes}
+          onClick={openCategories}
           content="Gerenciar categorias"
           side="top"
           className="btn-icon absolute top-1/2 right-0 size-8 -translate-y-1/2"
@@ -349,36 +349,36 @@ export function ActivityPopover({
     </form>
   )
 
-  const typesContent = (
+  const categoriesContent = (
     // Alinhado ao formulário: mesmo início no topo e nas laterais. O -m-1/p-1 só dá espaço para o anel de foco não ser
     // cortado pela rolagem (os +8px na altura compensam a margem negativa, para não mudar o tamanho do popover).
     <div className="-m-1 overflow-y-auto p-1" style={{ height: formHeight === undefined ? undefined : formHeight + 8 }}>
-      <ActivityTypesEditor draft={typesDraft} setDraft={setTypesDraft} isNew={isNewType} activities={activities} />
-      <button type="button" onClick={() => setTypesDraft(addBlankActivityType)} className="btn btn-secondary mt-3">
+      <CategoriesEditor draft={categoriesDraft} setDraft={setCategoriesDraft} isNew={isNewCategory} activities={activities} />
+      <button type="button" onClick={() => setCategoriesDraft(addBlankCategory)} className="btn btn-secondary mt-3">
         <Plus size={16} /> Nova categoria
       </button>
     </div>
   )
-  const typesFooter = (
+  const categoriesFooter = (
     <>
       <button type="button" onClick={() => setView('form')} className="btn btn-secondary btn-sm ml-auto">
         Cancelar
       </button>
-      <button type="button" onClick={saveTypes} disabled={typesInvalid} className="btn btn-primary btn-sm">
+      <button type="button" onClick={saveCategoriesDraft} disabled={draftInvalid} className="btn btn-primary btn-sm">
         Salvar
       </button>
     </>
   )
 
-  const inTypes = view === 'types'
+  const inCategories = view === 'categories'
   return (
     <AnchoredPopover
       open={open}
       onClosed={onClosed}
-      label={inTypes ? 'Categorias' : label}
+      label={inCategories ? 'Categorias' : label}
       onClose={onClose}
       getAnchor={getAnchor}
-      back={inTypes ? { title: 'Categorias', onBack: () => setView('form') } : undefined}
+      back={inCategories ? { title: 'Categorias', onBack: () => setView('form') } : undefined}
       actions={
         onDelete && (
           <TooltipButton
@@ -394,11 +394,11 @@ export function ActivityPopover({
       }
       footer={
         <Slide view={view} className="flex w-full flex-wrap items-center gap-2">
-          {inTypes ? typesFooter : formFooter}
+          {inCategories ? categoriesFooter : formFooter}
         </Slide>
       }
     >
-      <Slide view={view}>{inTypes ? typesContent : form}</Slide>
+      <Slide view={view}>{inCategories ? categoriesContent : form}</Slide>
     </AnchoredPopover>
   )
 }
@@ -411,8 +411,8 @@ const slideVariants = {
 }
 
 /** Troca animada do conteúdo interno do popover (formulário ⇄ categorias). */
-function Slide({ view, className, children }: { view: 'form' | 'types'; className?: string; children: ReactNode }) {
-  const dir = view === 'types' ? 1 : -1
+function Slide({ view, className, children }: { view: 'form' | 'categories'; className?: string; children: ReactNode }) {
+  const dir = view === 'categories' ? 1 : -1
   return (
     <AnimatePresence mode="wait" initial={false} custom={dir}>
       <motion.div

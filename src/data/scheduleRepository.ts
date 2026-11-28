@@ -1,5 +1,5 @@
-import { parseAppData, parseRootData } from '../lib/validation'
-import type { AppData, RootData } from '../types'
+import { parseRootData } from '../lib/validation'
+import type { RootData } from '../types'
 
 /**
  * Camada de acesso a dados. A aplicação só conhece esta interface; para trocar
@@ -11,38 +11,9 @@ export interface ScheduleRepository {
   save(data: RootData): Promise<void>
 }
 
-const STORAGE_KEY = 'cronograma:data:v4'
+const STORAGE_KEY = 'cronograma:data'
 
 const emptyRoot = (): RootData => ({ schedules: [] })
-
-/**
- * Chaves de estruturas antigas (sem cronogramas). São apagadas na primeira carga:
- * a estrutura com cronogramas começa do zero, com os dados padrão.
- */
-const LEGACY_KEYS = [
-  'cronograma:data:v1',
-  'cronograma:data:v2',
-  'cronograma:selectedTeacher',
-  'cronograma:selectedSchedule',
-  'cronograma:infoPanelOpen',
-  'cronograma:sidebarOpen',
-  'cronograma:v2:selectedSchedule',
-  'cronograma:v2:hoursPanelOpen',
-  'cronograma:data:v3',
-  'cronograma:v3:selectedWorkspace',
-  'cronograma:v3:selectedSchedule',
-  'cronograma:v3:hoursPanelOpen',
-  'cronograma:v3:mobileScheduleOpen',
-]
-
-/** Remove do localStorage os dados da estrutura antiga. */
-export function clearLegacyStorage(storage: Storage = window.localStorage) {
-  try {
-    for (const key of LEGACY_KEYS) storage.removeItem(key)
-  } catch {
-    /* ignora (modo privado etc.) */
-  }
-}
 
 export function createLocalStorageRepository(
   getStorage: () => Storage = () => window.localStorage,
@@ -50,7 +21,6 @@ export function createLocalStorageRepository(
 ): ScheduleRepository {
   return {
     async load() {
-      clearLegacyStorage(getStorage())
       const raw = getStorage().getItem(key)
       // Primeiro acesso (nada salvo): nenhum cronograma; o app abre a tela de criar um.
       if (!raw) return emptyRoot()
@@ -71,7 +41,7 @@ export const scheduleRepository: ScheduleRepository = createLocalStorageReposito
 
 /* ---------- Preferências de interface (não fazem parte dos dados) ---------- */
 
-const SELECTED_SCHEDULE_KEY = 'cronograma:v4:selectedSchedule'
+const SELECTED_SCHEDULE_KEY = 'cronograma:selectedSchedule'
 
 export function loadSelectedScheduleId(): string | null {
   try {
@@ -89,7 +59,7 @@ export function saveSelectedScheduleId(id: string) {
   }
 }
 
-const SELECTED_AGENDA_KEY = 'cronograma:v4:selectedAgenda'
+const SELECTED_AGENDA_KEY = 'cronograma:selectedAgenda'
 
 export function loadSelectedAgendaId(): string | null {
   try {
@@ -108,7 +78,7 @@ export function saveSelectedAgendaId(id: string | null) {
   }
 }
 
-const HOURS_PANEL_OPEN_KEY = 'cronograma:v4:hoursPanelOpen'
+const HOURS_PANEL_OPEN_KEY = 'cronograma:hoursPanelOpen'
 
 /** O painel "Horas na semana" começa fechado. */
 export function loadHoursPanelOpen(): boolean {
@@ -127,7 +97,7 @@ export function saveHoursPanelOpen(open: boolean) {
   }
 }
 
-const MOBILE_AGENDA_OPEN_KEY = 'cronograma:v4:mobileAgendaOpen'
+const MOBILE_AGENDA_OPEN_KEY = 'cronograma:mobileAgendaOpen'
 
 /** Celular: a página da agenda estava aberta (true) ou a lista de agendas (false, o padrão). */
 export function loadMobileAgendaOpen(): boolean {
@@ -144,21 +114,4 @@ export function saveMobileAgendaOpen(open: boolean) {
   } catch {
     /* ignora */
   }
-}
-
-/* ---------- Exportação / importação em JSON (de um cronograma) ---------- */
-
-export function exportToJson(data: AppData): string {
-  return JSON.stringify({ app: 'cronograma', version: 3, exportedAt: new Date().toISOString(), ...data }, null, 2)
-}
-
-/** Lança `Error` com mensagem legível se o arquivo for inválido. */
-export function importFromJson(text: string): AppData {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch {
-    throw new Error('O arquivo não contém JSON válido.')
-  }
-  return parseAppData(parsed)
 }

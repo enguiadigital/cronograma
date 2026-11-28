@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 
-export type SelectOption = {
+type SelectOption = {
   value: string
   label: string
   /** Cor exibida numa bolinha ao lado do texto. */ color?: string

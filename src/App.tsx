@@ -37,12 +37,12 @@ import { useScheduleStore } from './hooks/useScheduleStore'
 import { validateActivity } from './lib/conflict'
 import { cn, createId } from './lib/misc'
 import * as ops from './lib/operations'
-import { nextActivityTypeColor } from './lib/palette'
+import { nextCategoryColor } from './lib/palette'
 import { DAYS, STEP, formatRange } from './lib/time'
 import { findSchedule, updateScheduleData } from './lib/schedules'
 import * as sch from './lib/schedules'
 import { createEmptyData } from './data/defaults'
-import type { Activity, ActivityType, AppData, DayIndex, Agenda, ScheduleSettings, TimeRange } from './types'
+import type { Activity, Category, AppData, DayIndex, Agenda, GridSettings, TimeRange } from './types'
 
 /** Popover de atividade aberto: criando (com chave estável e intervalo atual) ou editando. */
 type EditorState =
@@ -135,8 +135,8 @@ export default function App() {
    * o diálogo de confirmação): ao fechar, o menu não devolve o foco ao gatilho.
    */
   const keepFocusFromMenuRef = useRef(false)
-  /** Tipo criado a partir do popover, para ser escolhido nele automaticamente. */
-  const [typeToSelect, setTypeToSelect] = useState<string | undefined>()
+  /** Categoria criada a partir do popover, para ser escolhido nele automaticamente. */
+  const [categoryToSelect, setCategoryToSelect] = useState<string | undefined>()
   /** Atividade copiada com Ctrl+C (área de transferência interna do app). */
   const [clipboard, setClipboard] = useState<Activity[]>([])
   /** Menu de contexto de uma atividade (botão direito), no ponto do clique. Fica guardado ao fechar (animação). */
@@ -185,8 +185,8 @@ export default function App() {
   useEffect(() => {
     // Abriu direto na agenda: põe a lista antes dela no histórico, para o "voltar" levar a ela.
     // (Ao recarregar, o navegador já guarda essa entrada; a verificação evita duplicar.)
-    if (mobileView === 'agenda' && window.history.state?.cronogramaView !== 'agenda')
-      window.history.pushState({ cronogramaView: 'agenda' }, '')
+    if (mobileView === 'agenda' && window.history.state?.mobileView !== 'agenda')
+      window.history.pushState({ mobileView: 'agenda' }, '')
     const onPop = () => setMobileView('home')
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -196,10 +196,10 @@ export default function App() {
   const openMobileAgenda = () => {
     if (mobileView === 'agenda') return
     setMobileView('agenda')
-    window.history.pushState({ cronogramaView: 'agenda' }, '')
+    window.history.pushState({ mobileView: 'agenda' }, '')
   }
   const backToMobileHome = () => {
-    if (window.history.state?.cronogramaView === 'agenda') window.history.back()
+    if (window.history.state?.mobileView === 'agenda') window.history.back()
     else setMobileView('home')
   }
 
@@ -207,7 +207,7 @@ export default function App() {
   const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(loadSelectedScheduleId)
   const schedule = (loaded && findSchedule(root, preferredScheduleId)) || null
   const scheduleId = schedule?.id ?? null
-  /** Dados do cronograma aberto: agendas, tipos de atividade, atividades e configuração. */
+  /** Dados do cronograma aberto: agendas, categorias, atividades e grade. */
   const data = schedule?.data ?? EMPTY_DATA
   /** Aplica uma alteração aos dados do cronograma aberto (um passo de desfazer). */
   // (via ref, para `apply` ser estável e não recriar todos os callbacks que dependem dele)
@@ -237,8 +237,8 @@ export default function App() {
     [applyRoot],
   )
 
-  // Se a agenda preferida não existe mais (excluída, desfeita, importada), cai na primeira.
-  const agenda = data.agendas.find((t) => t.id === preferredAgendaId) ?? data.agendas[0] ?? null
+  // Se a agenda preferida não existe mais (excluída ou desfeita), cai na primeira.
+  const agenda = data.agendas.find((a) => a.id === preferredAgendaId) ?? data.agendas[0] ?? null
   const agendaId = agenda?.id ?? null
 
   useEffect(() => {
@@ -246,13 +246,13 @@ export default function App() {
   }, [loaded, agendaId])
 
   const agendaActivities = useMemo(
-    () => data.activities.filter((s) => s.agendaId === agendaId),
+    () => data.activities.filter((a) => a.agendaId === agendaId),
     [data.activities, agendaId],
   )
-  const typeMap = useMemo(() => new Map(data.activityTypes.map((t) => [t.id, t])), [data.activityTypes])
+  const categoryMap = useMemo(() => new Map(data.categories.map((c) => [c.id, c])), [data.categories])
   const activityCounts = useMemo(() => {
     const m = new Map<string, number>()
-    for (const s of data.activities) m.set(s.agendaId, (m.get(s.agendaId) ?? 0) + 1)
+    for (const a of data.activities) m.set(a.agendaId, (m.get(a.agendaId) ?? 0) + 1)
     return m
   }, [data.activities])
 
@@ -492,12 +492,12 @@ export default function App() {
   )
   const deleteActivity = useCallback((id: string) => deleteActivities([id]), [deleteActivities])
 
-  const editingActivity = editor?.mode === 'edit' ? data.activities.find((s) => s.id === editor.activityId) : undefined
+  const editingActivity = editor?.mode === 'edit' ? data.activities.find((a) => a.id === editor.activityId) : undefined
   const editorInitial: ActivityFormValues | null =
     editor?.mode === 'create'
       ? {
           ...editor.range,
-          typeId: data.activityTypes[0]?.id ?? '',
+          categoryId: data.categories[0]?.id ?? '',
           description: '',
         }
       : editingActivity
@@ -505,7 +505,7 @@ export default function App() {
             day: editingActivity.day,
             startMinutes: editingActivity.startMinutes,
             endMinutes: editingActivity.endMinutes,
-            typeId: editingActivity.typeId,
+            categoryId: editingActivity.categoryId,
             description: editingActivity.description ?? '',
           }
         : null
@@ -527,7 +527,7 @@ export default function App() {
       const created: Activity[] = values.days.map((day) => ({
         id: createId(),
         agendaId,
-        typeId: values.typeId,
+        categoryId: values.categoryId,
         day,
         startMinutes: values.startMinutes,
         endMinutes: values.endMinutes,
@@ -544,7 +544,7 @@ export default function App() {
       const updated: Activity = {
         id: editingActivity.id,
         agendaId: editingActivity.agendaId,
-        typeId: values.typeId,
+        categoryId: values.categoryId,
         day: values.day,
         startMinutes: values.startMinutes,
         endMinutes: values.endMinutes,
@@ -565,7 +565,7 @@ export default function App() {
     const activity: Activity = {
       id: editingActivity?.id ?? createId(),
       agendaId,
-      typeId: values.typeId,
+      categoryId: values.categoryId,
       day: values.day,
       startMinutes: values.startMinutes,
       endMinutes: values.endMinutes,
@@ -577,21 +577,21 @@ export default function App() {
   }
 
   /** Categorias editadas dentro do popover da atividade (tela "Categorias"): um passo de desfazer. */
-  const saveActivityTypes = (types: ActivityType[]) => {
+  const saveCategories = (categories: Category[]) => {
     // (atividades de categorias excluídas saem junto; o popover avisou antes de excluir uma categoria em uso)
-    apply((d) => ops.replaceActivityTypes(d, types))
+    apply((d) => ops.replaceCategories(d, categories))
     notify('Categorias salvas.')
   }
 
-  /** Cria um tipo de atividade direto pela busca do popover e já o escolhe na atividade. */
-  const createActivityType = (name: string) => {
-    const type = {
+  /** Cria uma categoria direto pela busca do popover e já o escolhe na atividade. */
+  const createCategory = (name: string) => {
+    const category = {
       id: createId(),
       name,
-      color: nextActivityTypeColor(data.activityTypes),
+      color: nextCategoryColor(data.categories),
     }
-    apply((d) => ops.addActivityType(d, type))
-    setTypeToSelect(type.id)
+    apply((d) => ops.addCategory(d, category))
+    setCategoryToSelect(category.id)
     notify(`Categoria “${name}” criada.`)
   }
 
@@ -602,13 +602,13 @@ export default function App() {
     selectOnly([])
   }
 
-  const saveAgenda = (t: Agenda) => {
-    apply((d) => ops.upsertAgenda(d, t))
+  const saveAgenda = (agenda: Agenda) => {
+    apply((d) => ops.upsertAgenda(d, agenda))
   }
 
   /** Primeiro nome livre: `base`, depois `numbered(2)`, `numbered(3)`… */
   const uniqueName = (base: string, numbered = (n: number) => `${base} ${n}`) => {
-    const names = new Set(data.agendas.map((t) => t.name))
+    const names = new Set(data.agendas.map((a) => a.name))
     let name = base
     for (let n = 2; names.has(name); n++) name = numbered(n)
     return name
@@ -616,10 +616,10 @@ export default function App() {
 
   /** Cria uma agenda vazia, abre a página dela e deixa o nome pronto para ser digitado. */
   const createAgenda = () => {
-    const t: Agenda = { id: createId(), name: uniqueName('Nova agenda') }
-    apply((d) => ops.upsertAgenda(d, t))
+    const newAgenda: Agenda = { id: createId(), name: uniqueName('Nova agenda') }
+    apply((d) => ops.upsertAgenda(d, newAgenda))
     // (o nome não entra em edição: dá para renomear clicando nele ou por "Renomear" no menu)
-    selectAgenda(t.id)
+    selectAgenda(newAgenda.id)
     if (mobile) openMobileAgenda()
   }
 
@@ -628,10 +628,10 @@ export default function App() {
     // O aberto continua aberto (sem preferência salva, valeria o primeiro da lista, que mudou).
     if (agendaId) setPreferredAgendaId(agendaId)
     apply((d) => {
-      const byId = new Map(d.agendas.map((s) => [s.id, s]))
+      const byId = new Map(d.agendas.map((a) => [a.id, a]))
       const ordered = ids.flatMap((id) => byId.get(id) ?? [])
       // (agendas que não vieram na lista, por segurança, ficam no fim)
-      return { ...d, agendas: [...ordered, ...d.agendas.filter((s) => !ids.includes(s.id))] }
+      return { ...d, agendas: [...ordered, ...d.agendas.filter((a) => !ids.includes(a.id))] }
     })
   }
 
@@ -646,19 +646,19 @@ export default function App() {
     notify(`Agenda duplicada como “${copy.name}”.`)
   }
 
-  const removeAgenda = async (t: Agenda) => {
-    const count = activityCounts.get(t.id) ?? 0
+  const removeAgenda = async (agenda: Agenda) => {
+    const count = activityCounts.get(agenda.id) ?? 0
     const ok = await confirm({
       title: 'Excluir agenda?',
-      message: `A agenda “${t.name}”${count ? ` e suas ${count} atividade(s) serão excluídas` : ' será excluída'}.`,
+      message: `A agenda “${agenda.name}”${count ? ` e suas ${count} atividade(s) serão excluídas` : ' será excluída'}.`,
       confirmLabel: 'Excluir',
       danger: true,
     })
     if (!ok) return
-    apply((d) => ops.removeAgenda(d, t.id))
+    apply((d) => ops.removeAgenda(d, agenda.id))
     notify('Agenda excluída.')
     // Celular: excluída a agenda aberta, volta para a lista.
-    if (mobile && mobileView === 'agenda' && t.id === agendaId) backToMobileHome()
+    if (mobile && mobileView === 'agenda' && agenda.id === agendaId) backToMobileHome()
   }
 
   /* ---------- Cronogramas ---------- */
@@ -681,11 +681,11 @@ export default function App() {
   const createSchedule = ({
     name,
     color,
-    settings,
+    grid,
   }: {
     name: string
     color: string | undefined
-    settings: ScheduleSettings
+    grid: GridSettings
   }) => {
     const first: Agenda = { id: createId(), name: 'Minha agenda' }
     const created = {
@@ -695,7 +695,7 @@ export default function App() {
       // Começa sem categorias (são criadas no campo Categoria da atividade).
       data: {
         ...createEmptyData(),
-        settings,
+        grid,
         agendas: [first],
       },
     }
@@ -719,7 +719,7 @@ export default function App() {
     if (!ok) return
     // Abre outro cronograma (ou nenhum, se era o último: aparece a tela de criar) antes de excluir,
     // para o Ctrl+Z desfazer a exclusão.
-    const next = root.schedules.find((w) => w.id !== schedule.id)
+    const next = root.schedules.find((s) => s.id !== schedule.id)
     switchSchedule(next?.id ?? null)
     applyRoot((r) => sch.removeSchedule(r, schedule.id))
     notify('Cronograma excluído.')
@@ -785,11 +785,11 @@ export default function App() {
         key={editor.mode === 'edit' ? editor.activityId : editor.key}
         mode={editor.mode}
         initial={editorInitial}
-        activityTypes={data.activityTypes}
-        settings={data.settings}
+        categories={data.categories}
+        grid={data.grid}
         validate={(range) =>
           agendaId
-            ? validateActivity(agendaActivities, { ...range, agendaId }, editingActivity?.id, data.settings)
+            ? validateActivity(agendaActivities, { ...range, agendaId }, editingActivity?.id, data.grid)
             : null
         }
         onSave={saveActivity}
@@ -800,10 +800,10 @@ export default function App() {
             editor.mode === 'edit' ? `[data-activity-id="${editor.activityId}"]` : '[data-activity-draft]',
           )
         }
-        onSaveTypes={saveActivityTypes}
+        onSaveCategories={saveCategories}
         activities={data.activities}
-        onCreateType={createActivityType}
-        selectTypeId={typeToSelect}
+        onCreateCategory={createCategory}
+        selectCategoryId={categoryToSelect}
         pickedRange={editor.mode === 'create' ? editor.picked : undefined}
         onRangeChange={(range, days) =>
           setEditor((e) => (e && e.mode === editor.mode ? { ...e, range, days } : e))
@@ -878,7 +878,7 @@ export default function App() {
       notify('Nada para colar. Selecione uma atividade e use Ctrl+C.', 'error')
       return
     }
-    const items = clipboard.filter((a) => data.activityTypes.some((c) => c.id === a.typeId))
+    const items = clipboard.filter((a) => data.categories.some((c) => c.id === a.categoryId))
     if (items.length === 0) {
       notify('A categoria das atividades copiadas foi excluída.', 'error')
       return
@@ -911,7 +911,7 @@ export default function App() {
           agendaId: agenda.id,
         })),
       ]
-      const placed = ops.placeGroup(existing, agenda.id, items, target, data.settings)
+      const placed = ops.placeGroup(existing, agenda.id, items, target, data.grid)
       if (!placed) {
         notify(
           !target
@@ -944,7 +944,7 @@ export default function App() {
   }
 
   // Os atalhos ficam ativos com o popover de atividade aberto (ele não é modal);
-  // só os modais (tipos de atividade, configurações) os desligam.
+  // só os modais (categorias, configurações) os desligam.
   // Em campos de texto/seleção as teclas mantêm o comportamento normal (ver useKeyboardShortcuts).
   useKeyboardShortcuts({
     enabled: dialog === null && !scheduleDialog,
@@ -1117,8 +1117,8 @@ export default function App() {
                         key={agenda.id}
                         agendaId={agenda.id}
                         activities={agendaActivities}
-                        activityTypes={typeMap}
-                        settings={data.settings}
+                        categories={categoryMap}
+                        grid={data.grid}
                         selectedIds={selectedIds}
                         onCreate={handleCreate}
                         onCommit={handleCommit}
@@ -1179,7 +1179,7 @@ export default function App() {
                                 <HoursSummary
                                   agendaId={agenda.id}
                                   activities={data.activities}
-                                  activityTypes={data.activityTypes}
+                                  categories={data.categories}
                                 />
                               </div>
                             </aside>
@@ -1191,14 +1191,14 @@ export default function App() {
                           <HoursSummary
                             agendaId={agenda.id}
                             activities={data.activities}
-                            activityTypes={data.activityTypes}
+                            categories={data.categories}
                           />
                         </HoursDrawer>
                       )}
                     </div>
                     {/* Legenda só na impressão */}
                     <div className="mt-3 hidden print:block">
-                      <Legend activityTypes={data.activityTypes} />
+                      <Legend categories={data.categories} />
                     </div>
                   </>
                 ) : (
@@ -1269,15 +1269,15 @@ export default function App() {
               onClosed={() => setClosingPopover(null)}
               mode={closingPopover.mode}
               initial={closingPopover.initial}
-              activityTypes={data.activityTypes}
-              settings={data.settings}
+              categories={data.categories}
+              grid={data.grid}
               validate={() => null}
               onSave={() => {}}
               onClose={() => {}}
               getAnchor={() => document.querySelector(closingPopover.selector)}
-              onSaveTypes={() => {}}
+              onSaveCategories={() => {}}
               activities={[]}
-              onCreateType={() => {}}
+              onCreateCategory={() => {}}
             />
           )}
 
@@ -1289,14 +1289,14 @@ export default function App() {
           scheduleName={schedule?.name ?? ''}
           scheduleColor={schedule?.color}
           onDeleteSchedule={deleteSchedule}
-          settings={data.settings}
+          grid={data.grid}
           activities={data.activities}
           onPreviewColor={(c) => setPreviewColor(c ?? null)}
           onClose={() => {
             setPreviewColor(undefined)
             setDialog(null)
           }}
-          onSave={({ scheduleName, scheduleColor, settings }) => {
+          onSave={({ scheduleName, scheduleColor, grid }) => {
             setPreviewColor(undefined)
             const id = schedule?.id
             if (id) {
@@ -1305,7 +1305,7 @@ export default function App() {
                 sch.updateScheduleData(
                   sch.setScheduleColor(sch.renameSchedule(r, id, scheduleName), id, scheduleColor),
                   id,
-                  (d) => ops.applySettings(d, settings),
+                  (d) => ops.applyGrid(d, grid),
                 ),
               )
             }

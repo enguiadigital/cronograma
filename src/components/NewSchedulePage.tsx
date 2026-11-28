@@ -3,8 +3,8 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { gridSettingsValid } from '../lib/settingsDraft'
-import { DEFAULT_SETTINGS } from '../lib/time'
-import type { ScheduleSettings } from '../types'
+import { DEFAULT_GRID } from '../lib/time'
+import type { GridSettings } from '../types'
 import { GridSettingsEditor } from './GridSettingsEditor'
 import { ScheduleThemePicker } from './ScheduleThemePicker'
 import { TooltipButton } from './Tooltip'
@@ -13,7 +13,7 @@ type Props = {
   /** Aberta (false = animando a saída; ao terminar, `onClosed`). */
   open?: boolean
   onClosed?: () => void
-  onCreate: (setup: { name: string; color: string | undefined; settings: ScheduleSettings }) => void
+  onCreate: (setup: { name: string; color: string | undefined; grid: GridSettings }) => void
   /** Fechar sem criar. Ausente quando não há nenhum cronograma (é preciso criar um). */
   onCancel?: () => void
   /** Foca o campo de nome ao abrir (padrão: só quando dá para fechar). */
@@ -34,9 +34,9 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
   const [name, setName] = useState('')
   const [color, setColor] = useState<string | undefined>()
   const nameRef = useRef<HTMLInputElement>(null)
-  const [settings, setSettings] = useState<ScheduleSettings>(DEFAULT_SETTINGS)
+  const [grid, setGrid] = useState<GridSettings>(DEFAULT_GRID)
   const trimmed = name.trim()
-  const valid = trimmed !== '' && gridSettingsValid(settings)
+  const valid = trimmed !== '' && gridSettingsValid(grid)
 
   return (
     // Dialog do Base UI ocupando a tela toda. Sem `onCancel` (nenhum cronograma existe), não fecha com Esc.
@@ -76,7 +76,7 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
               }
               onSubmit={(e) => {
                 e.preventDefault()
-                if (valid) onCreate({ name: trimmed, color, settings })
+                if (valid) onCreate({ name: trimmed, color, grid })
               }}
             >
               <div>
@@ -105,7 +105,7 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
                 </div>
               </div>
 
-              <GridSettingsEditor value={settings} onChange={setSettings} outside={0} showScopeNote={false} />
+              <GridSettingsEditor value={grid} onChange={setGrid} outside={0} showScopeNote={false} />
 
               <div className="flex justify-end gap-2">
                 {onCancel && (

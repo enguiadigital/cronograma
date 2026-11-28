@@ -86,14 +86,14 @@ export function AgendaSidebar({
           onPointerDownCapture={() => (justDraggedRef.current = false)}
           className="-mx-3 -my-1 flex min-h-0 flex-col items-center gap-3 overflow-y-auto px-3 py-1"
         >
-          {list.map((s) => {
-            const active = s.id === selectedId
-            const menuOpen = menuId === s.id
+          {list.map((agenda) => {
+            const active = agenda.id === selectedId
+            const menuOpen = menuId === agenda.id
             return (
               <Reorder.Item
                 as="li"
-                key={s.id}
-                value={s}
+                key={agenda.id}
+                value={agenda}
                 onDragStart={() => {
                   justDraggedRef.current = true
                   setMenuId(null)
@@ -111,32 +111,32 @@ export function AgendaSidebar({
               >
                 <ActionMenu
                   open={menuOpen}
-                  heading={s.name}
-                  items={agendaActions(s)}
+                  heading={agenda.name}
+                  items={agendaActions(agenda)}
                   finalFocus={menuFinalFocus}
                   onOpenChange={(open, details) => {
                     // O toque na bolinha é tratado no clique (abaixo): o Menu reagiria já ao apertar o botão do
                     // mouse, antes de saber se é um clique ou o início de um arraste.
                     if (open && details.reason === 'trigger-press') return
-                    setMenuId(open ? s.id : null)
+                    setMenuId(open ? agenda.id : null)
                   }}
                 >
                   <TooltipButton
                     render={<Menu.Trigger />}
-                    content={s.name}
-                    aria-label={s.name}
+                    content={agenda.name}
+                    aria-label={agenda.name}
                     aria-current={active ? 'page' : undefined}
                     tooltipDisabled={menuOpen}
                     onClick={() => {
                       // O clique que vem junto ao soltar um arraste não faz nada.
                       if (justDraggedRef.current) return
                       // Outra agenda: só troca. A aberta: abre (ou fecha) o menu de ações.
-                      if (!active) onSelect(s.id)
-                      else setMenuId(menuOpen ? null : s.id)
+                      if (!active) onSelect(agenda.id)
+                      else setMenuId(menuOpen ? null : agenda.id)
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault()
-                      setMenuId(s.id)
+                      setMenuId(agenda.id)
                     }}
                     className={cn(
                       // Bolinhas no tema do cronograma: aro no tom 300 (hover/foco no 700 do ícone) e, na agenda aberta, aro do ícone.
@@ -153,7 +153,7 @@ export function AgendaSidebar({
                           menuOpen ? 'invisible' : active && 'group-hover:invisible',
                         )}
                       >
-                        {initials(s.name)}
+                        {initials(agenda.name)}
                       </span>
                       <MoreHorizontal
                         size={16}

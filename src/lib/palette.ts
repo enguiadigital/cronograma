@@ -1,8 +1,8 @@
 /**
- * Paleta de cores dos tipos de atividade: tons 300 (claros) da paleta padrão do Tailwind CSS.
+ * Paleta de cores das categorias: tons 300 (claros) da paleta padrão do Tailwind CSS.
  * Os valores ficam em hexadecimal para serem salvos e exportados.
  */
-export const ACTIVITY_TYPE_COLORS = [
+export const CATEGORY_COLORS = [
   { name: 'Ardósia', tailwind: 'slate-300', hex: '#cbd5e1' },
   { name: 'Pedra', tailwind: 'stone-300', hex: '#d6d3d1' },
   { name: 'Vermelho', tailwind: 'red-300', hex: '#fca5a5' },
@@ -23,10 +23,10 @@ export const ACTIVITY_TYPE_COLORS = [
   { name: 'Rosa', tailwind: 'pink-300', hex: '#f9a8d4' },
 ] as const
 
-/** Primeira cor de tipo de atividade ainda não usada pelos tipos dados (ou cicla pela paleta). */
-export function nextActivityTypeColor(types: readonly { color: string }[]): string {
-  const used = new Set(types.map((t) => t.color))
-  return (ACTIVITY_TYPE_COLORS.find((c) => !used.has(c.hex)) ?? ACTIVITY_TYPE_COLORS[types.length % ACTIVITY_TYPE_COLORS.length]).hex
+/** Primeira cor de categoria ainda não usada pelas categorias dadas (ou cicla pela paleta). */
+export function nextCategoryColor(categories: readonly { color: string }[]): string {
+  const used = new Set(categories.map((c) => c.color))
+  return (CATEGORY_COLORS.find((c) => !used.has(c.hex)) ?? CATEGORY_COLORS[categories.length % CATEGORY_COLORS.length]).hex
 }
 
 /**
@@ -54,7 +54,7 @@ export const SCHEDULE_COLORS = [
   { key: 'rose', name: 'Rosa-claro' },
 ] as const
 
-export type ScheduleColor = (typeof SCHEDULE_COLORS)[number]['key']
+type ScheduleColor = (typeof SCHEDULE_COLORS)[number]['key']
 
 export const isScheduleColor = (v: unknown): v is ScheduleColor =>
   typeof v === 'string' && SCHEDULE_COLORS.some((c) => c.key === v)

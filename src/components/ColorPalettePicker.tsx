@@ -65,7 +65,7 @@ const swatch =
   'grid aspect-square cursor-pointer place-items-center rounded-md ring-1 ring-slate-300 transition-transform outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-slate-500'
 
 /** Grade de cores (6 por linha) com ✓ na cor atual; opcionalmente com "Sem cor" no início. */
-export function PaletteGrid({
+function PaletteGrid({
   colors,
   value,
   onChange,
