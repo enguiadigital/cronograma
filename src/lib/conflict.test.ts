@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import type { Activity } from '../types'
+import { findConflicts, hasConflict, isAligned, isWithinBounds, rangesOverlap, validateActivity } from './conflict'
+
+const activity = (id: string, day: Activity['day'], start: number, end: number, agendaId = 't1'): Activity => ({
+  id,
+  agendaId,
+  typeId: 'aula',
+  day,
+  startMinutes: start,
+  endMinutes: end,
+})
+
+describe('rangesOverlap', () => {
+  const r = (startMinutes: number, endMinutes: number) => ({ startMinutes, endMinutes })
+
+  it('detecta sobreposição parcial', () => {
+    expect(rangesOverlap(r(480, 540), r(510, 570))).toBe(true)
+    expect(rangesOverlap(r(510, 570), r(480, 540))).toBe(true)
+  })
+
+  it('detecta um intervalo contido no outro', () => {
+    expect(rangesOverlap(r(480, 600), r(510, 540))).toBe(true)
+    expect(rangesOverlap(r(510, 540), r(480, 600))).toBe(true)
+  })
+
+  it('detecta intervalos idênticos', () => {
+    expect(rangesOverlap(r(480, 540), r(480, 540))).toBe(true)
+  })
+
+  it('intervalos que apenas se encostam NÃO se sobrepõem', () => {
+    expect(rangesOverlap(r(480, 540), r(540, 600))).toBe(false)
+    expect(rangesOverlap(r(540, 600), r(480, 540))).toBe(false)
+  })
+
+  it('intervalos separados não se sobrepõem', () => {
+    expect(rangesOverlap(r(480, 510), r(600, 630))).toBe(false)
+  })
+})
+
+describe('findConflicts / hasConflict', () => {
+  const activities = [activity('a', 0, 480, 540), activity('b', 0, 600, 660), activity('c', 1, 480, 540), activity('d', 0, 480, 540, 't2')]
+
+  it('encontra conflitos no mesmo dia e mesma agenda', () => {
+    const c = findConflicts(activities, { agendaId: 't1', day: 0, startMinutes: 510, endMinutes: 630 })
+    expect(c.map((s) => s.id).sort()).toEqual(['a', 'b'])
+  })
+
+  it('ignora outros dias', () => {
+    expect(hasConflict(activities, { agendaId: 't1', day: 2, startMinutes: 480, endMinutes: 540 })).toBe(false)
+  })
+
+  it('ignora outras agendas', () => {
+    const c = findConflicts(activities, { agendaId: 't2', day: 0, startMinutes: 600, endMinutes: 660 })
+    expect(c).toEqual([])
+  })
+
+  it('ignora a própria atividade (ao mover/redimensionar)', () => {
+    expect(hasConflict(activities, { agendaId: 't1', day: 0, startMinutes: 480, endMinutes: 570 }, 'a')).toBe(false)
+    expect(hasConflict(activities, { agendaId: 't1', day: 0, startMinutes: 480, endMinutes: 630 }, 'a')).toBe(true)
+  })
+
+  it('permite encostar em atividades vizinhas', () => {
+    expect(hasConflict(activities, { agendaId: 't1', day: 0, startMinutes: 540, endMinutes: 600 })).toBe(false)
+  })
+})
+
+describe('limites e alinhamento', () => {
+  it('isWithinBounds', () => {
+    expect(isWithinBounds({ startMinutes: 480, endMinutes: 1260 })).toBe(true)
+    expect(isWithinBounds({ startMinutes: 450, endMinutes: 540 })).toBe(false) // antes das 08:00
+    expect(isWithinBounds({ startMinutes: 1230, endMinutes: 1290 })).toBe(false) // depois das 21:00
+    expect(isWithinBounds({ startMinutes: 540, endMinutes: 540 })).toBe(false) // duração zero
+  })
+
+  it('isAligned', () => {
+    expect(isAligned({ startMinutes: 480, endMinutes: 510 })).toBe(true)
+    expect(isAligned({ startMinutes: 485, endMinutes: 510 })).toBe(false)
+  })
+})
+
+describe('validateActivity', () => {
+  const activities = [activity('a', 0, 480, 540)]
+
+  it('aceita uma atividade válida', () => {
+    expect(validateActivity(activities, { agendaId: 't1', day: 0, startMinutes: 540, endMinutes: 600 })).toBeNull()
+  })
+
+  it('rejeita conflito', () => {
+    expect(validateActivity(activities, { agendaId: 't1', day: 0, startMinutes: 510, endMinutes: 600 })).toMatch(/Conflito/)
+  })
+
+  it('rejeita fora da grade e desalinhado', () => {
+    expect(validateActivity(activities, { agendaId: 't1', day: 1, startMinutes: 1200, endMinutes: 1290 })).toMatch(/08:00 e 21:00/)
+    expect(validateActivity(activities, { agendaId: 't1', day: 1, startMinutes: 600, endMinutes: 615 })).toMatch(/30 minutos/)
+  })
+})

@@ -1,0 +1,314 @@
+@import 'tailwindcss';
+
+@layer base {
+  /*
+   * `.theme-neutral` volta às cores padrão (fundo branco, divisórias e textos cinza) dentro de um trecho da página,
+   * mesmo com uma cor de cronograma escolhida: grade da agenda, menus suspensos, popovers e modais.
+   */
+  :root,
+  .theme-neutral {
+    /*
+     * Tema do cronograma aberto (App define `data-theme` no <html> com a família de cor do Tailwind).
+     * Tudo vem da escala do Tailwind (`--color-*`): ícone no tom 700, fundo no 50, bordas no 100/200/300 e textos
+     * no 950 com opacidade.
+     * Sem cor (tema padrão): fundo da página cinza claro, bordas slate e ícone escuro.
+     */
+    --theme-bg: #ffffff;
+    --theme-border: var(--color-slate-200);
+    --theme-border-soft: var(--color-slate-100);
+    --theme-border-strong: var(--color-slate-300);
+    --theme-icon: var(--color-slate-900);
+    /*
+     * Textos: sempre o tom 950 da cor (`--theme-ink`; sem cor, slate-950), em níveis de opacidade.
+     * `--theme-text-N` substitui o `text-slate-N` de antes (900 = 100%, 800 = 90%, 700 = 80%, 600 = 70%, 500 = 60%, 400 = 45%).
+     */
+    --theme-ink: var(--color-slate-950);
+    --theme-text-900: var(--theme-ink);
+    --theme-text-800: color-mix(in oklab, var(--theme-ink) 90%, transparent);
+    --theme-text-700: color-mix(in oklab, var(--theme-ink) 80%, transparent);
+    --theme-text-600: color-mix(in oklab, var(--theme-ink) 70%, transparent);
+    --theme-text-500: color-mix(in oklab, var(--theme-ink) 60%, transparent);
+    --theme-text-400: color-mix(in oklab, var(--theme-ink) 45%, transparent);
+  }
+  /*
+   * Tema padrão: o fundo da página é cinza claro neutro (a grade, os menus e os modais continuam brancos,
+   * pela `.theme-neutral` acima).
+   */
+  :root {
+    --theme-bg: var(--color-neutral-100);
+    /*
+     * Cor de destaque do tema (botões principais): o tom 700 da cor do cronograma (sem cor, slate-900).
+     * Fica só no :root (não na `.theme-neutral`): o valor é resolvido aqui e herdado, então os botões principais
+     * seguem o tema também dentro de modais, popovers e da grade.
+     */
+    --theme-accent: var(--theme-icon);
+  }
+  :root[data-theme='slate'] {
+    --theme-bg: var(--color-slate-50);
+    --theme-border: var(--color-slate-200);
+    --theme-border-soft: var(--color-slate-100);
+    --theme-border-strong: var(--color-slate-300);
+    --theme-icon: var(--color-slate-700);
+    --theme-ink: var(--color-slate-950);
+  }
+  :root[data-theme='red'] {
+    --theme-bg: var(--color-red-50);
+    --theme-border: var(--color-red-200);
+    --theme-border-soft: var(--color-red-100);
+    --theme-border-strong: var(--color-red-300);
+    --theme-icon: var(--color-red-700);
+    --theme-ink: var(--color-red-950);
+  }
+  :root[data-theme='orange'] {
+    --theme-bg: var(--color-orange-50);
+    --theme-border: var(--color-orange-200);
+    --theme-border-soft: var(--color-orange-100);
+    --theme-border-strong: var(--color-orange-300);
+    --theme-icon: var(--color-orange-700);
+    --theme-ink: var(--color-orange-950);
+  }
+  :root[data-theme='amber'] {
+    --theme-bg: var(--color-amber-50);
+    --theme-border: var(--color-amber-200);
+    --theme-border-soft: var(--color-amber-100);
+    --theme-border-strong: var(--color-amber-300);
+    --theme-icon: var(--color-amber-700);
+    --theme-ink: var(--color-amber-950);
+  }
+  :root[data-theme='yellow'] {
+    --theme-bg: var(--color-yellow-50);
+    --theme-border: var(--color-yellow-200);
+    --theme-border-soft: var(--color-yellow-100);
+    --theme-border-strong: var(--color-yellow-300);
+    --theme-icon: var(--color-yellow-700);
+    --theme-ink: var(--color-yellow-950);
+  }
+  :root[data-theme='lime'] {
+    --theme-bg: var(--color-lime-50);
+    --theme-border: var(--color-lime-200);
+    --theme-border-soft: var(--color-lime-100);
+    --theme-border-strong: var(--color-lime-300);
+    --theme-icon: var(--color-lime-700);
+    --theme-ink: var(--color-lime-950);
+  }
+  :root[data-theme='green'] {
+    --theme-bg: var(--color-green-50);
+    --theme-border: var(--color-green-200);
+    --theme-border-soft: var(--color-green-100);
+    --theme-border-strong: var(--color-green-300);
+    --theme-icon: var(--color-green-700);
+    --theme-ink: var(--color-green-950);
+  }
+  :root[data-theme='emerald'] {
+    --theme-bg: var(--color-emerald-50);
+    --theme-border: var(--color-emerald-200);
+    --theme-border-soft: var(--color-emerald-100);
+    --theme-border-strong: var(--color-emerald-300);
+    --theme-icon: var(--color-emerald-700);
+    --theme-ink: var(--color-emerald-950);
+  }
+  :root[data-theme='teal'] {
+    --theme-bg: var(--color-teal-50);
+    --theme-border: var(--color-teal-200);
+    --theme-border-soft: var(--color-teal-100);
+    --theme-border-strong: var(--color-teal-300);
+    --theme-icon: var(--color-teal-700);
+    --theme-ink: var(--color-teal-950);
+  }
+  :root[data-theme='cyan'] {
+    --theme-bg: var(--color-cyan-50);
+    --theme-border: var(--color-cyan-200);
+    --theme-border-soft: var(--color-cyan-100);
+    --theme-border-strong: var(--color-cyan-300);
+    --theme-icon: var(--color-cyan-700);
+    --theme-ink: var(--color-cyan-950);
+  }
+  :root[data-theme='sky'] {
+    --theme-bg: var(--color-sky-50);
+    --theme-border: var(--color-sky-200);
+    --theme-border-soft: var(--color-sky-100);
+    --theme-border-strong: var(--color-sky-300);
+    --theme-icon: var(--color-sky-700);
+    --theme-ink: var(--color-sky-950);
+  }
+  :root[data-theme='blue'] {
+    --theme-bg: var(--color-blue-50);
+    --theme-border: var(--color-blue-200);
+    --theme-border-soft: var(--color-blue-100);
+    --theme-border-strong: var(--color-blue-300);
+    --theme-icon: var(--color-blue-700);
+    --theme-ink: var(--color-blue-950);
+  }
+  :root[data-theme='indigo'] {
+    --theme-bg: var(--color-indigo-50);
+    --theme-border: var(--color-indigo-200);
+    --theme-border-soft: var(--color-indigo-100);
+    --theme-border-strong: var(--color-indigo-300);
+    --theme-icon: var(--color-indigo-700);
+    --theme-ink: var(--color-indigo-950);
+  }
+  :root[data-theme='violet'] {
+    --theme-bg: var(--color-violet-50);
+    --theme-border: var(--color-violet-200);
+    --theme-border-soft: var(--color-violet-100);
+    --theme-border-strong: var(--color-violet-300);
+    --theme-icon: var(--color-violet-700);
+    --theme-ink: var(--color-violet-950);
+  }
+  :root[data-theme='purple'] {
+    --theme-bg: var(--color-purple-50);
+    --theme-border: var(--color-purple-200);
+    --theme-border-soft: var(--color-purple-100);
+    --theme-border-strong: var(--color-purple-300);
+    --theme-icon: var(--color-purple-700);
+    --theme-ink: var(--color-purple-950);
+  }
+  :root[data-theme='fuchsia'] {
+    --theme-bg: var(--color-fuchsia-50);
+    --theme-border: var(--color-fuchsia-200);
+    --theme-border-soft: var(--color-fuchsia-100);
+    --theme-border-strong: var(--color-fuchsia-300);
+    --theme-icon: var(--color-fuchsia-700);
+    --theme-ink: var(--color-fuchsia-950);
+  }
+  :root[data-theme='pink'] {
+    --theme-bg: var(--color-pink-50);
+    --theme-border: var(--color-pink-200);
+    --theme-border-soft: var(--color-pink-100);
+    --theme-border-strong: var(--color-pink-300);
+    --theme-icon: var(--color-pink-700);
+    --theme-ink: var(--color-pink-950);
+  }
+  :root[data-theme='rose'] {
+    --theme-bg: var(--color-rose-50);
+    --theme-border: var(--color-rose-200);
+    --theme-border-soft: var(--color-rose-100);
+    --theme-border-strong: var(--color-rose-300);
+    --theme-icon: var(--color-rose-700);
+    --theme-ink: var(--color-rose-950);
+  }
+  /* Texto sem classe própria dentro de um trecho neutro também volta ao cinza (a cor herdada viria do tema). */
+  .theme-neutral {
+    color: var(--theme-text-900);
+  }
+  /*
+   * Sem "arrastar para atualizar" no celular (e sem o efeito elástico da página): a página não rola, só as áreas
+   * internas (grade, listas, drawers), e puxar para baixo no topo delas não recarrega o app.
+   */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-white text-(--theme-text-900) antialiased;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  /* Durante o arraste: cursor consistente e sem seleção de texto. */
+  body.is-dragging,
+  body.is-dragging * {
+    cursor: grabbing !important;
+    user-select: none !important;
+  }
+  /* Arrastando com Ctrl/Alt: solta uma cópia. */
+  body.is-copying,
+  body.is-copying * {
+    cursor: copy !important;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-xl border border-(--theme-border) bg-white p-3.5 shadow-sm;
+  }
+  .panel-title {
+    @apply text-xs font-semibold uppercase tracking-wide text-(--theme-text-500);
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-(--theme-text-700);
+  }
+  /* Campos e botões com no mínimo 36px de altura (bom para o toque); botões arredondados (pílula). Campos só com a
+     linha de baixo: ver `.input` no fim do arquivo. */
+  .input {
+    @apply min-h-9 w-full border-(--theme-border-strong) py-1.5 text-sm text-(--theme-text-900) outline-none transition placeholder:text-(--theme-text-400);
+  }
+  .btn {
+    @apply inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-sm {
+    @apply px-3.5 py-1 text-[13px];
+  }
+  /* Botão principal: na cor do tema (hover um pouco mais claro). */
+  .btn-primary {
+    @apply bg-(--theme-accent) text-white hover:bg-[color-mix(in_oklab,var(--theme-accent)_85%,white)];
+  }
+  .btn-secondary {
+    @apply bg-white text-(--theme-text-700) ring-1 ring-slate-200 hover:bg-slate-50 hover:text-(--theme-text-900);
+  }
+  /* Botão "ghost": sem fundo nem contorno; realce translúcido no hover/aberto (funciona sobre qualquer cor de fundo). */
+  .btn-ghost {
+    @apply bg-transparent text-(--theme-text-700) hover:bg-slate-900/5 hover:text-(--theme-text-900) aria-expanded:bg-slate-900/10 aria-expanded:text-(--theme-text-900);
+  }
+  .btn-danger {
+    @apply bg-red-50 text-red-700 hover:bg-red-100;
+  }
+  .btn-icon {
+    @apply inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-(--theme-text-500) transition hover:bg-slate-100 hover:text-(--theme-text-900);
+  }
+}
+
+
+/* Impressão / PDF: só a agenda selecionada, cores preservadas, página deitada. */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body {
+    background: white;
+  }
+  /* Na impressão o fundo da agenda fica branco. */
+  #root > div {
+    --theme-bg: #ffffff !important;
+    background: #ffffff !important;
+  }
+  .agenda-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+    /* Altura padrão das linhas para caber numa página A4. */
+    --row-h: var(--print-row-h, 30px) !important;
+  }
+  main {
+    zoom: 0.78;
+  }
+  .agenda-scroll .sticky {
+    position: static !important;
+  }
+}
+
+/*
+ * Todos os campos (`.input`) só com a linha de baixo. Fora das camadas do Tailwind de propósito: assim vence os
+ * utilitários de foco/aberto do próprio campo (anel e borda). Inválido: a linha fica vermelha, mesmo em foco.
+ */
+.input {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  padding-inline: 2px;
+  background: transparent;
+  box-shadow: none;
+}
+.input:focus,
+.input[data-popup-open] {
+  border-color: var(--theme-accent);
+  box-shadow: 0 1px 0 0 var(--theme-accent);
+}
+.input[aria-invalid='true'] {
+  border-color: var(--color-red-400);
+  box-shadow: 0 1px 0 0 var(--color-red-400);
+}

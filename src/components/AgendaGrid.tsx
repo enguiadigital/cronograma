@@ -1,0 +1,391 @@
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { DRAFT_ID, useGridDrag } from '../hooks/useGridDrag'
+import { useMarqueeSelect } from '../hooks/useMarqueeSelect'
+import { validateActivity } from '../lib/conflict'
+import { cn } from '../lib/misc'
+import { lastPointerWasTouch } from '../lib/pointer'
+import { DAYS, DAY_SHORT, ROW_HEIGHT, STEP, cellAtOffset, formatMinutes, rowCount, todayIndex } from '../lib/time'
+import type { CSSProperties } from 'react'
+import type { DayIndex, ScheduleSettings, Activity, ActivityType, TimeRange } from '../types'
+import { ActivityBlock, ActivityGhost } from './ActivityBlock'
+import { TooltipButton } from './Tooltip'
+
+type Props = {
+  agendaId: string
+  /** Atividades da agenda selecionada. */
+  activities: Activity[]
+  activityTypes: Map<string, ActivityType>
+  /** Dias exibidos e período da grade. */
+  settings: ScheduleSettings
+  /** Atividades selecionadas (Ctrl/⌘+clique seleciona várias). */
+  selectedIds: ReadonlySet<string>
+  onCreate: (range: TimeRange, clicked: boolean) => void
+  onCommit: (activityId: string, range: TimeRange) => void
+  /** Arraste com Ctrl/Alt: cópia da atividade no lugar em que foi solta. */
+  onCopy: (activity: Activity, range: TimeRange) => void
+  /** Clique com o botão direito numa atividade: menu de ações no ponto (x, y). */
+  onActivityContextMenu?: (activity: Activity, x: number, y: number) => void
+  /** Clique com o botão direito numa área vazia: célula clicada e ponto (x, y) da tela. */
+  onCellContextMenu?: (cell: { day: DayIndex; startMinutes: number }, x: number, y: number) => void
+  onActivityClick: (activity: Activity, additive: boolean) => void
+  /** Abre o popover de edição da atividade (botão ✎, clique duplo ou Enter). */
+  onActivityEdit: (activity: Activity) => void
+  onReject: (message: string) => void
+  /** Um arraste na grade começou (criar, mover ou esticar). `draft` = arrastando o bloco provisório. */
+  onDragStart?: (draft: boolean) => void
+  /** O bloco provisório (`draft`) foi arrastado/esticado para este período. Sem isto, ele não é arrastável. */
+  onDraftChange?: (range: TimeRange) => void
+  /** Clique no bloco provisório (sem arrastar). */
+  onDraftClick?: () => void
+  /** Atividade sendo criada (o popover está aberto): mostra um bloco provisório na grade. */
+  draft?: TimeRange | null
+  /** Ao criar em vários dias: todos os dias escolhidos (um bloco provisório em cada; o de `draft.day` é a âncora). */
+  draftDays?: DayIndex[]
+  /** Área selecionada sem popover: o botão + no contorno chama isto (abre o popover de criação). */
+  onDraftAdd?: () => void
+  /** Atividade com o popover de edição aberto (o botão ✎ dela some). */
+  editingId?: string
+  /** Recebe uma função que diz qual célula (dia e horário) está num ponto da tela, ou null fora da grade. */
+  cellLocatorRef?: RefObject<CellLocator | null>
+  /** Clique no cabeçalho de um dia. `additive` = Ctrl/⌘ pressionado. */
+  onDayHeaderClick?: (day: DayIndex, additive: boolean) => void
+  /** Dias em foco (cabeçalhos clicados): destacados na grade. */
+  focusedDays?: ReadonlySet<DayIndex>
+  /** Seleção por área (Ctrl/⌘ + arrastar num espaço vazio): nova seleção de atividades. */
+  onMarqueeSelect?: (ids: ReadonlySet<string>) => void
+  /** Painel à direita aberto ("Horas na semana"): o card também arredonda o canto superior direito. */
+  sidePanelOpen?: boolean
+}
+
+export type CellLocator = (clientX: number, clientY: number) => { day: DayIndex; startMinutes: number } | null
+
+const NO_DAYS: ReadonlySet<DayIndex> = new Set()
+
+/** Altura máxima (px) que as linhas ocupam na impressão, para a agenda caber numa página A4. */
+const PRINT_GRID_HEIGHT = 780
+
+/**
+ * Grade semanal: uma coluna por dia configurado × linhas de 30 min no período configurado
+ * (padrão: segunda a sábado, 08:00–21:00). Cabeçalho e coluna de horários ficam fixos (sticky).
+ * No celular mostra um dia por vez, com abas.
+ */
+export function AgendaGrid({
+  agendaId,
+  activities,
+  activityTypes,
+  settings,
+  selectedIds,
+  onCreate,
+  onCommit,
+  onCopy,
+  onActivityContextMenu,
+  onCellContextMenu,
+  onActivityClick,
+  onActivityEdit,
+  onReject,
+  onDragStart,
+  onDraftChange,
+  onDraftClick,
+  draft,
+  draftDays,
+  onDraftAdd,
+  editingId,
+  cellLocatorRef,
+  onDayHeaderClick,
+  focusedDays = NO_DAYS,
+  sidePanelOpen = false,
+  onMarqueeSelect,
+}: Props) {
+  const { days, startMinutes } = settings
+  const rows = rowCount(settings)
+  const rowStarts = useMemo(() => Array.from({ length: rows }, (_, i) => startMinutes + i * STEP), [rows, startMinutes])
+
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const columnRefs = useRef<Array<HTMLDivElement | null>>([])
+  const headerRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [preferredDay, setPreferredDay] = useState<DayIndex>(() => todayIndex())
+  // Dia exibido no celular: o escolhido (ou hoje), se estiver habilitado; senão, o primeiro dia.
+  const activeDay = days.includes(preferredDay) ? preferredDay : days[0]
+
+  // As linhas esticam para a grade ocupar toda a altura disponível (mínimo de ROW_HEIGHT px).
+  // A altura vai para a variável CSS --row-h; na impressão o CSS a fixa em ROW_HEIGHT.
+  const [rowHeight, setRowHeight] = useState(ROW_HEIGHT)
+  useLayoutEffect(() => {
+    const container = scrollRef.current
+    if (!container) return
+    const update = () => {
+      const available = container.clientHeight - (headerRef.current?.offsetHeight ?? 0)
+      setRowHeight(Math.max(ROW_HEIGHT, Math.floor(available / rows)))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [rows])
+  const gridHeight = `calc(var(--row-h) * ${rows})`
+  const printRowHeight = Math.min(ROW_HEIGHT, Math.floor(PRINT_GRID_HEIGHT / rows))
+
+  const getColumn = useCallback((day: DayIndex) => columnRefs.current[day] ?? null, [])
+
+  // Localizador de célula (usado para colar uma atividade onde está o mouse).
+  useLayoutEffect(() => {
+    if (!cellLocatorRef) return
+    cellLocatorRef.current = (x, y) => {
+      const visible = scrollRef.current?.getBoundingClientRect()
+      const header = headerRef.current?.getBoundingClientRect()
+      if (!visible || y < (header?.bottom ?? visible.top) || y >= visible.bottom) return null
+      for (const day of days) {
+        const r = columnRefs.current[day]?.getBoundingClientRect()
+        if (r && r.width > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
+          return {
+            day,
+            startMinutes: cellAtOffset(y - r.top, rowHeight, settings.startMinutes, settings.endMinutes),
+          }
+        }
+      }
+      return null
+    }
+    return () => {
+      cellLocatorRef.current = null
+    }
+  })
+
+  const { preview, startCreate, startActivityDrag, startDraftDrag } = useGridDrag({
+    agendaId,
+    rowHeight,
+    settings,
+    activities,
+    getColumn,
+    scrollContainer: scrollRef,
+    onCreate,
+    onCommit,
+    onCopy,
+    onActivityClick,
+    onReject,
+    onDragStart,
+    onDraftChange,
+    onDraftClick,
+  })
+  const draggingDraft = preview?.activityId === DRAFT_ID
+  const { marquee, startMarquee } = useMarqueeSelect({
+    contentRef,
+    selectedIds,
+    onSelect: (ids) => onMarqueeSelect?.(ids),
+  })
+
+  // No celular só a coluna ativa aparece; em telas maiores e na impressão, todas.
+  const visibility = (day: DayIndex) => (day === activeDay ? 'flex' : 'hidden md:flex print:flex')
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* Abas de dias (celular). A grade em si é um card colado na barra lateral e nas bordas direita e de baixo
+          (só o canto superior esquerdo arredondado, sombra bem sutil, sem borda)
+          e usa sempre as cores padrão (`theme-neutral`): fundo branco, divisórias e textos cinza. */}
+      <div
+        role="tablist"
+        aria-label="Dia da semana"
+        className="flex gap-1 overflow-x-auto px-3 pb-2 md:hidden print:hidden"
+      >
+        {days.map((day) => {
+          const count = activities.filter((s) => s.day === day).length
+          return (
+            <button
+              key={day}
+              role="tab"
+              aria-selected={day === activeDay}
+              onClick={() => setPreferredDay(day)}
+              className={cn(
+                'flex-1 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors',
+                day === activeDay
+                  ? 'bg-(--theme-accent) text-white'
+                  : 'bg-white text-(--theme-text-600) ring-1 ring-slate-200',
+              )}
+            >
+              {DAY_SHORT[day]}
+              {count > 0 && <span className="ml-1 text-xs opacity-60">{count}</span>}
+            </button>
+          )
+        })}
+      </div>
+
+      <div
+        ref={scrollRef}
+        style={
+          {
+            '--row-h': `${rowHeight}px`,
+            '--print-row-h': `${printRowHeight}px`,
+          } as CSSProperties
+        }
+        className={cn(
+          'agenda-scroll theme-neutral relative [-webkit-touch-callout:none] min-h-0 flex-1 overflow-auto overscroll-contain rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
+          // No desktop o painel fica ao lado (no celular ele vai para baixo da grade).
+          sidePanelOpen && 'lg:rounded-tr-xl',
+        )}
+      >
+        <div ref={contentRef} className="relative min-w-full md:min-w-190">
+          {/* Cabeçalho fixo com os dias */}
+          <div
+            ref={headerRef}
+            className="sticky top-0 z-30 flex border-b border-(--theme-border-strong) bg-(--theme-bg) select-none"
+          >
+            <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
+            {days.map((day) => (
+              <TooltipButton
+                key={day}
+                content={`Selecionar as atividades de ${DAYS[day].toLowerCase()} (Ctrl+clique adiciona à seleção)`}
+                side="bottom"
+                onClick={(e) => onDayHeaderClick?.(day, e.ctrlKey || e.metaKey)}
+                // No macOS, Ctrl+clique vira clique direito (sem evento "click"): trata como seleção aditiva.
+                onContextMenu={(e) => {
+                  if (!e.ctrlKey) return
+                  e.preventDefault()
+                  onDayHeaderClick?.(day, true)
+                }}
+                aria-pressed={focusedDays.has(day)}
+                className={cn(
+                  'min-w-0 flex-1 cursor-pointer items-center justify-center border-r border-(--theme-border) py-2 text-sm font-semibold transition-colors outline-none last:border-r-0 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset print:cursor-default',
+                  focusedDays.has(day) ? 'bg-(--theme-accent) text-white' : 'text-(--theme-text-700) hover:bg-slate-900/5',
+                  visibility(day),
+                )}
+              >
+                {DAYS[day]}
+              </TooltipButton>
+            ))}
+          </div>
+
+          <div className="flex">
+            {/* Coluna fixa de horários */}
+            <div
+              className="sticky left-0 z-20 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)"
+              style={{ height: gridHeight }}
+            >
+              {rowStarts.map((m) => {
+                const fullHour = m % 60 === 0
+                return (
+                  <div
+                    key={m}
+                    className={cn(
+                      'border-t pr-1.5 pt-0.5 text-right text-sm tabular-nums',
+                      // Só as horas cheias têm rótulo (e linha) na régua; as meias horas ficam em branco.
+                      fullHour ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)' : 'border-transparent',
+                    )}
+                    style={{ height: 'var(--row-h)' }}
+                  >
+                    {fullHour && formatMinutes(m)}
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Colunas dos dias */}
+            {days.map((day) => (
+              <div
+                key={day}
+                ref={(el) => {
+                  columnRefs.current[day] = el
+                }}
+                data-day={day}
+                aria-label={`${DAYS[day]}: clique e arraste para criar uma atividade`}
+                // Ctrl/⌘ + arrastar num espaço vazio: seleção por área (em vez de escolher um período).
+                onPointerDown={(e) =>
+                  onMarqueeSelect && (e.ctrlKey || e.metaKey) ? startMarquee(e) : startCreate(e, day)
+                }
+                onContextMenu={(e) => {
+                  // (o botão direito numa atividade é tratado por ela)
+                  if ((e.target as Element).closest('[data-activity]')) return
+                  e.preventDefault()
+                  if (e.ctrlKey) return // Ctrl+clique no macOS: não é botão direito
+                  if (lastPointerWasTouch()) return // celular: segurar o dedo é para escolher um período
+                  const offset = e.clientY - e.currentTarget.getBoundingClientRect().top
+                  const startMinutes = cellAtOffset(offset, rowHeight, settings.startMinutes, settings.endMinutes)
+                  onCellContextMenu?.({ day, startMinutes }, e.clientX, e.clientY)
+                }}
+                className={cn(
+                  'relative min-w-0 flex-1 cursor-cell touch-pan-y select-none flex-col border-r border-(--theme-border) last:border-r-0',
+                  focusedDays.has(day) &&
+                    // Coluna do dia em foco: contorno e um leve fundo na cor do tema.
+                    'bg-(--theme-accent)/[0.04] shadow-[inset_0_0_0_2px_var(--theme-accent)] print:bg-transparent print:shadow-none',
+                  visibility(day),
+                )}
+                style={{ height: gridHeight }}
+              >
+                {rowStarts.map((m) => (
+                  <div
+                    key={m}
+                    aria-hidden
+                    className={cn(
+                      'pointer-events-none border-t',
+                      m % 60 === 0 ? 'border-(--theme-border-strong)' : 'border-dashed border-(--theme-border-soft)',
+                    )}
+                    style={{ height: 'var(--row-h)' }}
+                  />
+                ))}
+
+                {activities
+                  .filter((s) => s.day === day)
+                  .map((activity) => (
+                    <ActivityBlock
+                      key={activity.id}
+                      activity={activity}
+                      activityType={activityTypes.get(activity.typeId)}
+                      dayStart={startMinutes}
+                      selected={selectedIds.has(activity.id)}
+                      controls={selectedIds.size === 1 && selectedIds.has(activity.id)}
+                      editing={editingId === activity.id}
+                      dimmed={preview?.activityId === activity.id && !preview.copy}
+                      onPointerDown={(e, mode) => startActivityDrag(e, activity, mode)}
+                      onEdit={() => onActivityEdit(activity)}
+                      onContextMenu={(x, y) => onActivityContextMenu?.(activity, x, y)}
+                    />
+                  ))}
+
+                {/* Bloco provisório: arrastável como uma atividade. Durante o arraste dele fica esmaecido no lugar
+                    (continua sendo a âncora do popover) e a prévia mostra a nova posição. */}
+                {draft && (!preview || draggingDraft) && draft.day === day && (
+                  <ActivityGhost
+                    range={draft}
+                    valid
+                    dayStart={startMinutes}
+                    color={undefined}
+                    draft
+                    dimmed={draggingDraft}
+                    onAdd={draggingDraft ? undefined : onDraftAdd}
+                    onPointerDown={onDraftChange && ((e, mode) => startDraftDrag(e, draft, mode))}
+                  />
+                )}
+                {/* Demais dias escolhidos ao criar em vários dias (vermelho se houver conflito naquele dia). */}
+                {draft && !preview && draft.day !== day && draftDays?.includes(day) && (
+                  <ActivityGhost
+                    range={{ ...draft, day }}
+                    valid={validateActivity(activities, { ...draft, day, agendaId }, undefined, settings) === null}
+                    dayStart={startMinutes}
+                    color={undefined}
+                  />
+                )}
+
+                {preview && preview.day === day && (
+                  <ActivityGhost
+                    range={preview}
+                    valid={preview.valid}
+                    dayStart={startMinutes}
+                    color={preview.typeId ? activityTypes.get(preview.typeId)?.color : undefined}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+          {/* Retângulo da seleção por área */}
+          {marquee && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute z-40 rounded-sm border border-(--theme-accent) bg-(--theme-accent)/10"
+              style={marquee}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
