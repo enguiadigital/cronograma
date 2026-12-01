@@ -1,4 +1,4 @@
-import { ChevronLeft, ClipboardPaste, Clock, Copy, Pencil, Plus, Printer, Scissors, Trash2 } from 'lucide-react'
+import { CalendarCog, Check, ChevronLeft, ClipboardPaste, Clock, Copy, Palette, Pencil, Plus, Printer, Scissors, Trash2 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { TooltipButton } from './components/Tooltip'
 import { ActionMenu } from './components/ActionMenu'
@@ -8,25 +8,22 @@ import { EditableTitle } from './components/EditableTitle'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HoursSummary } from './components/HoursSummary'
 import { Legend } from './components/Legend'
-import { AgendaGrid } from './components/AgendaGrid'
-import type { CellLocator } from './components/AgendaGrid'
+import { ScheduleGrid } from './components/ScheduleGrid'
+import type { CellLocator } from './components/ScheduleGrid'
 import { ActivityPopover } from './components/ActivityPopover'
 import type { ActivityFormValues } from './components/ActivityPopover'
 import { HoursDrawer } from './components/HoursDrawer'
 import { MobileHome } from './components/MobileHome'
-import { SMALL_SCREEN } from './components/drawerStyles'
-import { SettingsDialog } from './components/SettingsDialog'
-import { AgendaSidebar } from './components/AgendaSidebar'
 import { NewSchedulePage } from './components/NewSchedulePage'
-import { ScheduleSwitcher } from './components/ScheduleSwitcher'
+import { SMALL_SCREEN } from './components/drawerStyles'
+import { ScheduleGridDialog } from './components/ScheduleGridDialog'
+import { ScheduleSidebar } from './components/ScheduleSidebar'
 import {
-  loadSelectedAgendaId,
   loadSelectedScheduleId,
   loadHoursPanelOpen,
-  loadMobileAgendaOpen,
-  saveMobileAgendaOpen,
+  loadMobileScheduleOpen,
+  saveMobileScheduleOpen,
   saveSelectedScheduleId,
-  saveSelectedAgendaId,
   saveHoursPanelOpen,
   scheduleRepository,
 } from './data/scheduleRepository'
@@ -37,12 +34,9 @@ import { useScheduleStore } from './hooks/useScheduleStore'
 import { validateActivity } from './lib/conflict'
 import { cn, createId } from './lib/misc'
 import * as ops from './lib/operations'
-import { nextCategoryColor } from './lib/palette'
-import { DAYS, STEP, formatRange } from './lib/time'
-import { findSchedule, updateScheduleData } from './lib/schedules'
-import * as sch from './lib/schedules'
-import { createEmptyData } from './data/defaults'
-import type { Activity, Category, AppData, DayIndex, Agenda, GridSettings, TimeRange } from './types'
+import { THEME_COLORS, nextCategoryColor, tailwindShade } from './lib/palette'
+import { DAYS, DEFAULT_GRID, STEP, formatRange } from './lib/time'
+import type { Activity, Category, DayIndex, GridSettings, Schedule, TimeRange } from './types'
 
 /** Popover de atividade aberto: criando (com chave estável e intervalo atual) ou editando. */
 type EditorState =
@@ -62,11 +56,7 @@ type EditorState =
       days?: DayIndex[]
     }
   | null
-/** Modal de configurações aberto (na aba indicada) ou fechado. */
-type Dialog = 'settings' | null
 type Toast = { id: number; message: string; tone: 'info' | 'error' }
-
-const EMPTY_DATA: AppData = createEmptyData()
 
 /**
  * Painel "Horas na semana", à direita da grade (só em telas grandes; nas menores é um drawer). Card igual ao da
@@ -82,16 +72,8 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 export default function App() {
   /** Confirmações com o diálogo do app (no lugar do `confirm()` nativo). */
   const confirm = useConfirm()
-  const {
-    data: root,
-    loaded,
-    apply: applyRoot,
-    undo,
-    redo,
-    clearHistory,
-    canUndo,
-  } = useScheduleStore(scheduleRepository)
-  const [preferredAgendaId, setPreferredAgendaId] = useState<string | null>(loadSelectedAgendaId)
+  const { data, loaded, apply, undo, redo, canUndo } = useScheduleStore(scheduleRepository)
+  const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(loadSelectedScheduleId)
   /** Atividades selecionadas (Ctrl/⌘+clique adiciona ou remove da seleção). */
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
   /** Dias em foco: cabeçalhos clicados (Ctrl/⌘ acumula). Destino do Ctrl+V sem o mouse na grade. */
@@ -124,14 +106,15 @@ export default function App() {
     initial: ActivityFormValues
     selector: string
   } | null>(null)
-  const [dialog, setDialog] = useState<Dialog>(null)
-  /** Tela de criar cronograma aberta. */
-  const [scheduleDialog, setScheduleDialog] = useState(false)
+  /** Tela "Novo cronograma" aberta (pelo +). Sem nenhum cronograma, ela fica aberta de qualquer jeito. */
+  const [newScheduleOpen, setNewScheduleOpen] = useState(false)
+  /** Cronograma cuja grade está sendo configurada (modal "Grade"). */
+  const [gridScheduleId, setGridScheduleId] = useState<string | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
-  /** Agenda recém-criada cujo nome está sendo digitado. */
+  /** Cronograma recém-criado cujo nome está sendo digitado. */
   const [renamingId, setRenamingId] = useState<string | null>(null)
   /**
-   * Opção do menu da agenda que leva o foco para outro lugar ("Renomear": o campo do nome; "Excluir":
+   * Opção do menu do cronograma que leva o foco para outro lugar ("Renomear": o campo do nome; "Excluir":
    * o diálogo de confirmação): ao fechar, o menu não devolve o foco ao gatilho.
    */
   const keepFocusFromMenuRef = useRef(false)
@@ -174,85 +157,65 @@ export default function App() {
   const hoursShown = compactHours ? hoursDrawerOpen : hoursOpen
 
   /**
-   * Celular: no lugar da barra lateral, uma página inicial com a lista de agendas (`home`); tocar numa delas
-   * abre a página da agenda (`agenda`). Abrir uma agenda entra no histórico do navegador, para o botão
+   * Celular: no lugar da barra lateral, uma página inicial com a lista de cronogramas (`home`); tocar num deles
+   * abre a página do cronograma (`schedule`). Abrir um cronograma entra no histórico do navegador, para o botão
    * "voltar" do aparelho trazer de volta à lista. A página aberta fica salva: ao voltar ao app, abre de novo a
-   * agenda que estava aberta (a agenda escolhida já é salva à parte).
+   * cronograma que estava aberto (o cronograma escolhido já é salvo à parte).
    */
   const mobile = useMediaQuery(SMALL_SCREEN)
-  const [mobileView, setMobileView] = useState<'home' | 'agenda'>(() => (loadMobileAgendaOpen() ? 'agenda' : 'home'))
-  useEffect(() => saveMobileAgendaOpen(mobileView === 'agenda'), [mobileView])
+  const [mobileView, setMobileView] = useState<'home' | 'schedule'>(() => (loadMobileScheduleOpen() ? 'schedule' : 'home'))
+  useEffect(() => saveMobileScheduleOpen(mobileView === 'schedule'), [mobileView])
   useEffect(() => {
-    // Abriu direto na agenda: põe a lista antes dela no histórico, para o "voltar" levar a ela.
+    // Abriu direto no cronograma: põe a lista antes dele no histórico, para o "voltar" levar a ela.
     // (Ao recarregar, o navegador já guarda essa entrada; a verificação evita duplicar.)
-    if (mobileView === 'agenda' && window.history.state?.mobileView !== 'agenda')
-      window.history.pushState({ mobileView: 'agenda' }, '')
+    if (mobileView === 'schedule' && window.history.state?.mobileView !== 'schedule')
+      window.history.pushState({ mobileView: 'schedule' }, '')
     const onPop = () => setMobileView('home')
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
     // Só ao montar (vale a página com que o app abriu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const openMobileAgenda = () => {
-    if (mobileView === 'agenda') return
-    setMobileView('agenda')
-    window.history.pushState({ mobileView: 'agenda' }, '')
+  const openMobileSchedule = () => {
+    if (mobileView === 'schedule') return
+    setMobileView('schedule')
+    window.history.pushState({ mobileView: 'schedule' }, '')
   }
   const backToMobileHome = () => {
-    if (window.history.state?.mobileView === 'agenda') window.history.back()
+    if (window.history.state?.mobileView === 'schedule') window.history.back()
     else setMobileView('home')
   }
 
-  /** Cronograma aberto (preferência salva; cai no primeiro se não existir). */
-  const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(loadSelectedScheduleId)
-  const schedule = (loaded && findSchedule(root, preferredScheduleId)) || null
+
+  // Se o cronograma preferido não existe mais (excluído ou desfeito), cai no primeiro.
+  const schedule = data.schedules.find((a) => a.id === preferredScheduleId) ?? data.schedules[0] ?? null
   const scheduleId = schedule?.id ?? null
-  /** Dados do cronograma aberto: agendas, categorias, atividades e grade. */
-  const data = schedule?.data ?? EMPTY_DATA
-  /** Aplica uma alteração aos dados do cronograma aberto (um passo de desfazer). */
-  // (via ref, para `apply` ser estável e não recriar todos os callbacks que dependem dele)
-  const scheduleIdRef = useRef(scheduleId)
-  // Tema do cronograma aberto (família de cor do Tailwind) no <html>: vale também para modais e menus,
-  // que são renderizados fora da árvore do App.
-  // Enquanto as configurações estão abertas, a cor escolhida (ainda não salva) já aparece como prévia:
-  // `undefined` = sem prévia; `null` = prévia de "Padrão".
-  const [previewColor, setPreviewColor] = useState<string | null | undefined>(undefined)
-  // Modal fechado por qualquer caminho (salvar, trocar/excluir cronograma…): a prévia acaba.
-  if (!dialog && previewColor !== undefined) setPreviewColor(undefined)
-  const scheduleColor = previewColor === undefined ? schedule?.color : (previewColor ?? undefined)
-  useEffect(() => {
-    const root = document.documentElement
-    if (scheduleColor) root.dataset.theme = scheduleColor
-    else delete root.dataset.theme
-  }, [scheduleColor])
-  useEffect(() => {
-    scheduleIdRef.current = scheduleId
-    if (scheduleId) saveSelectedScheduleId(scheduleId)
-  }, [scheduleId])
-  const apply = useCallback(
-    (recipe: (d: AppData) => AppData) => {
-      const id = scheduleIdRef.current
-      if (id) applyRoot((r) => updateScheduleData(r, id, recipe))
-    },
-    [applyRoot],
-  )
-
-  // Se a agenda preferida não existe mais (excluída ou desfeita), cai na primeira.
-  const agenda = data.agendas.find((a) => a.id === preferredAgendaId) ?? data.agendas[0] ?? null
-  const agendaId = agenda?.id ?? null
+  /** Grade (dias e período) do cronograma aberto. */
+  const grid = schedule?.grid ?? DEFAULT_GRID
 
   useEffect(() => {
-    if (loaded) saveSelectedAgendaId(agendaId)
-  }, [loaded, agendaId])
+    if (loaded) saveSelectedScheduleId(scheduleId)
+  }, [loaded, scheduleId])
 
-  const agendaActivities = useMemo(
-    () => data.activities.filter((a) => a.agendaId === agendaId),
-    [data.activities, agendaId],
+  /*
+   * Tema do cronograma aberto (família de cor do Tailwind) no <html>: vale também para modais e menus, que são renderizados
+   * fora da árvore do App. Na lista de cronogramas do celular, nenhum está aberto: tema padrão.
+   */
+  const themeColor = mobile && mobileView === 'home' ? undefined : schedule?.color
+  useEffect(() => {
+    const html = document.documentElement
+    if (themeColor) html.dataset.theme = themeColor
+    else delete html.dataset.theme
+  }, [themeColor])
+
+  const scheduleActivities = useMemo(
+    () => data.activities.filter((a) => a.scheduleId === scheduleId),
+    [data.activities, scheduleId],
   )
   const categoryMap = useMemo(() => new Map(data.categories.map((c) => [c.id, c])), [data.categories])
   const activityCounts = useMemo(() => {
     const m = new Map<string, number>()
-    for (const a of data.activities) m.set(a.agendaId, (m.get(a.agendaId) ?? 0) + 1)
+    for (const a of data.activities) m.set(a.scheduleId, (m.get(a.scheduleId) ?? 0) + 1)
     return m
   }, [data.activities])
 
@@ -404,7 +367,7 @@ export default function App() {
     (day: DayIndex, additive: boolean) => {
       setEditor(null)
       setCellSelection(null)
-      const ids = agendaActivities.filter((a) => a.day === day).map((a) => a.id)
+      const ids = scheduleActivities.filter((a) => a.day === day).map((a) => a.id)
       const wasFocused = focusedDays.has(day)
       if (additive) {
         const days = new Set(focusedDays)
@@ -428,7 +391,7 @@ export default function App() {
       setFocusedDays(new Set([day]))
       setSelectedIds(new Set(ids))
     },
-    [agendaActivities, focusedDays, selectedIds],
+    [scheduleActivities, focusedDays, selectedIds],
   )
 
   /** Seleção por área (Ctrl/⌘ + arrastar na grade). */
@@ -521,12 +484,12 @@ export default function App() {
   }
 
   const saveActivity = (values: ActivityFormValues) => {
-    if (!agendaId) return
+    if (!scheduleId) return
     // Criação em vários dias: uma atividade igual em cada dia escolhido (um único passo de desfazer).
     if (!editingActivity && values.days && values.days.length > 1) {
       const created: Activity[] = values.days.map((day) => ({
         id: createId(),
-        agendaId,
+        scheduleId,
         categoryId: values.categoryId,
         day,
         startMinutes: values.startMinutes,
@@ -543,7 +506,7 @@ export default function App() {
     if (editingActivity && values.days && values.days.length > 1) {
       const updated: Activity = {
         id: editingActivity.id,
-        agendaId: editingActivity.agendaId,
+        scheduleId: editingActivity.scheduleId,
         categoryId: values.categoryId,
         day: values.day,
         startMinutes: values.startMinutes,
@@ -564,7 +527,7 @@ export default function App() {
     }
     const activity: Activity = {
       id: editingActivity?.id ?? createId(),
-      agendaId,
+      scheduleId,
       categoryId: values.categoryId,
       day: values.day,
       startMinutes: values.startMinutes,
@@ -595,139 +558,79 @@ export default function App() {
     notify(`Categoria “${name}” criada.`)
   }
 
-  /* ---------- Agendas ---------- */
+  /* ---------- Cronogramas ---------- */
 
-  const selectAgenda = (id: string) => {
-    setPreferredAgendaId(id)
+  const selectSchedule = (id: string) => {
+    setPreferredScheduleId(id)
     selectOnly([])
   }
 
-  const saveAgenda = (agenda: Agenda) => {
-    apply((d) => ops.upsertAgenda(d, agenda))
+  const saveSchedule = (schedule: Schedule) => {
+    apply((d) => ops.upsertSchedule(d, schedule))
   }
 
   /** Primeiro nome livre: `base`, depois `numbered(2)`, `numbered(3)`… */
   const uniqueName = (base: string, numbered = (n: number) => `${base} ${n}`) => {
-    const names = new Set(data.agendas.map((a) => a.name))
+    const names = new Set(data.schedules.map((a) => a.name))
     let name = base
     for (let n = 2; names.has(name); n++) name = numbered(n)
     return name
   }
 
-  /** Cria uma agenda vazia, abre a página dela e deixa o nome pronto para ser digitado. */
-  const createAgenda = () => {
-    const newAgenda: Agenda = { id: createId(), name: uniqueName('Nova agenda') }
-    apply((d) => ops.upsertAgenda(d, newAgenda))
-    // (o nome não entra em edição: dá para renomear clicando nele ou por "Renomear" no menu)
-    selectAgenda(newAgenda.id)
-    if (mobile) openMobileAgenda()
+  /** Cria o cronograma escolhido na tela "Novo cronograma" (nome, tema e grade) e abre a página dele. */
+  const createSchedule = ({ name, color, grid }: { name: string; color: string | undefined; grid: GridSettings }) => {
+    const newSchedule: Schedule = { id: createId(), name: uniqueName(name), grid, ...(color ? { color } : {}) }
+    apply((d) => ops.upsertSchedule(d, newSchedule))
+    selectSchedule(newSchedule.id)
+    if (mobile) openMobileSchedule()
+    setNewScheduleOpen(false)
+    notify(`Cronograma “${newSchedule.name}” criado.`)
   }
 
-  /** Nova ordem das agendas (arrastando as bolinhas na barra lateral); um passo de desfazer. */
-  const reorderAgendas = (ids: string[]) => {
+  /** Nova ordem dos cronogramas (arrastando as bolinhas na barra lateral); um passo de desfazer. */
+  const reorderSchedules = (ids: string[]) => {
     // O aberto continua aberto (sem preferência salva, valeria o primeiro da lista, que mudou).
-    if (agendaId) setPreferredAgendaId(agendaId)
+    if (scheduleId) setPreferredScheduleId(scheduleId)
     apply((d) => {
-      const byId = new Map(d.agendas.map((a) => [a.id, a]))
+      const byId = new Map(d.schedules.map((a) => [a.id, a]))
       const ordered = ids.flatMap((id) => byId.get(id) ?? [])
-      // (agendas que não vieram na lista, por segurança, ficam no fim)
-      return { ...d, agendas: [...ordered, ...d.agendas.filter((a) => !ids.includes(a.id))] }
+      // (cronogramas que não vieram na lista, por segurança, ficam no fim)
+      return { ...d, schedules: [...ordered, ...d.schedules.filter((a) => !ids.includes(a.id))] }
     })
   }
 
-  /** Cria uma cópia da agenda (com todas as atividades) chamada "Nome (cópia)" e abre a cópia. */
-  const duplicateAgenda = (source: Agenda) => {
-    const copy: Agenda = {
+  /** Cria uma cópia do cronograma (com todas as atividades) chamada "Nome (cópia)" e abre a cópia. */
+  const duplicateSchedule = (source: Schedule) => {
+    const copy: Schedule = {
       id: createId(),
       name: uniqueName(`${source.name} (cópia)`, (n) => `${source.name} (cópia ${n})`),
+      grid: { ...source.grid, days: [...source.grid.days] },
+      ...(source.color ? { color: source.color } : {}),
     }
-    apply((d) => ops.duplicateAgenda(ops.upsertAgenda(d, copy), source.id, copy.id))
-    selectAgenda(copy.id)
-    notify(`Agenda duplicada como “${copy.name}”.`)
+    apply((d) => ops.duplicateSchedule(ops.upsertSchedule(d, copy), source.id, copy.id))
+    selectSchedule(copy.id)
+    notify(`Cronograma duplicado como “${copy.name}”.`)
   }
 
-  const removeAgenda = async (agenda: Agenda) => {
-    const count = activityCounts.get(agenda.id) ?? 0
-    const ok = await confirm({
-      title: 'Excluir agenda?',
-      message: `A agenda “${agenda.name}”${count ? ` e suas ${count} atividade(s) serão excluídas` : ' será excluída'}.`,
-      confirmLabel: 'Excluir',
-      danger: true,
-    })
-    if (!ok) return
-    apply((d) => ops.removeAgenda(d, agenda.id))
-    notify('Agenda excluída.')
-    // Celular: excluída a agenda aberta, volta para a lista.
-    if (mobile && mobileView === 'agenda' && agenda.id === agendaId) backToMobileHome()
-  }
-
-  /* ---------- Cronogramas ---------- */
-
-  /**
-   * Abre outro cronograma. Limpa seleção, popover, área de transferência e o histórico de desfazer
-   * (o Ctrl+Z não deve mexer num cronograma que não está à vista).
-   */
-  const switchSchedule = (id: string | null) => {
-    setPreferredScheduleId(id)
-    setPreferredAgendaId(null)
-    selectOnly([])
-    setEditor(null)
-    setClipboard([])
-    setDialog(null)
-    clearHistory()
-  }
-
-  /** Cria o cronograma (com a grade escolhida e uma agenda vazia) e o abre. */
-  const createSchedule = ({
-    name,
-    color,
-    grid,
-  }: {
-    name: string
-    color: string | undefined
-    grid: GridSettings
-  }) => {
-    const first: Agenda = { id: createId(), name: 'Minha agenda' }
-    const created = {
-      id: createId(),
-      name: sch.uniqueScheduleName(root, name),
-      ...(color ? { color } : {}),
-      // Começa sem categorias (são criadas no campo Categoria da atividade).
-      data: {
-        ...createEmptyData(),
-        grid,
-        agendas: [first],
-      },
-    }
-    switchSchedule(created.id)
-    setPreferredAgendaId(first.id)
-    // Depois de limpar o histórico: o Ctrl+Z desfaz a criação.
-    applyRoot((r) => sch.addSchedule(r, created))
-    setScheduleDialog(false)
-    notify(`Cronograma “${created.name}” criado.`)
-  }
-
-  const deleteSchedule = async () => {
-    if (!schedule) return
-    const count = schedule.data.agendas.length
+  const removeSchedule = async (schedule: Schedule) => {
+    const count = activityCounts.get(schedule.id) ?? 0
     const ok = await confirm({
       title: 'Excluir cronograma?',
-      message: `O cronograma “${schedule.name}”${count ? ` e suas ${count} agenda(s) serão excluídos` : ' será excluído'}.`,
+      message: `O cronograma “${schedule.name}”${count ? ` e suas ${count} atividade(s) serão excluídas` : ' será excluído'}.`,
       confirmLabel: 'Excluir',
       danger: true,
     })
     if (!ok) return
-    // Abre outro cronograma (ou nenhum, se era o último: aparece a tela de criar) antes de excluir,
-    // para o Ctrl+Z desfazer a exclusão.
-    const next = root.schedules.find((s) => s.id !== schedule.id)
-    switchSchedule(next?.id ?? null)
-    applyRoot((r) => sch.removeSchedule(r, schedule.id))
+    apply((d) => ops.removeSchedule(d, schedule.id))
     notify('Cronograma excluído.')
+    // Celular: excluído o cronograma aberto, volta para a lista.
+    if (mobile && mobileView === 'schedule' && schedule.id === scheduleId) backToMobileHome()
   }
 
-  /** Opções de uma agenda: menu da bolinha dela (sidebar) e do ⋯ na lista do celular. */
-  const agendaActions = (target: Agenda): MenuEntry[] => {
-    const current = target.id === agendaId
+
+  /** Opções de um cronograma: menu da bolinha dele (sidebar) e do ⋯ na lista do celular. */
+  const scheduleActions = (target: Schedule): MenuEntry[] => {
+    const current = target.id === scheduleId
     return [
       {
         label: 'Renomear',
@@ -735,25 +638,50 @@ export default function App() {
         onSelect: () => {
           // O foco fica no campo do nome (o menu não o devolve à bolinha ao fechar).
           keepFocusFromMenuRef.current = true
-          if (!current) selectAgenda(target.id)
+          if (!current) selectSchedule(target.id)
           setRenamingId(target.id)
-          // Celular, na lista: abre a página da agenda, onde fica o campo do nome.
-          if (mobile) openMobileAgenda()
+          // Celular, na lista: abre a página do cronograma, onde fica o campo do nome.
+          if (mobile) openMobileSchedule()
+        },
+      },
+      {
+        // Submenu com "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ na atual). Aplica na hora.
+        label: 'Tema',
+        icon: <Palette size={15} />,
+        submenu: [{ key: undefined, name: 'Padrão' }, ...THEME_COLORS].map((theme) => ({
+          label: theme.name,
+          icon: (
+            <span
+              aria-hidden
+              className="size-3.5 shrink-0 rounded-full"
+              style={{ backgroundColor: theme.key ? tailwindShade(theme.key, 700) : 'var(--color-slate-900)' }}
+            />
+          ),
+          trailing: target.color === theme.key ? <Check size={15} className="text-(--theme-text-900)" /> : undefined,
+          onSelect: () => apply((d) => ops.setScheduleColor(d, target.id, theme.key)),
+        })),
+      },
+      {
+        label: 'Grade',
+        icon: <CalendarCog size={15} />,
+        onSelect: () => {
+          keepFocusFromMenuRef.current = true // o foco vai para o modal da grade
+          setGridScheduleId(target.id)
         },
       },
       {
         label: 'Duplicar',
         icon: <Copy size={15} />,
-        onSelect: () => duplicateAgenda(target),
+        onSelect: () => duplicateSchedule(target),
       },
       {
         label: 'Imprimir',
         icon: <Printer size={15} />,
         onSelect: () => {
-          // Outra agenda: abre-a primeiro e imprime depois que a página dela for desenhada.
-          if (!current) selectAgenda(target.id)
-          // (no celular, na lista, a grade só existe na página da agenda)
-          if (mobile) openMobileAgenda()
+          // Outro cronograma: abre-o primeiro e imprime depois que a página dele for desenhada.
+          if (!current) selectSchedule(target.id)
+          // (no celular, na lista, a grade só existe na página do cronograma)
+          if (mobile) openMobileSchedule()
           requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
         },
       },
@@ -763,15 +691,15 @@ export default function App() {
         icon: <Trash2 size={15} />,
         onSelect: () => {
           keepFocusFromMenuRef.current = true // o foco vai para o diálogo de confirmação
-          void removeAgenda(target)
+          void removeSchedule(target)
         },
         danger: true,
       },
     ]
   }
 
-  /** Ao fechar o menu da agenda: devolve o foco ao gatilho, menos ao renomear ou excluir (ver o ref acima). */
-  const agendaMenuFinalFocus = () => {
+  /** Ao fechar o menu do cronograma: devolve o foco ao gatilho, menos ao renomear ou excluir (ver o ref acima). */
+  const scheduleMenuFinalFocus = () => {
     const keep = !keepFocusFromMenuRef.current
     keepFocusFromMenuRef.current = false
     return keep
@@ -786,10 +714,10 @@ export default function App() {
         mode={editor.mode}
         initial={editorInitial}
         categories={data.categories}
-        grid={data.grid}
+        grid={grid}
         validate={(range) =>
-          agendaId
-            ? validateActivity(agendaActivities, { ...range, agendaId }, editingActivity?.id, data.grid)
+          scheduleId
+            ? validateActivity(scheduleActivities, { ...range, scheduleId }, editingActivity?.id, grid)
             : null
         }
         onSave={saveActivity}
@@ -811,7 +739,7 @@ export default function App() {
       />
     )
 
-  /** À direita do nome da agenda: liga/desliga o painel "Horas na semana" (ativo enquanto ele está aberto). */
+  /** À direita do nome do cronograma: liga/desliga o painel "Horas na semana" (ativo enquanto ele está aberto). */
   const toolbar = (
     <TooltipButton
       content={hoursShown ? 'Ocultar horas na semana' : 'Horas na semana'}
@@ -819,7 +747,7 @@ export default function App() {
       aria-label="Horas na semana"
       aria-pressed={hoursShown}
       onClick={() => (compactHours ? setHoursDrawerOpen((open) => !open) : setHoursOpen((open) => !open))}
-      // Mesmo estilo do botão de configurações da barra lateral; aberto, fica com o fundo branco e o ícone no tema.
+      // Botão redondo; aberto, fica com o fundo branco e o ícone na cor do tema.
       className={cn(
         'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) print:hidden',
         hoursShown ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
@@ -831,15 +759,15 @@ export default function App() {
 
   /* ---------- Seleção, copiar e colar ---------- */
 
-  /** Atividades em foco: a aberta no popover, ou as selecionadas (na agenda atual). */
+  /** Atividades em foco: a aberta no popover, ou as selecionadas (no cronograma atual). */
   const targetIds = (): string[] => {
     const ids = editor?.mode === 'edit' ? [editor.activityId] : [...selectedIds]
-    return ids.filter((id) => agendaActivities.some((a) => a.id === id))
+    return ids.filter((id) => scheduleActivities.some((a) => a.id === id))
   }
 
   const copyActivities = (targets: string[] = targetIds()) => {
     const ids = new Set(targets)
-    const copied = agendaActivities.filter((a) => ids.has(a.id))
+    const copied = scheduleActivities.filter((a) => ids.has(a.id))
     if (copied.length === 0) return
     setClipboard(copied)
     notify(
@@ -852,7 +780,7 @@ export default function App() {
   /** Recortar: copia e exclui (um único passo de desfazer); o Ctrl+V cola depois onde estiver o mouse. */
   const cutActivities = (targets: string[] = targetIds()) => {
     const ids = new Set(targets)
-    const cut = agendaActivities.filter((a) => ids.has(a.id))
+    const cut = scheduleActivities.filter((a) => ids.has(a.id))
     if (cut.length === 0) return
     setClipboard(cut)
     apply((d) => ({
@@ -873,7 +801,7 @@ export default function App() {
    * do grupo vai para a célula sob o mouse; fora da grade, logo depois do grupo original.
    */
   const pasteActivities = (at?: { day: DayIndex; startMinutes: number }) => {
-    if (!agenda) return
+    if (!schedule) return
     if (clipboard.length === 0) {
       notify('Nada para colar. Selecione uma atividade e use Ctrl+C.', 'error')
       return
@@ -908,10 +836,10 @@ export default function App() {
         ...placements.map((p, i) => ({
           ...source[i],
           ...p,
-          agendaId: agenda.id,
+          scheduleId: schedule.id,
         })),
       ]
-      const placed = ops.placeGroup(existing, agenda.id, items, target, data.grid)
+      const placed = ops.placeGroup(existing, schedule.id, items, target, schedule.grid)
       if (!placed) {
         notify(
           !target
@@ -930,7 +858,7 @@ export default function App() {
       ...a,
       ...placements[i],
       id: createId(),
-      agendaId: agenda.id,
+      scheduleId: schedule.id,
     }))
     apply((d) => ({ ...d, activities: [...d.activities, ...copies] }))
     setEditor(null)
@@ -944,10 +872,11 @@ export default function App() {
   }
 
   // Os atalhos ficam ativos com o popover de atividade aberto (ele não é modal);
-  // só os modais (categorias, configurações) os desligam.
+  // só os modais (grade, tela de novo cronograma aberta pelo +) os desligam. Com a tela obrigatória (nenhum
+  // cronograma), continuam ativos: o Ctrl+Z desfaz a exclusão do último.
   // Em campos de texto/seleção as teclas mantêm o comportamento normal (ver useKeyboardShortcuts).
   useKeyboardShortcuts({
-    enabled: dialog === null && !scheduleDialog,
+    enabled: gridScheduleId === null && !newScheduleOpen,
     onUndo: undo,
     onRedo: redo,
     onDelete: () => {
@@ -968,11 +897,11 @@ export default function App() {
 
   /* ---------- Menu de contexto da atividade ---------- */
 
-  const menuActivity = activityMenu && agendaActivities.find((a) => a.id === activityMenu.activityId)
+  const menuActivity = activityMenu && scheduleActivities.find((a) => a.id === activityMenu.activityId)
   // Ações sobre a seleção inteira quando a atividade clicada faz parte dela; senão, só sobre ela.
   const menuTargets = menuActivity
     ? selectedIds.has(menuActivity.id) && selectedIds.size > 1
-      ? agendaActivities.filter((a) => selectedIds.has(a.id)).map((a) => a.id)
+      ? scheduleActivities.filter((a) => selectedIds.has(a.id)).map((a) => a.id)
       : [menuActivity.id]
     : []
   const shortcut = (key: string) => (
@@ -1025,18 +954,12 @@ export default function App() {
     : []
 
   // Modais que continuam montados enquanto animam a saída.
-  const settingsPresence = usePresence(dialog)
+  // (se o cronograma deixar de existir com o modal aberto, ele fecha)
+  const gridSchedule = data.schedules.find((a) => a.id === gridScheduleId) ?? null
+  const gridPresence = usePresence(gridSchedule)
+  // Sem nenhum cronograma (primeiro acesso, ou todos excluídos): obrigatória, sem fechar.
   const newSchedulePresence = usePresence<'required' | 'optional'>(
-    loaded && !schedule ? 'required' : scheduleDialog ? 'optional' : null,
-  )
-
-  const scheduleSwitcher = schedule && (
-    <ScheduleSwitcher
-      schedules={root.schedules}
-      currentId={schedule.id}
-      onSwitch={switchSchedule}
-      onCreate={() => setScheduleDialog(true)}
-    />
+    loaded && data.schedules.length === 0 ? 'required' : newScheduleOpen ? 'optional' : null,
   )
 
   if (!loaded) {
@@ -1048,51 +971,46 @@ export default function App() {
       <div className="flex min-h-0 flex-1">
         {mobile && mobileView === 'home' ? (
           <MobileHome
-            scheduleSwitcher={scheduleSwitcher}
-            scheduleName={schedule?.name ?? ''}
-            agendas={data.agendas}
+            schedules={data.schedules}
             activities={data.activities}
-            selectedId={agendaId}
+            selectedId={scheduleId}
             onOpen={(id) => {
-              selectAgenda(id)
-              openMobileAgenda()
+              selectSchedule(id)
+              openMobileSchedule()
             }}
-            onCreate={createAgenda}
-            agendaActions={agendaActions}
-            onOpenSettings={() => setDialog('settings')}
-            onReorder={reorderAgendas}
+            onCreate={() => setNewScheduleOpen(true)}
+            scheduleActions={scheduleActions}
+            onReorder={reorderSchedules}
           />
         ) : (
           <>
             {/* No celular a barra lateral dá lugar à página inicial (MobileHome). */}
             {!mobile && (
-              <AgendaSidebar
-                agendas={data.agendas}
-                selectedId={agendaId}
-                onSelect={selectAgenda}
-                onCreate={createAgenda}
-                agendaActions={agendaActions}
-                menuFinalFocus={agendaMenuFinalFocus}
-                onReorder={reorderAgendas}
-                onOpenSettings={() => setDialog('settings')}
-                scheduleSwitcher={scheduleSwitcher}
+              <ScheduleSidebar
+                schedules={data.schedules}
+                selectedId={scheduleId}
+                onSelect={selectSchedule}
+                onCreate={() => setNewScheduleOpen(true)}
+                scheduleActions={scheduleActions}
+                menuFinalFocus={scheduleMenuFinalFocus}
+                onReorder={reorderSchedules}
               />
             )}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
               {/* Grade */}
               <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-                {agenda ? (
+                {schedule ? (
                   <>
-                    {/* Header: nome da agenda no meio e, à direita, as horas na semana. */}
+                    {/* Header: nome do cronograma no meio e, à direita, as horas na semana. */}
                     <div className="grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:px-0">
                       {mobile ? (
-                        // Celular: volta para a lista de agendas.
+                        // Celular: volta para a lista de cronogramas.
                         <TooltipButton
                           onClick={backToMobileHome}
-                          content="Voltar para as agendas"
+                          content="Voltar para os cronogramas"
                           side="bottom"
                           className="btn-icon -ml-1 justify-self-start print:hidden"
-                          aria-label="Voltar para as agendas"
+                          aria-label="Voltar para os cronogramas"
                         >
                           <ChevronLeft size={20} />
                         </TooltipButton>
@@ -1102,23 +1020,23 @@ export default function App() {
                       <div className="flex min-w-0 items-center justify-center gap-0.5">
                         <EditableTitle
                           // A chave muda ao pedir para renomear: o título remonta já em modo de edição.
-                          key={`${agenda.id}:${renamingId === agenda.id}`}
-                          value={agenda.name}
-                          startEditing={renamingId === agenda.id}
+                          key={`${schedule.id}:${renamingId === schedule.id}`}
+                          value={schedule.name}
+                          startEditing={renamingId === schedule.id}
                           onEditEnd={() => setRenamingId(null)}
-                          label="Nome da agenda"
-                          onSave={(name) => saveAgenda({ ...agenda, name })}
+                          label="Nome do cronograma"
+                          onSave={(name) => saveSchedule({ ...schedule, name })}
                         />
                       </div>
                       <div className="flex justify-end">{toolbar}</div>
                     </div>
                     <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-                      <AgendaGrid
-                        key={agenda.id}
-                        agendaId={agenda.id}
-                        activities={agendaActivities}
+                      <ScheduleGrid
+                        key={schedule.id}
+                        scheduleId={schedule.id}
+                        activities={scheduleActivities}
                         categories={categoryMap}
-                        grid={data.grid}
+                        grid={grid}
                         selectedIds={selectedIds}
                         onCreate={handleCreate}
                         onCommit={handleCommit}
@@ -1177,7 +1095,7 @@ export default function App() {
                               </h2>
                               <div className="p-4">
                                 <HoursSummary
-                                  agendaId={agenda.id}
+                                  scheduleId={schedule.id}
                                   activities={data.activities}
                                   categories={data.categories}
                                 />
@@ -1189,7 +1107,7 @@ export default function App() {
                       {compactHours && (
                         <HoursDrawer open={hoursDrawerOpen} onOpenChange={setHoursDrawerOpen}>
                           <HoursSummary
-                            agendaId={agenda.id}
+                            scheduleId={schedule.id}
                             activities={data.activities}
                             categories={data.categories}
                           />
@@ -1205,9 +1123,9 @@ export default function App() {
                   <>
                     <div className="grid flex-1 place-items-center border-t border-(--theme-border) p-10 text-center">
                       <div>
-                        <p className="font-medium text-(--theme-text-800)">Nenhuma agenda criada</p>
-                        <button type="button" onClick={createAgenda} className="btn btn-primary mt-3">
-                          <Plus size={16} /> Nova agenda
+                        <p className="font-medium text-(--theme-text-800)">Nenhum cronograma criado</p>
+                        <button type="button" onClick={() => setNewScheduleOpen(true)} className="btn btn-primary mt-3">
+                          <Plus size={16} /> Novo cronograma
                         </button>
                       </div>
                     </div>
@@ -1270,7 +1188,7 @@ export default function App() {
               mode={closingPopover.mode}
               initial={closingPopover.initial}
               categories={data.categories}
-              grid={data.grid}
+              grid={grid}
               validate={() => null}
               onSave={() => {}}
               onClose={() => {}}
@@ -1282,49 +1200,32 @@ export default function App() {
           )}
 
       {/* Modais */}
-      {settingsPresence.shown && (
-        <SettingsDialog
-          open={settingsPresence.open}
-          onClosed={settingsPresence.onClosed}
-          scheduleName={schedule?.name ?? ''}
-          scheduleColor={schedule?.color}
-          onDeleteSchedule={deleteSchedule}
-          grid={data.grid}
-          activities={data.activities}
-          onPreviewColor={(c) => setPreviewColor(c ?? null)}
-          onClose={() => {
-            setPreviewColor(undefined)
-            setDialog(null)
-          }}
-          onSave={({ scheduleName, scheduleColor, grid }) => {
-            setPreviewColor(undefined)
-            const id = schedule?.id
-            if (id) {
-              // Um único passo de desfazer para nome, cor e grade.
-              applyRoot((r) =>
-                sch.updateScheduleData(
-                  sch.setScheduleColor(sch.renameSchedule(r, id, scheduleName), id, scheduleColor),
-                  id,
-                  (d) => ops.applyGrid(d, grid),
-                ),
-              )
-            }
-            setDialog(null)
-            notify('Configurações salvas.')
+      {gridPresence.shown && (
+        <ScheduleGridDialog
+          key={gridPresence.shown.id}
+          open={gridPresence.open}
+          onClosed={gridPresence.onClosed}
+          scheduleName={gridPresence.shown.name}
+          grid={gridPresence.shown.grid}
+          activities={data.activities.filter((a) => a.scheduleId === gridPresence.shown?.id)}
+          onClose={() => setGridScheduleId(null)}
+          onSave={(next) => {
+            const id = gridPresence.shown?.id
+            if (id) apply((d) => ops.applyScheduleGrid(d, id, next))
+            setGridScheduleId(null)
+            notify('Grade salva.')
           }}
         />
       )}
 
-      {/* Sem nenhum cronograma (todos excluídos), a tela de criar fica aberta e não pode ser fechada. */}
-      {/* Primeiro acesso (ou todos os cronogramas excluídos): obrigatória, sem fechar. Com algo para desfazer (acabou de
-          excluir o último), o campo não recebe o foco, para o Ctrl+Z desfazer a exclusão. */}
+      {/* Com algo para desfazer (acabou de excluir o último), o campo não recebe o foco, para o Ctrl+Z desfazer. */}
       {newSchedulePresence.shown && (
         <NewSchedulePage
           key={newSchedulePresence.shown}
           open={newSchedulePresence.open}
           onClosed={newSchedulePresence.onClosed}
           onCreate={createSchedule}
-          onCancel={newSchedulePresence.shown === 'optional' ? () => setScheduleDialog(false) : undefined}
+          onCancel={newSchedulePresence.shown === 'optional' ? () => setNewScheduleOpen(false) : undefined}
           focusName={newSchedulePresence.shown === 'required' ? !canUndo : undefined}
         />
       )}

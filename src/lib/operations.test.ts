@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_GRID } from './time'
+import { defaultGrid } from './time'
 import type { AppData, Activity } from '../types'
-import { addCategory, duplicateAgenda, minutesByCategory, removeAgenda, replaceCategories } from './operations'
+import { addCategory, duplicateSchedule, minutesByCategory, removeSchedule, replaceCategories } from './operations'
 import { CATEGORY_COLORS, nextCategoryColor } from './palette'
 
-const activity = (id: string, agendaId: string, day: Activity['day'], start: number, end: number, categoryId = 'atendimento'): Activity => ({
+const activity = (id: string, scheduleId: string, day: Activity['day'], start: number, end: number, categoryId = 'atendimento'): Activity => ({
   id,
-  agendaId,
+  scheduleId,
   categoryId,
   day,
   startMinutes: start,
@@ -14,36 +14,35 @@ const activity = (id: string, agendaId: string, day: Activity['day'], start: num
 })
 
 const base = (): AppData => ({
-  agendas: [
-    { id: 't1', name: 'Ana' },
-    { id: 't2', name: 'Bruno' },
+  schedules: [
+    { id: 't1', name: 'Ana', grid: defaultGrid() },
+    { id: 't2', name: 'Bruno', grid: defaultGrid() },
   ],
   categories: [
     { id: 'atendimento', name: 'Atendimento', color: '#2563eb' },
     { id: 'reuniao', name: 'Reunião', color: '#7c3aed' },
   ],
   activities: [activity('a', 't1', 0, 480, 540), activity('b', 't1', 0, 600, 660, 'reuniao'), activity('c', 't1', 2, 480, 510), activity('d', 't2', 1, 480, 540)],
-  grid: DEFAULT_GRID,
 })
 
 let n = 0
 const genId = () => `new-${++n}`
 
-describe('duplicateAgenda', () => {
-  it('substitui a agenda do destino por uma cópia', () => {
-    const out = duplicateAgenda(base(), 't1', 't2', genId)
-    const t2 = out.activities.filter((a) => a.agendaId === 't2')
+describe('duplicateSchedule', () => {
+  it('substitui o cronograma do destino por uma cópia', () => {
+    const out = duplicateSchedule(base(), 't1', 't2', genId)
+    const t2 = out.activities.filter((a) => a.scheduleId === 't2')
     expect(t2).toHaveLength(3)
     expect(t2.some((a) => a.id === 'd')).toBe(false)
     expect(new Set(t2.map((a) => a.id)).size).toBe(3)
-    expect(out.activities.filter((a) => a.agendaId === 't1')).toHaveLength(3)
+    expect(out.activities.filter((a) => a.scheduleId === 't1')).toHaveLength(3)
   })
 })
 
 describe('remoções', () => {
-  it('removeAgenda remove também as atividades', () => {
-    const out = removeAgenda(base(), 't1')
-    expect(out.agendas.map((a) => a.id)).toEqual(['t2'])
+  it('removeSchedule remove também as atividades', () => {
+    const out = removeSchedule(base(), 't1')
+    expect(out.schedules.map((a) => a.id)).toEqual(['t2'])
     expect(out.activities.map((a) => a.id)).toEqual(['d'])
   })
 
@@ -54,7 +53,7 @@ describe('remoções', () => {
 })
 
 describe('minutesByCategory', () => {
-  it('soma minutos por categoria de uma agenda', () => {
+  it('soma minutos por categoria de um cronograma', () => {
     const totals = minutesByCategory(base().activities, 't1')
     expect(totals.get('atendimento')).toBe(90)
     expect(totals.get('reuniao')).toBe(60)

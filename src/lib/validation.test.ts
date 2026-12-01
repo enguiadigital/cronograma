@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultData } from '../data/defaults'
-import { parseAppData, parseRootData } from './validation'
+import { parseAppData } from './validation'
 import { contrastText } from './color'
 
 describe('parseAppData', () => {
@@ -22,17 +22,17 @@ describe('parseAppData', () => {
     expect(() => parseAppData({ ...data, activities: [{ ...data.activities[0], day: 7 }] })).toThrow(/dia inválido/)
   })
 
-  it('aceita a cor do cronograma (família do Tailwind) e ignora valores inválidos', () => {
+  it('aceita o tema do cronograma (família do Tailwind) e ignora valores inválidos', () => {
     const data = createDefaultData()
-    const sch = (extra: object) => parseRootData({ schedules: [{ id: 's', name: 'Escola', data, ...extra }] }).schedules[0]
-    expect(sch({ color: 'blue' })).toMatchObject({ color: 'blue' })
-    expect(sch({ color: '#EFF6FF' })).not.toHaveProperty('color')
-    expect(sch({ color: 'azul' })).not.toHaveProperty('color')
+    const schedule = (color: unknown) => parseAppData({ ...data, schedules: [{ ...data.schedules[0], color }] }).schedules[0]
+    expect(schedule('blue')).toMatchObject({ color: 'blue' })
+    expect(schedule('#EFF6FF')).not.toHaveProperty('color')
+    expect(schedule('azul')).not.toHaveProperty('color')
   })
 
   it('rejeita estrutura inválida', () => {
     expect(() => parseAppData(null)).toThrow()
-    expect(() => parseAppData({ agendas: [] })).toThrow(/categories/)
+    expect(() => parseAppData({ schedules: [] })).toThrow(/categories/)
   })
 })
 

@@ -7,7 +7,7 @@ import { cn } from '../lib/misc'
 
 /**
  * Diálogo de confirmação do app (AlertDialog do Base UI), no lugar do `confirm()` nativo. Fica por cima de tudo,
- * inclusive dos modais (ex.: confirmar ao salvar as configurações). Uma confirmação por vez: pedir outra com uma
+ * inclusive dos modais (ex.: confirmar ao salvar a grade). Uma confirmação por vez: pedir outra com uma
  * aberta cancela a anterior.
  */
 export function ConfirmProvider({ children }: { children: ReactNode }) {

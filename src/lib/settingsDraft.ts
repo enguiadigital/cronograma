@@ -2,7 +2,7 @@ import type { Category, GridSettings } from '../types'
 import { createId } from './misc'
 import { nextCategoryColor } from './palette'
 
-/** Rascunho do modal de configurações: regras para as categorias e a grade antes de salvar. */
+/** Rascunhos de edição: regras para as categorias e a grade antes de salvar. */
 
 /** Categorias novas deixadas sem nome são ignoradas ao salvar; as que já existiam não podem ficar sem nome. */
 export function categoriesInvalid(draft: Category[], isNew: (c: Category) => boolean): boolean {

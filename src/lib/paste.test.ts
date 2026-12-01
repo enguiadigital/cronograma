@@ -3,16 +3,16 @@ import type { Activity } from '../types'
 import { placeGroup } from './operations'
 import { DEFAULT_GRID } from './time'
 
-const a = (id: string, day: Activity['day'], start: number, end: number, agendaId = 's1'): Activity => ({
+const a = (id: string, day: Activity['day'], start: number, end: number, scheduleId = 's1'): Activity => ({
   id,
-  agendaId,
+  scheduleId,
   categoryId: 'atendimento',
   day,
   startMinutes: start,
   endMinutes: end,
 })
 const at = (day: Activity['day'], startMinutes: number) => ({ day, startMinutes })
-// Segunda: 08:00–09:30 e 10:00–11:00; outra agenda ocupa a terça inteira
+// Segunda: 08:00–09:30 e 10:00–11:00; outro cronograma ocupa a terça inteira
 const acts = [a('x', 0, 480, 570), a('y', 0, 600, 660), a('outro', 1, 480, 1260, 's2')]
 const one = (start: number, end: number, day: Activity['day'] = 0) => [{ day, startMinutes: start, endMinutes: end }]
 
@@ -21,7 +21,7 @@ describe('placeGroup com uma atividade', () => {
     expect(placeGroup(acts, 's1', one(480, 540), at(1, 540), DEFAULT_GRID)).toEqual([{ day: 1, startMinutes: 540, endMinutes: 600 }])
   })
 
-  it('recusa conflito (o mesmo dia de outra agenda não conta)', () => {
+  it('recusa conflito (o mesmo dia de outro cronograma não conta)', () => {
     expect(placeGroup(acts, 's1', one(480, 540), at(0, 540), DEFAULT_GRID)).toBeNull()
     expect(placeGroup(acts, 's2', one(480, 540), at(0, 540), DEFAULT_GRID)).not.toBeNull()
   })

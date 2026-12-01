@@ -7,3 +7,10 @@ export function createId(): string {
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ')
 }
+
+/** Iniciais do nome (até duas letras), para as bolinhas dos cronogramas. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2)
+  return letters.toLocaleUpperCase('pt-BR')
+}

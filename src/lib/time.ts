@@ -23,6 +23,9 @@ export const DEFAULT_GRID: GridSettings = {
   endMinutes: DAY_END,
 }
 
+/** Cópia nova da grade padrão (para um cronograma novo). */
+export const defaultGrid = (): GridSettings => ({ ...DEFAULT_GRID, days: [...DEFAULT_GRID.days] })
+
 export function isDayIndex(value: unknown): value is DayIndex {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 6
 }

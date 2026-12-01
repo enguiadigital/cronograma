@@ -11,26 +11,18 @@
   }
 
   /*
-   * `.theme-neutral` volta às cores padrão (fundo branco, divisórias e textos cinza) dentro de um trecho da página,
-   * mesmo com uma cor de cronograma escolhida: grade da agenda, menus suspensos, popovers e modais.
+   * Cores do app (fundo, bordas, ícones e textos), todas da escala do Tailwind (`--color-*`).
+   * `.theme-neutral` marca os trechos de fundo branco (grade do cronograma, menus suspensos, popovers e modais), que não
+   * mudam com o tema do cronograma; o fundo da página, no :root abaixo, é cinza claro (ou o tom 50 do tema).
    */
   :root,
   .theme-neutral {
-    /*
-     * Tema do cronograma aberto (App define `data-theme` no <html> com a família de cor do Tailwind).
-     * Tudo vem da escala do Tailwind (`--color-*`): ícone no tom 700, fundo no 50, bordas no 100/200/300 e textos
-     * no 950 com opacidade.
-     * Sem cor (tema padrão): fundo da página cinza claro, bordas slate e ícone escuro.
-     */
     --theme-bg: #ffffff;
     --theme-border: var(--color-slate-200);
     --theme-border-soft: var(--color-slate-100);
     --theme-border-strong: var(--color-slate-300);
     --theme-icon: var(--color-slate-900);
-    /*
-     * Textos: sempre o tom 950 da cor (`--theme-ink`; sem cor, slate-950), em níveis de opacidade.
-     * `--theme-text-N` substitui o `text-slate-N` de antes (900 = 100%, 800 = 90%, 700 = 80%, 600 = 70%, 500 = 60%, 400 = 45%).
-     */
+    /* Textos: slate-950 (`--theme-ink`) em níveis de opacidade (900 = 100%, 800 = 90%, 700 = 80%, 600 = 70%, 500 = 60%, 400 = 45%). */
     --theme-ink: var(--color-slate-950);
     --theme-text-900: var(--theme-ink);
     --theme-text-800: color-mix(in oklab, var(--theme-ink) 90%, transparent);
@@ -39,19 +31,20 @@
     --theme-text-500: color-mix(in oklab, var(--theme-ink) 60%, transparent);
     --theme-text-400: color-mix(in oklab, var(--theme-ink) 45%, transparent);
   }
-  /*
-   * Tema padrão: o fundo da página é cinza claro neutro (a grade, os menus e os modais continuam brancos,
-   * pela `.theme-neutral` acima).
-   */
+  /* Fundo da página: cinza claro neutro (a grade, os menus e os modais continuam brancos, pela `.theme-neutral`). */
   :root {
     --theme-bg: var(--color-neutral-100);
     /*
-     * Cor de destaque do tema (botões principais): o tom 700 da cor do cronograma (sem cor, slate-900).
-     * Fica só no :root (não na `.theme-neutral`): o valor é resolvido aqui e herdado, então os botões principais
-     * seguem o tema também dentro de modais, popovers e da grade.
+     * Cor de destaque (botões principais, dias escolhidos): a do ícone (sem tema, slate-900). Fica só no :root: o valor
+     * é resolvido aqui e herdado, então os destaques seguem o tema também dentro de modais, popovers e da grade.
      */
     --theme-accent: var(--theme-icon);
   }
+  /*
+   * Temas dos cronogramas: o App põe `data-theme` no <html> com a família de cor do Tailwind do cronograma aberto. Ícone e
+   * destaque no tom 700, fundo da página no 50, bordas no 200 (suaves no 100, fortes no 300) e textos no 950.
+   * A grade, os menus, os popovers e os modais continuam brancos (`.theme-neutral`).
+   */
   :root[data-theme='slate'] {
     --theme-bg: var(--color-slate-50);
     --theme-border: var(--color-slate-200);
@@ -196,7 +189,7 @@
     --theme-icon: var(--color-rose-700);
     --theme-ink: var(--color-rose-950);
   }
-  /* Texto sem classe própria dentro de um trecho neutro também volta ao cinza (a cor herdada viria do tema). */
+  /* Texto sem classe própria dentro de um trecho neutro usa a cor padrão do texto. */
   .theme-neutral {
     color: var(--theme-text-900);
   }
@@ -249,7 +242,7 @@
   .btn-sm {
     @apply px-3.5 py-1 text-[13px];
   }
-  /* Botão principal: na cor do tema (hover um pouco mais claro). */
+  /* Botão principal: na cor de destaque do tema (hover um pouco mais claro). */
   .btn-primary {
     @apply bg-(--theme-accent) text-white hover:bg-[color-mix(in_oklab,var(--theme-accent)_85%,white)];
   }
@@ -266,7 +259,7 @@
 }
 
 
-/* Impressão / PDF: só a agenda selecionada, cores preservadas, página deitada. */
+/* Impressão / PDF: só o cronograma selecionado, cores preservadas, página deitada. */
 @page {
   size: A4 landscape;
   margin: 10mm;
@@ -279,12 +272,12 @@
   body {
     background: white;
   }
-  /* Na impressão o fundo da agenda fica branco. */
+  /* Na impressão o fundo do cronograma fica branco. */
   #root > div {
     --theme-bg: #ffffff !important;
     background: #ffffff !important;
   }
-  .agenda-scroll {
+  .schedule-scroll {
     max-height: none !important;
     overflow: visible !important;
     /* Altura padrão das linhas para caber numa página A4. */
@@ -293,7 +286,7 @@
   main {
     zoom: 0.78;
   }
-  .agenda-scroll .sticky {
+  .schedule-scroll .sticky {
     position: static !important;
   }
 }

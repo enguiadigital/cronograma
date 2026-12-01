@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { gridSettingsValid } from '../lib/settingsDraft'
-import { DEFAULT_GRID } from '../lib/time'
+import { defaultGrid } from '../lib/time'
 import type { GridSettings } from '../types'
 import { GridSettingsEditor } from './GridSettingsEditor'
 import { ScheduleThemePicker } from './ScheduleThemePicker'
@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * Tela inteira (em branco) para criar um cronograma: nome, tema e grade (dias e período).
- * O cronograma é criado já com uma agenda. Esc ou o × fecha sem criar.
+ * Esc ou o × fecha sem criar.
  */
 export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, focusName }: Props) {
   // Monta fechada e abre no quadro seguinte: assim o Base UI anima a entrada.
@@ -34,7 +34,7 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
   const [name, setName] = useState('')
   const [color, setColor] = useState<string | undefined>()
   const nameRef = useRef<HTMLInputElement>(null)
-  const [grid, setGrid] = useState<GridSettings>(DEFAULT_GRID)
+  const [grid, setGrid] = useState<GridSettings>(defaultGrid)
   const trimmed = name.trim()
   const valid = trimmed !== '' && gridSettingsValid(grid)
 
@@ -50,7 +50,7 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
     >
       <Dialog.Portal>
         <Dialog.Popup
-          // Sem cronograma nenhum, o foco não vai para o campo, para o Ctrl+Z da página desfazer a exclusão.
+          // Sem cronograma nenhum e com algo para desfazer, o foco não vai para o campo, para o Ctrl+Z da página desfazer.
           data-modal
           initialFocus={(focusName ?? !!onCancel) ? nameRef : false}
           className="theme-neutral fixed inset-0 z-50 overflow-y-auto bg-white outline-none transition-[opacity,translate] duration-200 ease-out data-ending-style:translate-y-2 data-ending-style:opacity-0 data-starting-style:translate-y-2 data-starting-style:opacity-0 print:hidden"
@@ -79,33 +79,26 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
                 if (valid) onCreate({ name: trimmed, color, grid })
               }}
             >
+              <Dialog.Title className="text-2xl font-semibold text-(--theme-text-900)">Novo cronograma</Dialog.Title>
+
               <div>
-                <Dialog.Title className="text-2xl font-semibold text-(--theme-text-900)">Novo cronograma</Dialog.Title>
-                <p className="mt-1 text-sm text-(--theme-text-500)">
-                  Um cronograma tem suas próprias agendas, categorias e grade.
-                </p>
+                <label htmlFor="new-schedule-name" className="label">
+                  Nome
+                </label>
+                <input
+                  id="new-schedule-name"
+                  className="input"
+                  value={name}
+                  maxLength={60}
+                  ref={nameRef}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ex.: Ana, Sala 2, Equipe de vendas…"
+                />
               </div>
 
-              {/* Prévia do ícone com o ✎ do tema (abre a paleta) e, ao lado, o nome. */}
-              <div className="flex items-center gap-3">
-                <ScheduleThemePicker name={trimmed} value={color} onChange={setColor} />
-                <div className="min-w-0 flex-1">
-                  <label htmlFor="new-schedule-name" className="label">
-                    Nome
-                  </label>
-                  <input
-                    id="new-schedule-name"
-                    className="input"
-                    value={name}
-                    maxLength={60}
-                    ref={nameRef}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex.: Clínica, Escola, Faculdade…"
-                  />
-                </div>
-              </div>
+              <ScheduleThemePicker value={color} onChange={setColor} />
 
-              <GridSettingsEditor value={grid} onChange={setGrid} outside={0} showScopeNote={false} />
+              <GridSettingsEditor value={grid} onChange={setGrid} outside={0} />
 
               <div className="flex justify-end gap-2">
                 {onCancel && (

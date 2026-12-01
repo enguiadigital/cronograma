@@ -1,8 +1,8 @@
 # Cronograma
 
-Aplicação web para montar cronogramas semanais. Cada **cronograma** define a grade (dias e período) e as categorias, e
-tem várias **agendas** que seguem essas regras (por exemplo, uma por pessoa, equipe ou sala):
-grade semanal em blocos de 30 minutos (por padrão de segunda a sábado, das 08:00 às 21:00; configurável), com criação,
+Aplicação web para montar cronogramas semanais: vários **cronogramas** (por exemplo, um por pessoa, equipe ou sala), cada um
+com a própria grade (dias e período) e o próprio tema, e **categorias** compartilhadas por todos. A grade é semanal, em blocos de
+30 minutos (por padrão de segunda a sábado, das 08:00 às 21:00; configurável por cronograma), com criação,
 movimentação e redimensionamento de atividades por clique e arraste.
 
 **Stack:** React 19 + TypeScript + Vite, Tailwind CSS v4, Base UI (`@base-ui/react`: Combobox, Dialog, Menu, Popover, Tooltip), Motion (animação ao reordenar as
@@ -28,8 +28,8 @@ npm run preview    # serve o build de produção
 npm run lint       # oxlint
 ```
 
-No primeiro acesso não há nenhum cronograma: o app abre a tela "Novo cronograma" (nome, tema e grade);
-ao criar, o cronograma já vem com uma agenda vazia ("Minha agenda") e sem categorias (crie no campo Categoria da atividade).
+No primeiro acesso não há nenhum cronograma nem categoria: o app abre a tela "Novo cronograma" (nome, tema e grade), que
+fica aberta até um ser criado (as categorias são criadas depois, no campo Categoria da atividade).
 Para recomeçar do zero, limpe o localStorage do site.
 Os dados ficam na chave `cronograma:data`.
 
@@ -45,7 +45,7 @@ Os dados ficam na chave `cronograma:data`.
 | Excluir | Ícone de lixeira no popover, ou tecla Delete/Backspace com a(s) atividade(s) selecionada(s) (com ou sem o popover aberto; dentro de campos de texto as teclas apagam o texto normalmente). |
 | Selecionar dias | Clique no cabeçalho do dia (ex.: "Segunda"): a coluna fica em foco e todas as atividades dela são selecionadas. Ctrl+clique em outros cabeçalhos acumula dias em foco (Ctrl+clique num dia já em foco o tira); Ctrl+clique em atividades mantém o foco. Clicar de novo no único dia em foco desfaz. Sem o mouse na grade, o Ctrl+V cola nos dias em foco mantendo os horários; atividades copiadas de um único dia são coladas em cada dia em foco (ex.: clique em "Segunda", Ctrl+C, clique em "Quinta", Ctrl+clique em "Sábado", Ctrl+V). |
 | Selecionar várias | Ctrl+clique (Cmd+clique no Mac) adiciona ou tira uma atividade da seleção, sem abrir o popover. Delete, Ctrl+C e Ctrl+V valem para todas as selecionadas. Esc limpa a seleção. |
-| Copiar / colar | Ctrl+C copia a atividade selecionada, as várias selecionadas ou a aberta no popover. Ctrl+V cola as cópias (mesma categoria, descrição e duração) mantendo as distâncias de dias e horários entre elas: o canto superior esquerdo do grupo vai para a célula sob o mouse. Sem o mouse na grade, cola na coluna em foco (se houver, mantendo os horários) ou logo depois das originais, nos mesmos dias. Dá para colar em outra agenda. No Mac, Cmd. |
+| Copiar / colar | Ctrl+C copia a atividade selecionada, as várias selecionadas ou a aberta no popover. Ctrl+V cola as cópias (mesma categoria, descrição e duração) mantendo as distâncias de dias e horários entre elas: o canto superior esquerdo do grupo vai para a célula sob o mouse. Sem o mouse na grade, cola na coluna em foco (se houver, mantendo os horários) ou logo depois das originais, nos mesmos dias. Dá para colar em outro cronograma. No Mac, Cmd. |
 | Desfazer / refazer | Ctrl+Z / Ctrl+Y (ou Ctrl+Shift+Z). No Mac, Cmd. |
 | Cancelar um arraste | Esc. |
 
@@ -53,44 +53,37 @@ Durante o arraste aparece uma prévia tracejada da posição final. Se ela confl
 fica vermelha e, ao soltar, a alteração é revertida.
 
 **Regras:** as atividades ficam dentro do período configurado (padrão 08:00–21:00) e dos dias habilitados, sempre dentro de um único dia, em múltiplos de 30 minutos,
-e não podem se sobrepor no mesmo dia da mesma agenda (atividades que só se encostam, como 08:00–09:00 e
+e não podem se sobrepor no mesmo dia do mesmo cronograma (atividades que só se encostam, como 08:00–09:00 e
 09:00–10:00, são permitidas).
 
-**Layout:** à esquerda, uma barra lateral só com ícones: no topo, o quadrado do **cronograma** aberto; depois, uma bolinha por agenda (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na da agenda aberta, ou clique com o botão
-direito em qualquer uma, para abrir o menu de ações dela: Renomear, Duplicar, Imprimir e Excluir;
-no hover, a bolinha da agenda aberta mostra ⋯) e o **+** para criar uma agenda nova. A grade fica num card colado na barra lateral e nas bordas direita e de baixo da tela (canto superior esquerdo arredondado,
+**Layout:** à esquerda, uma barra lateral só com ícones: uma bolinha por cronograma (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
+direito em qualquer uma, para abrir o menu de ações dele: Renomear, Tema, Grade, Duplicar, Imprimir e Excluir;
+no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cronograma novo. Arrastar uma bolinha muda a ordem. A grade fica num card colado na barra lateral e nas bordas direita e de baixo da tela (canto superior esquerdo arredondado,
 sombra bem sutil, sem bordas), sem linhas separando a barra
-lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome da
-agenda e, à direita, o botão de **Horas na semana** (liga/desliga o painel; fica ativo, na cor do tema, enquanto ele está aberto).
+lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
+cronograma e, à direita, o botão de **Horas na semana** (liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
 
-- **Cronogramas:** cada cronograma (ex.: clínica, escola, faculdade) tem suas próprias agendas, categorias,
-  atividades e configuração da grade. Clique no quadrado do topo da barra lateral para abrir o menu do cronograma: no topo, o ícone e o nome dele; depois
-  a lista de cronogramas (cada um com seu ícone e ✓ no aberto; clique troca) e **Novo cronograma**. Ao criar um novo,
-  uma tela em branco pede o nome, o tema e a grade (dias e período); o cronograma começa sem categorias (crie no campo Categoria da atividade) e com uma agenda
-  ("Minha agenda"). Renomear o cronograma aberto fica em Configurações, e excluir na lixeira do cabeçalho delas, ao lado do ×.
-  Excluir o último cronograma é permitido: a tela de
-  criar cronograma aparece e fica aberta até um novo ser criado. Ao trocar de cronograma, a seleção, a área de transferência e o histórico de desfazer são
-  limpos. O cronograma aberto é lembrado.
-- **Configurações** (menu do cronograma): um modal com tudo numa página só: **Cronograma** (ícone, nome e tema) e **Grade**; a lixeira
-  no cabeçalho, ao lado do ×, exclui o cronograma (como no popover da atividade). Nome, cor e grade ficam em rascunho até **Salvar**, que aplica tudo de uma vez (um só Ctrl+Z desfaz);
-  Cancelar descarta. No celular, a engrenagem do topo abre as configurações (num drawer, com a mesma lixeira no cabeçalho).
-- **Nova agenda:** o botão **+** da barra lateral cria uma agenda vazia e abre a página dela, já com o nome
-  selecionado para você digitar.
-- **Grade** (nas Configurações): escolhe os dias da semana exibidos (de segunda a domingo) e o período (início e fim,
-  de 00:00 a 24:00, de 30 em 30 minutos). Vale para todas as agendas.
-  Se alguma atividade ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.
-- **Tema do cronograma** (Configurações: botão ✎ no canto do ícone do cronograma, ao lado do nome): abre a paleta, como na cor da categoria, para escolher uma família de cor do Tailwind
-  (ou "Padrão": fundo da página cinza claro, `neutral-100`). Ela vira o tema do cronograma, todo na escala do Tailwind: ícone no tom 700, fundo da página no 50,
-  bordas no 200 (linhas suaves no 100 e as das horas cheias no 300) e textos sempre no tom 950 com opacidade
-  (títulos 100%, rótulos 80%, textos secundários 60%, ícones e placeholders 45%; sem cor, slate-950).
-  A grade da agenda, os menus suspensos, os popovers (atividade, paleta, select) e os modais não mudam: ficam
-  sempre com fundo branco, divisórias e textos cinza (classe `theme-neutral`). Os temas ficam em `index.css` (`[data-theme]`,
-  com as variáveis `--color-*`). Ao escolher, a página já mostra a cor como prévia; ela só fica salva com o Salvar
-  (e um Ctrl+Z desfaz). Na impressão o fundo fica branco.
-- **Renomear agenda:** clique no nome dela acima da grade, digite e tecle Enter (ou clique fora). Esc cancela.
+- **Novo cronograma:** o botão **+** da barra lateral (no celular, "Novo cronograma" na lista) abre uma tela inteira em branco
+  com o nome, o tema (✎ no canto da bolinha, ao lado do nome) e a grade (dias e período, começando na padrão). Os destaques da
+  tela já seguem o tema escolhido. **Criar cronograma** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
+  sem criar. Excluir o último cronograma é permitido: a tela aparece e fica aberta até um novo ser criado (o Ctrl+Z continua
+  desfazendo a exclusão). O cronograma aberto é lembrado. **Duplicar** copia também a grade e o tema.
+- **Grade do cronograma** (menu do cronograma → Grade): escolhe os dias da semana exibidos (de segunda a domingo) e o período
+  (início e fim, de 00:00 a 24:00, de 30 em 30 minutos) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
+  Se alguma atividade dele ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.
+  Ao colar atividades em outro cronograma, vale a grade do cronograma de destino.
+- **Tema do cronograma** (menu do cronograma → Tema): um submenu com "Padrão" (fundo cinza claro, `neutral-100`, e destaques escuros) e as
+  famílias de cor do Tailwind, cada uma com a bolinha no tom 700 e ✓ na atual. A escolha vale na hora (um Ctrl+Z desfaz).
+  Enquanto o cronograma está aberto, a página toda segue o tema dele, na escala do Tailwind: ícone e destaques no tom 700, fundo no 50,
+  bordas no 200 (linhas suaves no 100 e as das horas cheias no 300) e textos no 950 com opacidade (títulos 100%, rótulos 80%,
+  secundários 60%, ícones e placeholders 45%). A grade, os menus suspensos, os popovers e os modais continuam com fundo branco
+  (classe `theme-neutral`). Os temas ficam em `index.css` (`[data-theme]`). As bolinhas dos cronogramas (barra lateral e lista do
+  celular) ficam na cor de cada um (fundo no 50, iniciais no 700). Na lista de cronogramas do celular, nenhum está aberto: tema
+  padrão. Na impressão o fundo fica branco.
+- **Renomear cronograma:** clique no nome dele acima da grade (ou Renomear no menu), digite e tecle Enter (ou clique fora). Esc cancela.
 - **Horas na semana** (ícone de relógio à direita do nome): abre e fecha à direita o painel com o total de horas e de atividades da semana e as
   horas por categoria. A preferência é lembrada.
-- **Excluir** (menu da agenda): exclui a agenda e as atividades dela, após confirmação.
+- **Excluir** (menu do cronograma): exclui o cronograma e as atividades dele, após confirmação (um Ctrl+Z desfaz).
 
 **Ferramentas:**
 
@@ -101,24 +94,24 @@ agenda e, à direita, o botão de **Horas na semana** (liga/desliga o painel; fi
   (clique no quadrado de cor para abrir a paleta com os tons 300 do Tailwind), exclua ou reordene as categorias (arraste pela
   alça ⋮⋮, ou foque a alça e use ↑/↓). A ordem é a usada na escolha da categoria e na legenda. As mudanças são aplicadas ao
   clicar em Salvar. Excluir uma categoria em uso exclui também as atividades dela, depois de uma confirmação.
-- **Duplicar** (menu da agenda): cria uma agenda nova chamada "Nome (cópia)" com todas as atividades
+- **Duplicar** (menu do cronograma): cria um cronograma novo chamado "Nome (cópia)" com todas as atividades
   da atual e abre a cópia. Cópias repetidas viram "(cópia 2)", "(cópia 3)"…
 - **Copiar um dia para outro:** clique no cabeçalho do dia, Ctrl+C, clique no(s) dia(s) de destino (Ctrl+clique para vários) e Ctrl+V.
-- **Imprimir** (menu da agenda): imprime a agenda selecionada numa página A4 deitada, com a legenda.
+- **Imprimir** (menu do cronograma): imprime o cronograma aberto numa página A4 deitada, com a legenda.
   Para gerar PDF, escolha "Salvar como PDF" no diálogo de impressão.
 
 No celular a grade mostra um dia por vez, com abas para trocar de dia.
 
 ## Estrutura
 
-Modelo de dados (`src/types.ts`). Cada cronograma guarda um `AppData`; o localStorage guarda o `RootData`:
+Modelo de dados (`src/types.ts`). O localStorage guarda o `AppData`:
 
 ```ts
-type Agenda = { id: string; name: string }                     // agenda
+type Schedule = { id: string; name: string; grid: GridSettings; color?: string } // cronograma: grade e tema (família do Tailwind, ex.: 'blue')
 type Category = { id: string; name: string; color: string }     // categoria
 type Activity = {                                               // atividade
   id: string
-  agendaId: string
+  scheduleId: string
   categoryId: string
   day: 0 | 1 | 2 | 3 | 4 | 5 | 6   // 0 = segunda … 6 = domingo
   startMinutes: number             // minutos desde 00:00, ex.: 480 = 08:00
@@ -126,27 +119,24 @@ type Activity = {                                               // atividade
   description?: string
 }
 type GridSettings = { days: DayIndex[]; startMinutes: number; endMinutes: number } // grade: dias e período
-type AppData = { agendas: Agenda[]; categories: Category[]; activities: Activity[]; grid: GridSettings }
-type Schedule = { id: string; name: string; color?: string; data: AppData } // cronograma (color = família do Tailwind, ex.: 'blue')
-type RootData = { schedules: Schedule[] }                        // tudo o que é salvo
+type AppData = { schedules: Schedule[]; categories: Category[]; activities: Activity[] } // tudo o que é salvo
 ```
 
 ```
 src/
-├── types.ts                    # Agenda, Category, Activity, GridSettings, AppData, Schedule, RootData
+├── types.ts                    # Schedule, Category, Activity, GridSettings, AppData
 ├── lib/                        # funções puras (testadas)
 │   ├── time.ts                 # constantes da grade, snap de 30 min, conversão px ↔ minutos, formatação
 │   ├── conflict.ts             # detecção de sobreposição e validação de atividades
-│   ├── operations.ts           # alterações imutáveis (duplicar, remover, colar…)
-│   ├── settingsDraft.ts        # regras do rascunho do modal de configurações
-│   ├── schedules.ts            # operações sobre os cronogramas (trocar, criar, renomear, excluir)
-│   ├── validation.ts           # valida os dados carregados (localStorage), incluindo os cronogramas
+│   ├── operations.ts           # alterações imutáveis (cronogramas, categorias, grade, tema, colar…)
+│   ├── settingsDraft.ts        # regras dos rascunhos (categorias e grade)
+│   ├── validation.ts           # valida os dados carregados (localStorage)
 │   ├── color.ts                # contraste automático (texto preto ou branco)
-│   ├── palette.ts              # cores das categorias (tons 300) e dos fundos das agendas (tons 50)
+│   ├── palette.ts              # cores das categorias (tons 300) e temas dos cronogramas (famílias do Tailwind)
 │   └── *.test.ts
 ├── data/
 │   ├── scheduleRepository.ts   # camada de acesso a dados (localStorage) e preferências de interface
-│   ├── defaults.ts             # categorias padrão, dados de um cronograma novo e dados de exemplo (testes)
+│   ├── defaults.ts             # dados iniciais (vazios) e dados de exemplo (testes)
 │   └── scheduleRepository.test.ts
 ├── hooks/
 │   ├── usePresence.ts          # mantém modais montados enquanto animam a saída
@@ -154,22 +144,21 @@ src/
 │   ├── useGridDrag.ts          # criar / mover / redimensionar com pointer events
 │   └── useKeyboardShortcuts.ts
 ├── components/
-│   ├── AgendaGrid.tsx          # grade com cabeçalho e coluna de horários fixos
+│   ├── ScheduleGrid.tsx        # grade com cabeçalho e coluna de horários fixos
 │   ├── ActivityBlock.tsx       # atividade e prévia (ghost) de arraste
 │   ├── ActivityPopover.tsx     # popover de criar/editar atividade
 │   ├── AnchoredPopover.tsx     # popover ancorado a um elemento (Popover do Base UI, animado ao abrir/fechar; painel embaixo no celular)
-│   ├── SettingsDialog.tsx      # modal de configurações (cronograma e grade numa página só; lixeira no cabeçalho)
+│   ├── ScheduleGridDialog.tsx  # modal da grade de um cronograma (menu do cronograma → Grade)
 │   ├── CategoriesEditor.tsx    # Gerenciar categorias (no popover da atividade): editar, cor, reordenar (animado com Motion), excluir
-│   ├── GridSettingsEditor.tsx  # seção grade: dias da semana e período
-│   ├── AgendaSidebar.tsx       # barra lateral de ícones: cronograma, bolinhas das agendas, + novo
-│   ├── ScheduleThemePicker.tsx # prévia do ícone com o ✎ que abre a paleta de temas (Padrão + cores do Tailwind)
-│   ├── ScheduleAvatar.tsx      # ícone do cronograma (iniciais na cor dele)
-│   ├── ScheduleSwitcher.tsx    # quadrado do cronograma e menu (configurações, trocar, criar)
-│   ├── NewSchedulePage.tsx     # tela de criar cronograma (nome e grade)
+│   ├── GridSettingsEditor.tsx  # campos da grade: dias da semana e período
+│   ├── ScheduleSidebar.tsx     # barra lateral de ícones: bolinhas dos cronogramas e + novo
+│   ├── MobileHome.tsx          # celular: lista dos cronogramas
+│   ├── NewSchedulePage.tsx     # tela de novo cronograma (nome, tema e grade)
+│   ├── ScheduleThemePicker.tsx # prévia da bolinha com o ✎ que abre a paleta de temas (Padrão + cores do Tailwind)
 │   ├── Tooltip.tsx             # botão com tooltip (Base UI)
-│   ├── EditableTitle.tsx       # nome da agenda editável com um clique
-│   ├── ColorPalettePicker.tsx  # paleta de cores (popover da cor da categoria e grade do menu da bolinha)
-│   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus): bolinha e cronograma
+│   ├── EditableTitle.tsx       # nome do cronograma editável com um clique
+│   ├── ColorPalettePicker.tsx  # paleta de cores (popover da cor da categoria)
+│   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus, ex.: Tema): bolinha do cronograma e atividades
 │   ├── Popover.tsx             # painel suspenso (Popover do Base UI; usado pela paleta de cores)
 │   ├── Legend.tsx              # legenda das categorias (na impressão)
 │   ├── HoursSummary.tsx        # horas e atividades da semana, por categoria
@@ -184,8 +173,8 @@ A aplicação só depende da interface `ScheduleRepository` (`src/data/scheduleR
 
 ```ts
 interface ScheduleRepository {
-  load(): Promise<RootData>
-  save(data: RootData): Promise<void>
+  load(): Promise<AppData>
+  save(data: AppData): Promise<void>
 }
 ```
 

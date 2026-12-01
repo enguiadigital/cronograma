@@ -27,7 +27,7 @@ type Props = {
   open: boolean
   onOpenChange: (open: boolean, details: Menu.Root.ChangeEventDetails) => void
   items: MenuEntry[]
-  /** Título no topo do menu: texto (ex.: o nome da agenda) ou um cabeçalho próprio (ex.: ícone + nome). */
+  /** Título no topo do menu: texto (ex.: o nome do cronograma) ou um cabeçalho próprio (ex.: ícone + nome). */
   heading?: ReactNode
   /** O gatilho: um `<Menu.Trigger>` (pode ser composto com um tooltip). */
   children?: ReactNode
@@ -63,7 +63,7 @@ function Entries({ items }: { items: MenuEntry[] }) {
         </Menu.SubmenuTrigger>
         <Menu.Portal>
           <Menu.Positioner className="z-60 outline-none" sideOffset={4} alignOffset={-5}>
-            <Menu.Popup className={cn(popupClass, 'min-w-56')}>
+            <Menu.Popup className={cn(popupClass, 'max-h-(--available-height) min-w-56 overflow-y-auto')}>
               <Entries items={item.submenu} />
             </Menu.Popup>
           </Menu.Positioner>
@@ -91,7 +91,7 @@ function Entries({ items }: { items: MenuEntry[] }) {
 
 /**
  * Menu de ações (Base UI Menu) aberto ao lado do gatilho, à direita. Controlado por `open`/`onOpenChange`,
- * para o gatilho poder decidir quando abrir (ex.: só na agenda já aberta, ou pelo botão direito).
+ * para o gatilho poder decidir quando abrir (ex.: só no cronograma já aberto, ou pelo botão direito).
  * Itens com `submenu` abrem um submenu ao lado (hover, clique ou →), recursivamente.
  */
 export function ActionMenu({

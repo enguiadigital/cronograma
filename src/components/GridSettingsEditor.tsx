@@ -10,12 +10,10 @@ type Props = {
   onChange: (grid: GridSettings) => void
   /** Quantas atividades ficariam fora desses dias/período (e seriam excluídas ao salvar). */
   outside: number
-  /** Mostra o aviso de que dias e período valem para todas as agendas (padrão: sim). */
-  showScopeNote?: boolean
 }
 
-/** Seção "Grade" das configurações: quais dias da semana aparecem e o período (início e fim). */
-export function GridSettingsEditor({ value, onChange, outside, showScopeNote = true }: Props) {
+/** Grade de um cronograma: quais dias da semana aparecem e o período (início e fim). */
+export function GridSettingsEditor({ value, onChange, outside }: Props) {
   const { days, startMinutes, endMinutes } = value
   const valid = gridSettingsValid(value)
   const set = (patch: Partial<GridSettings>) => onChange({ ...value, ...patch })
@@ -93,7 +91,6 @@ export function GridSettingsEditor({ value, onChange, outside, showScopeNote = t
         </div>
       </fieldset>
 
-      {showScopeNote && <p className="text-sm text-(--theme-text-500)">Dias e período valem para todas as agendas.</p>}
       {valid && outside > 0 && (
         <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
           {outside} atividade(s) ficam fora desses dias ou desse período e serão excluídas ao salvar.

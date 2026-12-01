@@ -3,15 +3,15 @@ import { formatDuration } from '../lib/time'
 import type { Activity, Category } from '../types'
 
 type Props = {
-  agendaId: string
+  scheduleId: string
   activities: Activity[]
   categories: Category[]
 }
 
 /** Resumo da semana: total de horas, quantidade de atividades e horas por categoria. */
-export function HoursSummary({ agendaId, activities, categories }: Props) {
-  const totals = minutesByCategory(activities, agendaId)
-  const activityCount = activities.filter((a) => a.agendaId === agendaId).length
+export function HoursSummary({ scheduleId, activities, categories }: Props) {
+  const totals = minutesByCategory(activities, scheduleId)
+  const activityCount = activities.filter((a) => a.scheduleId === scheduleId).length
   const total = [...totals.values()].reduce((a, b) => a + b, 0)
   const rows = categories
     .map((c) => ({ category: c, minutes: totals.get(c.id) ?? 0 }))

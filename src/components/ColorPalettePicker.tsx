@@ -3,11 +3,8 @@ import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 import { Popover } from './Popover'
 
-/**
- * Uma cor da paleta: `hex` é o valor devolvido em `onChange` (e comparado com `value`); `swatch` é a cor pintada no
- * quadradinho, quando difere do valor (ex.: tema, cujo valor é a família do Tailwind); `dark` põe o ✓ em branco.
- */
-type PaletteColor = { readonly name: string; readonly hex: string; readonly swatch?: string; readonly dark?: boolean }
+/** Uma cor da paleta: `hex` é o valor devolvido em `onChange` (e comparado com `value`) e a cor do quadradinho. */
+type PaletteColor = { readonly name: string; readonly hex: string }
 
 type Props = {
   colors: readonly PaletteColor[]
@@ -99,9 +96,9 @@ function PaletteGrid({
             title={c.name}
             onClick={() => onChange(c.hex)}
             className={cn(swatch, selected && 'ring-2 ring-slate-900')}
-            style={{ backgroundColor: c.swatch ?? c.hex }}
+            style={{ backgroundColor: c.hex }}
           >
-            {selected && <Check size={14} className={c.dark ? 'text-white' : 'text-(--theme-text-900)'} />}
+            {selected && <Check size={14} className="text-(--theme-text-900)" />}
           </button>
         )
       })}

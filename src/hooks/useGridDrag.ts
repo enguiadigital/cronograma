@@ -41,12 +41,12 @@ type Session = {
 }
 
 type Options = {
-  agendaId: string
+  scheduleId: string
   /** Altura atual de uma linha de 30 min, em px. */
   rowHeight: number
   /** Dias exibidos e período da grade. */
   grid: GridSettings
-  /** Atividades da agenda atual (usadas para validar sobreposição). */
+  /** Atividades do cronograma atual (usadas para validar sobreposição). */
   activities: readonly Activity[]
   getColumn: (day: DayIndex) => HTMLElement | null
   scrollContainer: RefObject<HTMLElement | null>
@@ -149,11 +149,11 @@ export function useGridDrag(options: Options) {
       }
     }
 
-    const { activities, agendaId } = optionsRef.current
+    const { activities, scheduleId } = optionsRef.current
     const copy = mode === 'move' && session.copy
     // A cópia não pode sobrepor nem a própria original (que continua no lugar).
     const valid =
-      validateActivity(activities, { ...range, agendaId }, copy ? undefined : activity?.id, grid) === null
+      validateActivity(activities, { ...range, scheduleId }, copy ? undefined : activity?.id, grid) === null
     return {
       ...range,
       mode,
@@ -376,13 +376,13 @@ export function useGridDrag(options: Options) {
   /** Pointer down no bloco provisório: move (inclusive para outro dia) ou estica, como uma atividade. */
   const startDraftDrag = useCallback(
     (e: ReactPointerEvent, range: TimeRange, mode: Exclude<DragMode, 'create'>) => {
-      const { agendaId } = optionsRef.current
+      const { scheduleId } = optionsRef.current
       begin(e, {
         mode,
         day: range.day,
         anchor: range.startMinutes,
         originOffset: columnOffset(range.day, e.clientY),
-        activity: { id: DRAFT_ID, agendaId, categoryId: '', ...range },
+        activity: { id: DRAFT_ID, scheduleId, categoryId: '', ...range },
         draft: true,
       })
     },

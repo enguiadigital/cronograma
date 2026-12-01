@@ -6,7 +6,7 @@ const old = { id: 'a', name: ' Atendimento ', color: '#fff' }
 const blankNew = { id: 'n', name: '  ', color: '#000' }
 const isNew = (c: { id: string }) => c.id === 'n'
 
-describe('rascunho de configurações', () => {
+describe('rascunho de categorias', () => {
   it('categoria existente sem nome invalida; categoria nova em branco não', () => {
     expect(categoriesInvalid([old, blankNew], isNew)).toBe(false)
     expect(categoriesInvalid([{ ...old, name: '' }], isNew)).toBe(true)

@@ -10,7 +10,7 @@ import { useConfirm } from '../hooks/useConfirm'
 import type { Activity, Category } from '../types'
 
 type Props = {
-  /** Rascunho da lista de categorias (aplicado ao salvar o modal de configurações). */
+  /** Rascunho da lista de categorias (aplicado ao salvar a tela "Categorias" do popover da atividade). */
   draft: Category[]
   setDraft: Dispatch<SetStateAction<Category[]>>
   /** Categorias novas (ainda não salvas): o campo recebe o foco ao aparecer. */
@@ -29,7 +29,7 @@ function moveBy<T extends { id: string }>(list: T[], id: string, step: -1 | 1): 
 }
 
 /**
- * Seção "Categorias" das configurações: editar nome e cor, excluir e reordenar as categorias
+ * Tela "Categorias" do popover da atividade: editar nome e cor, excluir e reordenar as categorias
  * (arrastando pela alça ⋮⋮ ou com ↑/↓ na alça). A reordenação é animada com o `Reorder` do Motion.
  * Trabalha sobre um rascunho, aplicado ao salvar.
  */

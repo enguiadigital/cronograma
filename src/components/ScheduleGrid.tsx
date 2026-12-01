@@ -12,8 +12,8 @@ import { ActivityBlock, ActivityGhost } from './ActivityBlock'
 import { TooltipButton } from './Tooltip'
 
 type Props = {
-  agendaId: string
-  /** Atividades da agenda selecionada. */
+  scheduleId: string
+  /** Atividades do cronograma selecionado. */
   activities: Activity[]
   categories: Map<string, Category>
   /** Dias exibidos e período da grade. */
@@ -64,7 +64,7 @@ export type CellLocator = (clientX: number, clientY: number) => { day: DayIndex;
 
 const NO_DAYS: ReadonlySet<DayIndex> = new Set()
 
-/** Altura máxima (px) que as linhas ocupam na impressão, para a agenda caber numa página A4. */
+/** Altura máxima (px) que as linhas ocupam na impressão, para o cronograma caber numa página A4. */
 const PRINT_GRID_HEIGHT = 780
 
 /**
@@ -72,8 +72,8 @@ const PRINT_GRID_HEIGHT = 780
  * (padrão: segunda a sábado, 08:00–21:00). Cabeçalho e coluna de horários ficam fixos (sticky).
  * No celular mostra um dia por vez, com abas.
  */
-export function AgendaGrid({
-  agendaId,
+export function ScheduleGrid({
+  scheduleId,
   activities,
   categories,
   grid,
@@ -156,7 +156,7 @@ export function AgendaGrid({
   })
 
   const { preview, startCreate, startActivityDrag, startDraftDrag } = useGridDrag({
-    agendaId,
+    scheduleId,
     rowHeight,
     grid,
     activities,
@@ -222,7 +222,7 @@ export function AgendaGrid({
           } as CSSProperties
         }
         className={cn(
-          'agenda-scroll theme-neutral relative [-webkit-touch-callout:none] min-h-0 flex-1 overflow-auto overscroll-contain rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
+          'schedule-scroll theme-neutral relative [-webkit-touch-callout:none] min-h-0 flex-1 overflow-auto overscroll-contain rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
           // No desktop o painel fica ao lado (no celular ele vai para baixo da grade).
           sidePanelOpen && 'lg:rounded-tr-xl',
         )}
@@ -308,7 +308,7 @@ export function AgendaGrid({
                 className={cn(
                   'relative min-w-0 flex-1 cursor-cell touch-pan-y select-none flex-col border-r border-(--theme-border) last:border-r-0',
                   focusedDays.has(day) &&
-                    // Coluna do dia em foco: contorno e um leve fundo na cor do tema.
+                    // Coluna do dia em foco: contorno e um leve fundo na cor de destaque.
                     'bg-(--theme-accent)/[0.04] shadow-[inset_0_0_0_2px_var(--theme-accent)] print:bg-transparent print:shadow-none',
                   visibility(day),
                 )}
@@ -362,7 +362,7 @@ export function AgendaGrid({
                 {draft && !preview && draft.day !== day && draftDays?.includes(day) && (
                   <ActivityGhost
                     range={{ ...draft, day }}
-                    valid={validateActivity(activities, { ...draft, day, agendaId }, undefined, grid) === null}
+                    valid={validateActivity(activities, { ...draft, day, scheduleId }, undefined, grid) === null}
                     dayStart={startMinutes}
                     color={undefined}
                   />
@@ -377,7 +377,7 @@ export function AgendaGrid({
                     <ActivityGhost
                       range={{ ...editCopies.range, day }}
                       valid={
-                        validateActivity(activities, { ...editCopies.range, day, agendaId }, editingId, grid) === null
+                        validateActivity(activities, { ...editCopies.range, day, scheduleId }, editingId, grid) === null
                       }
                       dayStart={startMinutes}
                       color={undefined}

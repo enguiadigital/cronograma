@@ -1,6 +1,6 @@
-import type { DayIndex, AppData, RootData, GridSettings, Activity, Category, Agenda, Schedule } from '../types'
+import type { DayIndex, AppData, GridSettings, Activity, Category, Schedule } from '../types'
 import { normalizeHex } from './color'
-import { isScheduleColor } from './palette'
+import { isThemeColor } from './palette'
 import { findConflicts, isAligned, isWithinBounds } from './conflict'
 import { DAYS, MIDNIGHT, STEP, formatRange, isDayIndex } from './time'
 
@@ -14,19 +14,24 @@ function asArray(value: unknown, field: string): unknown[] {
 const nonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 
 /**
- * Valida dados vindos de fora (localStorage ou, no futuro, uma API)
- * e devolve um `AppData` limpo (os dados de um cronograma). Lança `Error` com mensagem legível
- * se algo estiver errado.
+ * Valida dados vindos de fora (localStorage ou, no futuro, uma API) e devolve um `AppData` limpo.
+ * Lança `Error` com mensagem legível se algo estiver errado.
  */
 export function parseAppData(raw: unknown): AppData {
   if (!isObject(raw)) throw new Error('O conteúdo não é um objeto JSON válido.')
   const input = raw
 
-  const agendas: Agenda[] = asArray(input.agendas, 'agendas').map((a, i) => {
+  const schedules: Schedule[] = asArray(input.schedules, 'schedules').map((a, i) => {
     if (!isObject(a) || !nonEmptyString(a.id) || !nonEmptyString(a.name)) {
-      throw new Error(`Agenda #${i + 1} inválida (precisa de "id" e "name").`)
+      throw new Error(`Cronograma #${i + 1} inválido (precisa de "id", "name" e "grid").`)
     }
-    return { id: a.id, name: a.name }
+    try {
+      // Tema: família de cor do Tailwind (ex.: "blue"); outros valores são ignorados.
+      const color = isThemeColor(a.color) ? a.color : undefined
+      return { id: a.id, name: a.name, grid: parseGrid(a.grid), ...(color ? { color } : {}) }
+    } catch (error) {
+      throw new Error(`Cronograma "${a.name}": ${(error as Error).message}`)
+    }
   })
 
   const categories: Category[] = asArray(input.categories, 'categories').map((c, i) => {
@@ -37,27 +42,26 @@ export function parseAppData(raw: unknown): AppData {
     return { id: c.id, name: c.name, color }
   })
 
-  const grid = parseGrid(input.grid)
-  assertUniqueIds(agendas, 'agendas')
+  assertUniqueIds(schedules, 'cronogramas')
   assertUniqueIds(categories, 'categorias')
-  const agendaIds = new Set(agendas.map((a) => a.id))
+  const gridBySchedule = new Map(schedules.map((a) => [a.id, a.grid]))
   const categoryIds = new Set(categories.map((c) => c.id))
 
   const activities: Activity[] = []
   asArray(input.activities, 'activities').forEach((a, i) => {
     const label = `Atividade #${i + 1}`
     if (!isObject(a) || !nonEmptyString(a.id)) throw new Error(`${label} inválida.`)
-    if (typeof a.agendaId !== 'string' || !agendaIds.has(a.agendaId))
-      throw new Error(`${label}: agenda inexistente.`)
+    const grid = typeof a.scheduleId === 'string' ? gridBySchedule.get(a.scheduleId) : undefined
+    if (typeof a.scheduleId !== 'string' || !grid) throw new Error(`${label}: cronograma inexistente.`)
     if (typeof a.categoryId !== 'string' || !categoryIds.has(a.categoryId)) throw new Error(`${label}: categoria inexistente.`)
     if (!isDayIndex(a.day)) throw new Error(`${label}: dia inválido (use 0 = segunda … 6 = domingo).`)
-    if (!grid.days.includes(a.day)) throw new Error(`${label}: ${DAYS[a.day]} não está entre os dias configurados.`)
+    if (!grid.days.includes(a.day)) throw new Error(`${label}: ${DAYS[a.day]} não está entre os dias do cronograma.`)
     if (typeof a.startMinutes !== 'number' || typeof a.endMinutes !== 'number')
       throw new Error(`${label}: horários inválidos.`)
 
     const activity: Activity = {
       id: a.id,
-      agendaId: a.agendaId,
+      scheduleId: a.scheduleId,
       categoryId: a.categoryId,
       day: a.day,
       startMinutes: a.startMinutes,
@@ -79,7 +83,7 @@ export function parseAppData(raw: unknown): AppData {
   })
   assertUniqueIds(activities, 'atividades')
 
-  return { agendas, categories, activities, grid }
+  return { schedules, categories, activities }
 }
 
 /** Grade (dias e período), obrigatória. */
@@ -103,23 +107,4 @@ function assertUniqueIds(items: { id: string }[], what: string) {
     if (seen.has(id)) throw new Error(`Id duplicado em ${what}: "${id}".`)
     seen.add(id)
   }
-}
-
-/** Valida a lista de cronogramas salva (ids únicos, dados válidos; pode estar vazia). */
-export function parseRootData(raw: unknown): RootData {
-  if (!isObject(raw)) throw new Error('O conteúdo não é um objeto JSON válido.')
-  const schedules: Schedule[] = asArray(raw.schedules, 'schedules').map((s, i) => {
-    if (!isObject(s) || !nonEmptyString(s.id) || !nonEmptyString(s.name)) {
-      throw new Error(`Cronograma #${i + 1} inválido (precisa de "id" e "name").`)
-    }
-    try {
-      // Família de cor do Tailwind (ex.: "blue"); outros valores são ignorados.
-      const color = isScheduleColor(s.color) ? s.color : undefined
-      return { id: s.id, name: s.name, ...(color ? { color } : {}), data: parseAppData(s.data) }
-    } catch (error) {
-      throw new Error(`Cronograma "${s.name}": ${(error as Error).message}`)
-    }
-  })
-  assertUniqueIds(schedules, 'cronogramas')
-  return { schedules }
 }

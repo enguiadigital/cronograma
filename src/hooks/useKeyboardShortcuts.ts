@@ -49,13 +49,13 @@ export function useKeyboardShortcuts(handlers: Handlers) {
         // Não interfere se o usuário selecionou texto na página para copiar
         // (seleções acidentais dentro da grade, como num duplo clique, são ignoradas).
         const selection = window.getSelection()
-        const inGrid = selection?.anchorNode?.parentElement?.closest('.agenda-scroll')
+        const inGrid = selection?.anchorNode?.parentElement?.closest('.schedule-scroll')
         if (selection?.toString() && !inGrid) return
         e.preventDefault()
         h.onCopy()
       } else if (mod && key === 'x' && !e.shiftKey && !e.altKey) {
         const selection = window.getSelection()
-        const inGrid = selection?.anchorNode?.parentElement?.closest('.agenda-scroll')
+        const inGrid = selection?.anchorNode?.parentElement?.closest('.schedule-scroll')
         if (selection?.toString() && !inGrid) return
         e.preventDefault()
         h.onCut()

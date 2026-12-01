@@ -3,9 +3,9 @@ import { useState } from 'react'
 type Props = {
   value: string
   onSave: (value: string) => void
-  /** Rótulo acessível do campo, ex.: "Nome da agenda". */
+  /** Rótulo acessível do campo, ex.: "Nome do cronograma". */
   label: string
-  /** Já começa em modo de edição (ex.: logo após criar uma agenda). */
+  /** Já começa em modo de edição (ex.: logo após criar um cronograma). */
   startEditing?: boolean
   /** Chamado quando a edição termina (salvando ou cancelando). */
   onEditEnd?: () => void

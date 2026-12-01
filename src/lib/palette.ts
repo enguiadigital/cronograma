@@ -1,6 +1,6 @@
 /**
  * Paleta de cores das categorias: tons 300 (claros) da paleta padrão do Tailwind CSS.
- * Os valores ficam em hexadecimal para serem salvos e exportados.
+ * Os valores ficam em hexadecimal para serem salvos.
  */
 export const CATEGORY_COLORS = [
   { name: 'Ardósia', tailwind: 'slate-300', hex: '#cbd5e1' },
@@ -30,10 +30,10 @@ export function nextCategoryColor(categories: readonly { color: string }[]): str
 }
 
 /**
- * Cores dos cronogramas: famílias de cor do Tailwind CSS. Cada uma vira um tema (ver `index.css`,
- * `[data-theme]`): ícone no tom 700, fundo da página no 50 e bordas no 200 (linhas suaves no 100, fortes no 300).
+ * Temas dos cronogramas: famílias de cor do Tailwind CSS. Cada uma vira um tema (ver `index.css`, `[data-theme]`):
+ * ícone no tom 700, fundo da página no 50 e bordas no 200 (linhas suaves no 100, fortes no 300).
  */
-export const SCHEDULE_COLORS = [
+export const THEME_COLORS = [
   { key: 'slate', name: 'Ardósia' },
   { key: 'red', name: 'Vermelho' },
   { key: 'orange', name: 'Laranja' },
@@ -54,10 +54,13 @@ export const SCHEDULE_COLORS = [
   { key: 'rose', name: 'Rosa-claro' },
 ] as const
 
-type ScheduleColor = (typeof SCHEDULE_COLORS)[number]['key']
+type ThemeColor = (typeof THEME_COLORS)[number]['key']
 
-export const isScheduleColor = (v: unknown): v is ScheduleColor =>
-  typeof v === 'string' && SCHEDULE_COLORS.some((c) => c.key === v)
+export const isThemeColor = (v: unknown): v is ThemeColor => typeof v === 'string' && THEME_COLORS.some((c) => c.key === v)
 
-/** Tom de uma família de cor do Tailwind (variável CSS do tema), ex.: tailwindShade('blue', 700). */
-export const tailwindShade = (color: ScheduleColor, shade: 50 | 100 | 200 | 300 | 700) => `var(--color-${color}-${shade})`
+/** Tom de uma família de cor do Tailwind, ex.: tailwindShade('blue', 700). */
+export const tailwindShade = (color: ThemeColor, shade: 50 | 100 | 200 | 300 | 700) => `var(--color-${color}-${shade})`
+
+/** Bolinha de um cronograma (barra lateral e lista do celular): fundo no tom 50 e iniciais no 700 do tema dele. */
+export const scheduleDotStyle = (color: string | undefined) =>
+  isThemeColor(color) ? { backgroundColor: tailwindShade(color, 50), color: tailwindShade(color, 700) } : undefined

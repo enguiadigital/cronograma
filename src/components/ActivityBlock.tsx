@@ -10,7 +10,7 @@ import type { Activity, Category, TimeRange } from '../types'
 const FALLBACK_COLOR = '#64748b'
 
 /**
- * Botão de canto (✎ na atividade em foco, + na área selecionada): redondo, 24×24px, na cor do tema. Não inicia arraste
+ * Botão de canto (✎ na atividade em foco, + na área selecionada): redondo, 24×24px, na cor de destaque. Não inicia arraste
  * nem seleção na grade (o pointerdown não passa para o bloco/coluna).
  */
 function CornerButton({

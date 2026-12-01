@@ -1,4 +1,4 @@
-import { DEFAULT_GRID } from '../lib/time'
+import { defaultGrid } from '../lib/time'
 import type { AppData, Activity, Category } from '../types'
 
 const DEFAULT_CATEGORIES: Category[] = [
@@ -11,9 +11,9 @@ const DEFAULT_CATEGORIES: Category[] = [
   { id: 'intervalo', name: 'Intervalo/Almoço', color: '#cbd5e1' }, // slate-300
 ]
 
-/** Dados de exemplo: categorias padrão e uma agenda preenchida (usados nos testes). */
+/** Dados de exemplo: categorias padrão e um cronograma preenchido (usados nos testes). */
 export function createDefaultData(): AppData {
-  const agendaId = 'exemplo'
+  const scheduleId = 'exemplo'
   const activity = (
     id: string,
     categoryId: string,
@@ -25,7 +25,7 @@ export function createDefaultData(): AppData {
     const toMin = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
     return {
       id,
-      agendaId,
+      scheduleId,
       categoryId,
       day,
       startMinutes: toMin(start),
@@ -34,9 +34,8 @@ export function createDefaultData(): AppData {
     }
   }
   return {
-    agendas: [{ id: agendaId, name: 'Agenda de exemplo' }],
+    schedules: [{ id: scheduleId, name: 'Cronograma de exemplo', grid: defaultGrid() }],
     categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
-    grid: { ...DEFAULT_GRID, days: [...DEFAULT_GRID.days] },
     activities: [
       activity('ex1', 'atendimento', 0, '08:00', '09:30', 'Sala 1'),
       activity('ex2', 'atendimento', 0, '10:00', '11:30', 'Sala 2'),
@@ -51,12 +50,11 @@ export function createDefaultData(): AppData {
   }
 }
 
-/** Dados de um cronograma novo: grade padrão, nenhuma agenda e nenhuma categoria. */
+/** Dados iniciais (primeiro acesso): nenhum cronograma e nenhuma categoria. */
 export function createEmptyData(): AppData {
   return {
-    agendas: [],
+    schedules: [],
     categories: [],
-    grid: { ...DEFAULT_GRID, days: [...DEFAULT_GRID.days] },
     activities: [],
   }
 }
