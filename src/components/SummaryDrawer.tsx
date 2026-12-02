@@ -1,7 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer'
-import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { TooltipButton } from './Tooltip'
 import { drawerBackdropClass, drawerHandleClass, drawerPopupClass, drawerViewportClass } from './drawerStyles'
 
 type Props = {
@@ -11,10 +9,10 @@ type Props = {
 }
 
 /**
- * "Horas na semana" em telas menores: painel que sobe de baixo (Drawer do Base UI). Fecha arrastando para baixo,
- * pelo ×, com Esc ou tocando fora.
+ * "Resumo" em telas menores: painel que sobe de baixo (Drawer do Base UI). Fecha arrastando para baixo,
+ * com Esc ou tocando fora (sem botão de fechar).
  */
-export function HoursDrawer({ open, onOpenChange, children }: Props) {
+export function SummaryDrawer({ open, onOpenChange, children }: Props) {
   return (
     <Drawer.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <Drawer.Portal>
@@ -28,18 +26,7 @@ export function HoursDrawer({ open, onOpenChange, children }: Props) {
             {/* Alça: indica que dá para arrastar para baixo e fechar. */}
             <div aria-hidden className={drawerHandleClass} />
             <Drawer.Content className="mx-auto min-h-0 w-full max-w-lg flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-6">
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <Drawer.Title className="text-base font-semibold text-(--theme-text-900)">Horas na semana</Drawer.Title>
-                <TooltipButton
-                  render={<Drawer.Close />}
-                  content="Fechar"
-                  side="bottom"
-                  className="btn-icon"
-                  aria-label="Fechar"
-                >
-                  <X size={18} />
-                </TooltipButton>
-              </div>
+              <Drawer.Title className="mb-4 text-base font-semibold text-(--theme-text-900)">Resumo</Drawer.Title>
               {children}
             </Drawer.Content>
           </Drawer.Popup>

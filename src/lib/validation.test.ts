@@ -22,14 +22,6 @@ describe('parseAppData', () => {
     expect(() => parseAppData({ ...data, activities: [{ ...data.activities[0], day: 7 }] })).toThrow(/dia inválido/)
   })
 
-  it('aceita o tema do cronograma (família do Tailwind) e ignora valores inválidos', () => {
-    const data = createDefaultData()
-    const schedule = (color: unknown) => parseAppData({ ...data, schedules: [{ ...data.schedules[0], color }] }).schedules[0]
-    expect(schedule('blue')).toMatchObject({ color: 'blue' })
-    expect(schedule('#EFF6FF')).not.toHaveProperty('color')
-    expect(schedule('azul')).not.toHaveProperty('color')
-  })
-
   it('rejeita estrutura inválida', () => {
     expect(() => parseAppData(null)).toThrow()
     expect(() => parseAppData({ schedules: [] })).toThrow(/categories/)

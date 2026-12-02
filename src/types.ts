@@ -1,10 +1,7 @@
 export type DayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 // 0 = segunda ... 5 = sábado, 6 = domingo
 
-/**
- * Cronograma, com a própria grade (dias e período em que as atividades dele podem ficar) e o próprio tema:
- * `color` é a família de cor opcional do Tailwind (ex.: "blue"), aplicada à página enquanto o cronograma está aberto.
- */
-export type Schedule = { id: string; name: string; grid: GridSettings; color?: string }
+/** Cronograma, com a própria grade (dias e período em que as atividades dele podem ficar). */
+export type Schedule = { id: string; name: string; grid: GridSettings }
 
 export type Category = { id: string; name: string; color: string }
 

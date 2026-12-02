@@ -195,14 +195,10 @@ type GhostProps = {
   draft?: boolean
   /** Área selecionada (ainda sem popover): mostra o botão + que abre o popover de criação. */
   onAdd?: () => void
-  /** Bloco provisório arrastável: corpo = mover (inclusive para outro dia); bordas = esticar. */
-  onPointerDown?: (e: ReactPointerEvent, mode: 'move' | 'resize-start' | 'resize-end') => void
-  /** Esmaecido (a prévia do arraste está em outro lugar). */
-  dimmed?: boolean
 }
 
 /** Prévia da posição final durante o arraste. Fica vermelha se houver conflito. */
-export function ActivityGhost({ range, color, valid, dayStart, draft, onAdd, onPointerDown, dimmed }: GhostProps) {
+export function ActivityGhost({ range, color, valid, dayStart, draft, onAdd }: GhostProps) {
   const { top, height } = geometry(range, dayStart)
   const compact = range.endMinutes - range.startMinutes <= STEP
   const base = color ?? '#475569'
@@ -210,11 +206,10 @@ export function ActivityGhost({ range, color, valid, dayStart, draft, onAdd, onP
     <div
       aria-hidden={!onAdd || undefined}
       data-activity-draft={draft || undefined}
-      onPointerDown={onPointerDown && ((e) => onPointerDown(e, 'move'))}
       className={cn(
         'absolute inset-x-1 z-20 flex items-start rounded-md border-2 border-dashed px-1.5 py-0.5 text-sm font-semibold',
-        onPointerDown ? 'group cursor-grab touch-pan-y' : 'pointer-events-none',
-        dimmed && 'opacity-40',
+        // Não captura o ponteiro: clicar ou arrastar por cima dele faz uma nova seleção na grade (só o + é clicável).
+        'pointer-events-none',
         !valid && 'border-red-600 bg-red-50/95 text-red-700',
       )}
       style={
@@ -237,25 +232,6 @@ export function ActivityGhost({ range, color, valid, dayStart, draft, onAdd, onP
         <CornerButton compact={compact} label="Nova atividade" onClick={onAdd}>
           <Plus size={15} />
         </CornerButton>
-      )}
-      {/* Alças para esticar (como nas atividades): aparecem no hover. */}
-      {onPointerDown && (
-        <>
-          <div
-            aria-hidden
-            onPointerDown={(e) => onPointerDown(e, 'resize-start')}
-            className="absolute inset-x-0 -top-0.5 h-2 cursor-ns-resize"
-          >
-            <div className="mx-auto mt-0.5 h-1 w-6 rounded-full bg-current opacity-0 transition-opacity group-hover:opacity-50" />
-          </div>
-          <div
-            aria-hidden
-            onPointerDown={(e) => onPointerDown(e, 'resize-end')}
-            className="absolute inset-x-0 -bottom-0.5 flex h-2 cursor-ns-resize items-end"
-          >
-            <div className="mx-auto mb-0.5 h-1 w-6 rounded-full bg-current opacity-0 transition-opacity group-hover:opacity-50" />
-          </div>
-        </>
       )}
     </div>
   )

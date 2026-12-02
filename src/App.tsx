@@ -1,4 +1,4 @@
-import { CalendarCog, Check, ChevronLeft, ClipboardPaste, Clock, Copy, Palette, Pencil, Plus, Printer, Scissors, Trash2 } from 'lucide-react'
+import { CalendarCog, ChevronLeft, ClipboardPaste, Clock, Copy, Pencil, Plus, Printer, Scissors, Trash2 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { TooltipButton } from './components/Tooltip'
 import { ActionMenu } from './components/ActionMenu'
@@ -6,37 +6,40 @@ import { useConfirm } from './hooks/useConfirm'
 import type { MenuEntry } from './components/ActionMenu'
 import { EditableTitle } from './components/EditableTitle'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { HoursSummary } from './components/HoursSummary'
+import { Summary } from './components/Summary'
 import { Legend } from './components/Legend'
 import { ScheduleGrid } from './components/ScheduleGrid'
 import type { CellLocator } from './components/ScheduleGrid'
 import { ActivityPopover } from './components/ActivityPopover'
 import type { ActivityFormValues } from './components/ActivityPopover'
-import { HoursDrawer } from './components/HoursDrawer'
+import { SummaryDrawer } from './components/SummaryDrawer'
 import { MobileHome } from './components/MobileHome'
 import { NewSchedulePage } from './components/NewSchedulePage'
 import { SMALL_SCREEN } from './components/drawerStyles'
 import { ScheduleGridDialog } from './components/ScheduleGridDialog'
 import { ScheduleSidebar } from './components/ScheduleSidebar'
+import { ThemeMenu } from './components/ThemeMenu'
 import {
   loadSelectedScheduleId,
-  loadHoursPanelOpen,
+  loadSummaryOpen,
   loadMobileScheduleOpen,
+  loadTheme,
   saveMobileScheduleOpen,
   saveSelectedScheduleId,
-  saveHoursPanelOpen,
+  saveSummaryOpen,
+  saveTheme,
   scheduleRepository,
 } from './data/scheduleRepository'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { usePresence } from './hooks/usePresence'
 import { useScheduleStore } from './hooks/useScheduleStore'
-import { validateActivity } from './lib/conflict'
+import { findConflicts, validateActivity } from './lib/conflict'
 import { cn, createId } from './lib/misc'
 import * as ops from './lib/operations'
-import { THEME_COLORS, nextCategoryColor, tailwindShade } from './lib/palette'
+import { nextCategoryColor } from './lib/palette'
 import { DAYS, DEFAULT_GRID, STEP, formatRange } from './lib/time'
-import type { Activity, Category, DayIndex, GridSettings, Schedule, TimeRange } from './types'
+import type { Activity, AppData, Category, DayIndex, GridSettings, Schedule, TimeRange } from './types'
 
 /** Popover de atividade aberto: criando (com chave estável e intervalo atual) ou editando. */
 type EditorState =
@@ -59,7 +62,7 @@ type EditorState =
 type Toast = { id: number; message: string; tone: 'info' | 'error' }
 
 /**
- * Painel "Horas na semana", à direita da grade (só em telas grandes; nas menores é um drawer). Card igual ao da
+ * Painel "Resumo", à direita da grade (só em telas grandes; nas menores é um drawer). Card igual ao da
  * grade: branco e neutro, sem borda, canto superior esquerdo arredondado, sombra bem sutil e colado nas bordas
  * direita e de baixo da tela.
  */
@@ -79,8 +82,8 @@ export default function App() {
   /** Dias em foco: cabeçalhos clicados (Ctrl/⌘ acumula). Destino do Ctrl+V sem o mouse na grade. */
   const [focusedDays, setFocusedDays] = useState<ReadonlySet<DayIndex>>(() => new Set())
   /**
-   * Área vazia selecionada na grade (clique ou arraste), ainda sem popover: um novo clique dentro dela
-   * (ou um clique duplo) abre o popover de criação.
+   * Área vazia marcada pelo botão direito (menu "Colar"/"Nova atividade"), ainda sem popover: o + abre o popover
+   * de criação. (Clique ou arraste com o botão esquerdo já abre o popover direto.)
    */
   const [cellSelection, setCellSelection] = useState<TimeRange | null>(null)
   /** Menu de contexto de uma área vazia (botão direito): colar ali. */
@@ -145,16 +148,16 @@ export default function App() {
       document.documentElement.removeEventListener('pointerleave', forget)
     }
   }, [])
-  const [hoursOpen, setHoursOpen] = useState(loadHoursPanelOpen)
+  const [summaryOpen, setSummaryOpen] = useState(loadSummaryOpen)
   const reduceMotion = useReducedMotion()
-  useEffect(() => saveHoursPanelOpen(hoursOpen), [hoursOpen])
+  useEffect(() => saveSummaryOpen(summaryOpen), [summaryOpen])
   /**
    * Telas menores (sem espaço para o painel ao lado da grade): as horas abrem num drawer que sobe de baixo.
    * Ele começa sempre fechado (não usa a preferência salva do painel).
    */
-  const compactHours = useMediaQuery('(max-width: 1023px)')
-  const [hoursDrawerOpen, setHoursDrawerOpen] = useState(false)
-  const hoursShown = compactHours ? hoursDrawerOpen : hoursOpen
+  const compactSummary = useMediaQuery('(max-width: 1023px)')
+  const [summaryDrawerOpen, setSummaryDrawerOpen] = useState(false)
+  const summaryShown = compactSummary ? summaryDrawerOpen : summaryOpen
 
   /**
    * Celular: no lugar da barra lateral, uma página inicial com a lista de cronogramas (`home`); tocar num deles
@@ -198,15 +201,17 @@ export default function App() {
   }, [loaded, scheduleId])
 
   /*
-   * Tema do cronograma aberto (família de cor do Tailwind) no <html>: vale também para modais e menus, que são renderizados
-   * fora da árvore do App. Na lista de cronogramas do celular, nenhum está aberto: tema padrão.
+   * Tema do app (família de cor do Tailwind, o mesmo para todos os cronogramas) no <html>: vale também para modais e
+   * menus, que são renderizados fora da árvore do App.
    */
-  const themeColor = mobile && mobileView === 'home' ? undefined : schedule?.color
+  const [theme, setTheme] = useState(loadTheme)
   useEffect(() => {
     const html = document.documentElement
-    if (themeColor) html.dataset.theme = themeColor
+    if (theme) html.dataset.theme = theme
     else delete html.dataset.theme
-  }, [themeColor])
+    saveTheme(theme)
+  }, [theme])
+  const themeMenu = <ThemeMenu value={theme} onChange={setTheme} />
 
   const scheduleActivities = useMemo(
     () => data.activities.filter((a) => a.scheduleId === scheduleId),
@@ -231,50 +236,94 @@ export default function App() {
   /* ---------- Atividades ---------- */
 
   /**
-   * Clique ou arraste numa área vazia: primeiro só seleciona a área. Um clique dentro da área já selecionada
-   * (ou um clique duplo) abre o popover de criação com ela.
+   * Conflito com atividades já criadas (ao criar, mover, esticar, copiar ou colar): em vez de impedir, lista as
+   * atividades afetadas e pergunta se aplica mesmo assim. Sem conflito, resolve
+   * `true` direto. `keepIds`: atividades que não contam (ex.: a própria atividade sendo movida).
+   */
+  const confirmOverwrite = useCallback(
+    async (ranges: TimeRange[], keepIds: ReadonlySet<string> = new Set()): Promise<boolean> => {
+      if (!scheduleId) return false
+      const { effects } = ops.overwriteRanges(data.activities, scheduleId, ranges, keepIds)
+      if (effects.length === 0) return true
+      const manyDays = new Set(effects.map((e) => e.activity.day)).size > 1
+      return confirm({
+        title: effects.length === 1 ? 'Conflito com outra atividade' : `Conflito com ${effects.length} atividades`,
+        message: (
+          <>
+            <span className="block">Ao aplicar, as atividades que já estão nesse horário serão ajustadas:</span>
+            <span className="mt-2 block space-y-1">
+              {effects.map(({ activity: a }) => (
+                <span key={a.id} className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: categoryMap.get(a.categoryId)?.color }}
+                  />
+                  <span className="min-w-0">
+                    <span className="font-medium text-(--theme-text-800)">
+                      {categoryMap.get(a.categoryId)?.name ?? 'Atividade'}
+                    </span>{' '}
+                    ({manyDays ? `${DAYS[a.day]}, ` : ''}
+                    {formatRange(a.startMinutes, a.endMinutes)})
+                  </span>
+                </span>
+              ))}
+            </span>
+          </>
+        ),
+        confirmLabel: 'Aplicar mesmo assim',
+      })
+    },
+    [scheduleId, data.activities, categoryMap, confirm],
+  )
+  /** Receita que abre espaço para `ranges` (ver `confirmOverwrite`), para compor com a alteração num passo de desfazer. */
+  const clearRanges =
+    (ranges: TimeRange[], keepIds: ReadonlySet<string> = new Set()) =>
+    (d: AppData): AppData =>
+      scheduleId ? { ...d, activities: ops.overwriteRanges(d.activities, scheduleId, ranges, keepIds).activities } : d
+
+
+  /**
+   * Clique ou arraste numa área vazia: já abre o popover de criação com a área (no celular, o drawer). A área fica
+   * marcada pelo bloco provisório, que não é arrastável: clicar ou arrastar por cima dele faz uma nova seleção.
    */
   const handleCreate = useCallback(
     (range: TimeRange, clicked: boolean) => {
-      // Celular: um toque (ou arraste) numa área vazia já abre o formulário (drawer) de nova atividade.
-      if (mobile) {
-        selectOnly([])
-        setEditor({ mode: 'create', key: createId(), range })
-        return
-      }
-      const inside =
-        clicked &&
-        cellSelection !== null &&
-        range.day === cellSelection.day &&
-        range.startMinutes >= cellSelection.startMinutes &&
-        range.endMinutes <= cellSelection.endMinutes
       selectOnly([])
-      if (inside) {
-        setEditor({ mode: 'create', key: createId(), range: cellSelection })
-        return
-      }
-      setEditor(null)
-      setCellSelection(range)
+      // Clique de novo na mesma área de 30 min já selecionada: desfaz a seleção (fecha o popover).
+      const same =
+        clicked &&
+        editor?.mode === 'create' &&
+        editor.range.day === range.day &&
+        editor.range.startMinutes === range.startMinutes &&
+        editor.range.endMinutes === range.endMinutes
+      setEditor(same ? null : { mode: 'create', key: createId(), range })
     },
-    [selectOnly, cellSelection, mobile],
+    [selectOnly, editor],
   )
 
   const handleCommit = useCallback(
-    (activityId: string, range: TimeRange) => {
-      apply((d) => ops.updateActivity(d, activityId, range))
+    async (activityId: string, range: TimeRange) => {
+      const keep = new Set([activityId])
+      if (!(await confirmOverwrite([range], keep))) return
+      apply((d) => ops.updateActivity(clearRanges([range], keep)(d), activityId, range))
       selectOnly([activityId])
     },
-    [apply, selectOnly],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apply, selectOnly, confirmOverwrite],
   )
 
   /** Ctrl/Alt + arrastar: cola uma cópia da atividade onde foi solta (a original fica no lugar). */
   const handleCopyDrop = useCallback(
-    (activity: Activity, range: TimeRange) => {
+    async (activity: Activity, range: TimeRange) => {
+      // (a cópia pode sobrepor até a própria original, que então é ajustada)
+      if (!(await confirmOverwrite([range]))) return
       const id = createId()
-      apply((d) => ops.upsertActivity(d, { ...activity, ...range, id }))
+      apply((d) => ops.upsertActivity(clearRanges([range])(d), { ...activity, ...range, id }))
       selectOnly([id])
     },
-    [apply, selectOnly],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apply, selectOnly, confirmOverwrite],
   )
 
   const handleActivityClick = useCallback(
@@ -401,38 +450,8 @@ export default function App() {
     setEditor(null)
   }, [])
 
-  // Arrastar na grade fecha o popover, menos o de criação quando o arrastado é o próprio bloco provisório.
-  const handleGridDragStart = useCallback(
-    (draft: boolean) => setEditor((e) => (e?.mode === 'create' && draft ? e : null)),
-    [],
-  )
-
-  /**
-   * Bloco provisório arrastado/esticado (como uma atividade). Com o formulário aberto, ele acompanha: ao mudar de
-   * dia, o dia de origem é trocado pelo novo (os outros dias escolhidos continuam).
-   */
-  const handleDraftChange = useCallback(
-    (range: TimeRange) => {
-      if (editor?.mode === 'create') {
-        const current = editor.days ?? [editor.range.day]
-        const days =
-          range.day === editor.range.day
-            ? current
-            : [...new Set([...current.filter((d) => d !== editor.range.day), range.day])].sort((a, b) => a - b)
-        setEditor({ ...editor, range, days, picked: { ...range, days } })
-      } else if (cellSelection) {
-        setCellSelection(range)
-      }
-    },
-    [editor, cellSelection],
-  )
-
-  /** Clique na área selecionada (sem arrastar): abre o popover de criação com ela. */
-  const handleDraftClick = useCallback(() => {
-    if (!editor && cellSelection) openCreate(cellSelection)
-  }, [editor, cellSelection, openCreate])
-
-  const handleReject = useCallback((message: string) => notify(message, 'error'), [notify])
+  // Arrastar na grade fecha o popover aberto (ao soltar, se for uma criação, o novo abre).
+  const handleGridDragStart = useCallback(() => setEditor(null), [])
 
   /** Exclui uma ou várias atividades (um único passo de desfazer). */
   const deleteActivities = useCallback(
@@ -460,7 +479,7 @@ export default function App() {
     editor?.mode === 'create'
       ? {
           ...editor.range,
-          categoryId: data.categories[0]?.id ?? '',
+          categoryId: '', // nova atividade: nenhuma categoria escolhida de início
           description: '',
         }
       : editingActivity
@@ -483,8 +502,17 @@ export default function App() {
     })
   }
 
-  const saveActivity = (values: ActivityFormValues) => {
+  const saveActivity = async (values: ActivityFormValues) => {
     if (!scheduleId) return
+    // Conflito com outras atividades (em qualquer dia escolhido): pergunta antes e, aplicando, abre espaço para a nova.
+    const ranges = (values.days ?? [values.day]).map((day) => ({
+      day,
+      startMinutes: values.startMinutes,
+      endMinutes: values.endMinutes,
+    }))
+    const keep = new Set(editingActivity ? [editingActivity.id] : [])
+    if (!(await confirmOverwrite(ranges, keep))) return
+    const clear = clearRanges(ranges, keep)
     // Criação em vários dias: uma atividade igual em cada dia escolhido (um único passo de desfazer).
     if (!editingActivity && values.days && values.days.length > 1) {
       const created: Activity[] = values.days.map((day) => ({
@@ -496,7 +524,10 @@ export default function App() {
         endMinutes: values.endMinutes,
         ...(values.description ? { description: values.description } : {}),
       }))
-      apply((d) => ({ ...d, activities: [...d.activities, ...created] }))
+      apply((d) => {
+        const cleared = clear(d)
+        return { ...cleared, activities: [...cleared.activities, ...created] }
+      })
       selectOnly(created.map((a) => a.id))
       setEditor(null)
       notify(`${created.length} atividades criadas.`)
@@ -517,7 +548,7 @@ export default function App() {
         .filter((day) => day !== values.day)
         .map((day) => ({ ...updated, id: createId(), day }))
       apply((d) => {
-        const next = ops.upsertActivity(d, updated)
+        const next = ops.upsertActivity(clear(d), updated)
         return { ...next, activities: [...next.activities, ...copies] }
       })
       selectOnly([updated.id, ...copies.map((a) => a.id)])
@@ -534,7 +565,7 @@ export default function App() {
       endMinutes: values.endMinutes,
       ...(values.description ? { description: values.description } : {}),
     }
-    apply((d) => ops.upsertActivity(d, activity))
+    apply((d) => ops.upsertActivity(clear(d), activity))
     selectOnly([activity.id])
     setEditor(null)
   }
@@ -577,9 +608,9 @@ export default function App() {
     return name
   }
 
-  /** Cria o cronograma escolhido na tela "Novo cronograma" (nome, tema e grade) e abre a página dele. */
-  const createSchedule = ({ name, color, grid }: { name: string; color: string | undefined; grid: GridSettings }) => {
-    const newSchedule: Schedule = { id: createId(), name: uniqueName(name), grid, ...(color ? { color } : {}) }
+  /** Cria o cronograma escolhido na tela "Novo cronograma" (nome e grade) e abre a página dele. */
+  const createSchedule = ({ name, grid }: { name: string; grid: GridSettings }) => {
+    const newSchedule: Schedule = { id: createId(), name: uniqueName(name), grid }
     apply((d) => ops.upsertSchedule(d, newSchedule))
     selectSchedule(newSchedule.id)
     if (mobile) openMobileSchedule()
@@ -605,7 +636,6 @@ export default function App() {
       id: createId(),
       name: uniqueName(`${source.name} (cópia)`, (n) => `${source.name} (cópia ${n})`),
       grid: { ...source.grid, days: [...source.grid.days] },
-      ...(source.color ? { color: source.color } : {}),
     }
     apply((d) => ops.duplicateSchedule(ops.upsertSchedule(d, copy), source.id, copy.id))
     selectSchedule(copy.id)
@@ -643,23 +673,6 @@ export default function App() {
           // Celular, na lista: abre a página do cronograma, onde fica o campo do nome.
           if (mobile) openMobileSchedule()
         },
-      },
-      {
-        // Submenu com "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ na atual). Aplica na hora.
-        label: 'Tema',
-        icon: <Palette size={15} />,
-        submenu: [{ key: undefined, name: 'Padrão' }, ...THEME_COLORS].map((theme) => ({
-          label: theme.name,
-          icon: (
-            <span
-              aria-hidden
-              className="size-3.5 shrink-0 rounded-full"
-              style={{ backgroundColor: theme.key ? tailwindShade(theme.key, 700) : 'var(--color-slate-900)' }}
-            />
-          ),
-          trailing: target.color === theme.key ? <Check size={15} className="text-(--theme-text-900)" /> : undefined,
-          onSelect: () => apply((d) => ops.setScheduleColor(d, target.id, theme.key)),
-        })),
       },
       {
         label: 'Grade',
@@ -715,10 +728,10 @@ export default function App() {
         initial={editorInitial}
         categories={data.categories}
         grid={grid}
-        validate={(range) =>
-          scheduleId
-            ? validateActivity(scheduleActivities, { ...range, scheduleId }, editingActivity?.id, grid)
-            : null
+        // Só a grade impede salvar; conflito com outras atividades vira um aviso (ao salvar, pergunta se aplica).
+        validate={(range) => (scheduleId ? validateActivity([], { ...range, scheduleId }, undefined, grid) : null)}
+        countConflicts={(range) =>
+          scheduleId ? findConflicts(scheduleActivities, { ...range, scheduleId }, editingActivity?.id).length : 0
         }
         onSave={saveActivity}
         onDelete={editingActivity ? () => deleteActivity(editingActivity.id) : undefined}
@@ -739,18 +752,18 @@ export default function App() {
       />
     )
 
-  /** À direita do nome do cronograma: liga/desliga o painel "Horas na semana" (ativo enquanto ele está aberto). */
+  /** À direita do nome do cronograma: liga/desliga o painel "Resumo" (ativo enquanto ele está aberto). */
   const toolbar = (
     <TooltipButton
-      content={hoursShown ? 'Ocultar horas na semana' : 'Horas na semana'}
+      content={summaryShown ? 'Ocultar resumo' : 'Resumo'}
       side="left"
-      aria-label="Horas na semana"
-      aria-pressed={hoursShown}
-      onClick={() => (compactHours ? setHoursDrawerOpen((open) => !open) : setHoursOpen((open) => !open))}
+      aria-label="Resumo"
+      aria-pressed={summaryShown}
+      onClick={() => (compactSummary ? setSummaryDrawerOpen((open) => !open) : setSummaryOpen((open) => !open))}
       // Botão redondo; aberto, fica com o fundo branco e o ícone na cor do tema.
       className={cn(
         'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) print:hidden',
-        hoursShown ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
+        summaryShown ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
       )}
     >
       <Clock size={18} />
@@ -800,7 +813,7 @@ export default function App() {
    * Cola as atividades copiadas mantendo as posições relativas entre elas: o canto superior esquerdo
    * do grupo vai para a célula sob o mouse; fora da grade, logo depois do grupo original.
    */
-  const pasteActivities = (at?: { day: DayIndex; startMinutes: number }) => {
+  const pasteActivities = async (at?: { day: DayIndex; startMinutes: number }) => {
     if (!schedule) return
     if (clipboard.length === 0) {
       notify('Nada para colar. Selecione uma atividade e use Ctrl+C.', 'error')
@@ -839,14 +852,15 @@ export default function App() {
           scheduleId: schedule.id,
         })),
       ]
-      const placed = ops.placeGroup(existing, schedule.id, items, target, schedule.grid)
+      // Com um destino, sobrepor outras atividades é permitido (pergunta abaixo); sem destino, procura um horário livre.
+      const placed = ops.placeGroup(existing, schedule.id, items, target, schedule.grid, target !== null)
       if (!placed) {
         notify(
           !target
             ? 'Não há horário livre logo depois das originais.'
             : targets.length > 1
-              ? `Não cabe em ${DAYS[target.day]}: conflito com outra atividade.`
-              : 'Não cabe aqui: conflito com outra atividade ou dia indisponível.',
+              ? `Não cabe em ${DAYS[target.day]}: dia indisponível ou fora do período.`
+              : 'Não cabe aqui: dia indisponível ou fora do período.',
           'error',
         )
         return
@@ -860,7 +874,12 @@ export default function App() {
       id: createId(),
       scheduleId: schedule.id,
     }))
-    apply((d) => ({ ...d, activities: [...d.activities, ...copies] }))
+    const ranges = copies.map(({ day, startMinutes, endMinutes }) => ({ day, startMinutes, endMinutes }))
+    if (!(await confirmOverwrite(ranges))) return
+    apply((d) => {
+      const cleared = clearRanges(ranges)(d)
+      return { ...cleared, activities: [...cleared.activities, ...copies] }
+    })
     setEditor(null)
     selectOnly(copies.map((c) => c.id))
     const first = copies[0]
@@ -981,6 +1000,7 @@ export default function App() {
             onCreate={() => setNewScheduleOpen(true)}
             scheduleActions={scheduleActions}
             onReorder={reorderSchedules}
+            themeMenu={themeMenu}
           />
         ) : (
           <>
@@ -994,6 +1014,7 @@ export default function App() {
                 scheduleActions={scheduleActions}
                 menuFinalFocus={scheduleMenuFinalFocus}
                 onReorder={reorderSchedules}
+                themeMenu={themeMenu}
               />
             )}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
@@ -1001,7 +1022,7 @@ export default function App() {
               <main className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {schedule ? (
                   <>
-                    {/* Header: nome do cronograma no meio e, à direita, as horas na semana. */}
+                    {/* Header: nome do cronograma no meio e, à direita, o resumo. */}
                     <div className="grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:px-0">
                       {mobile ? (
                         // Celular: volta para a lista de cronogramas.
@@ -1045,12 +1066,9 @@ export default function App() {
                         onActivityEdit={handleActivityEdit}
                         onActivityContextMenu={handleActivityContextMenu}
                         onCellContextMenu={handleCellContextMenu}
-                        onReject={handleReject}
                         // Arrastar na grade (criar em outra hora, mover, esticar) fecha o popover aberto: ele anima a
                         // saída no lugar, e o novo (se for criação) entra ao soltar.
                         onDragStart={handleGridDragStart}
-                        onDraftChange={handleDraftChange}
-                        onDraftClick={handleDraftClick}
                         draft={editor?.mode === 'create' ? editor.range : cellSelection}
                         draftDays={editor?.mode === 'create' ? editor.days : undefined}
                         editingId={editor?.mode === 'edit' ? editor.activityId : undefined}
@@ -1065,10 +1083,10 @@ export default function App() {
                         cellLocatorRef={cellLocatorRef}
                         onDayHeaderClick={handleDayHeaderClick}
                         focusedDays={focusedDays}
-                        sidePanelOpen={hoursOpen && !compactHours}
+                        sidePanelOpen={summaryOpen && !compactSummary}
                         onMarqueeSelect={handleMarqueeSelect}
                       />
-                      {/* Painel "Horas na semana" à direita da grade (em telas menores, o drawer abaixo) */}
+                      {/* Painel "Resumo" à direita da grade (em telas menores, o drawer abaixo) */}
                       {/*
                           Abre e fecha animando a largura (a grade acompanha) com fade; a margem negativa compensa o
                           gap-3 quando fechado, para não haver salto no fim. Sem animação na primeira carga e com
@@ -1076,25 +1094,25 @@ export default function App() {
                           cortar a sombra do card.
                        */}
                       <AnimatePresence initial={false}>
-                        {hoursOpen && !compactHours && (
+                        {summaryOpen && !compactSummary && (
                           <motion.div
-                            key="hours-panel"
+                            key="summary-panel"
                             className="flex shrink-0 overflow-clip [overflow-clip-margin:4px] print:hidden"
                             initial={{ width: 0, marginLeft: -12, opacity: 0 }}
                             animate={{ width: 320, marginLeft: 0, opacity: 1 }}
                             exit={{ width: 0, marginLeft: -12, opacity: 0 }}
                             transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
                           >
-                            <aside className={sidePanelClass} aria-labelledby="hours-panel-title">
+                            <aside className={sidePanelClass} aria-labelledby="summary-panel-title">
                               {/* Cabeçalho no mesmo padrão do dos dias da grade (altura, texto e linha de baixo). */}
                               <h2
-                                id="hours-panel-title"
+                                id="summary-panel-title"
                                 className="sticky top-0 z-10 shrink-0 border-b border-(--theme-border-strong) bg-(--theme-bg) py-2 text-center text-sm font-semibold text-(--theme-text-700)"
                               >
-                                Horas na semana
+                                Resumo
                               </h2>
                               <div className="p-4">
-                                <HoursSummary
+                                <Summary
                                   scheduleId={schedule.id}
                                   activities={data.activities}
                                   categories={data.categories}
@@ -1104,14 +1122,14 @@ export default function App() {
                           </motion.div>
                         )}
                       </AnimatePresence>
-                      {compactHours && (
-                        <HoursDrawer open={hoursDrawerOpen} onOpenChange={setHoursDrawerOpen}>
-                          <HoursSummary
+                      {compactSummary && (
+                        <SummaryDrawer open={summaryDrawerOpen} onOpenChange={setSummaryDrawerOpen}>
+                          <Summary
                             scheduleId={schedule.id}
                             activities={data.activities}
                             categories={data.categories}
                           />
-                        </HoursDrawer>
+                        </SummaryDrawer>
                       )}
                     </div>
                     {/* Legenda só na impressão */}

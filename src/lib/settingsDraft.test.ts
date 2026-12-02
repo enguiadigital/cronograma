@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoriesInvalid, categoriesToSave, addBlankCategory, gridSettingsValid } from './settingsDraft'
+import { categoriesToSave, addBlankCategory, gridSettingsValid } from './settingsDraft'
 import { DEFAULT_GRID } from './time'
 
 const old = { id: 'a', name: ' Atendimento ', color: '#fff' }
@@ -7,9 +7,8 @@ const blankNew = { id: 'n', name: '  ', color: '#000' }
 const isNew = (c: { id: string }) => c.id === 'n'
 
 describe('rascunho de categorias', () => {
-  it('categoria existente sem nome invalida; categoria nova em branco não', () => {
-    expect(categoriesInvalid([old, blankNew], isNew)).toBe(false)
-    expect(categoriesInvalid([{ ...old, name: '' }], isNew)).toBe(true)
+  it('categoria existente deixada sem nome volta ao nome salvo', () => {
+    expect(categoriesToSave([{ ...old, name: '  ' }], isNew, [old])).toEqual([{ ...old, name: ' Atendimento ' }])
   })
 
   it('ao salvar, ignora categorias novas em branco e apara nomes', () => {

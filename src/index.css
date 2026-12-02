@@ -302,6 +302,10 @@
   background: transparent;
   box-shadow: none;
 }
+/* Hover: a linha de baixo escurece um pouco (em foco, aberto ou inválido valem as regras abaixo). */
+.input:hover:not(:focus, :disabled, [data-popup-open], [aria-invalid='true']) {
+  border-color: var(--theme-text-400);
+}
 .input:focus,
 .input[data-popup-open] {
   border-color: var(--theme-accent);

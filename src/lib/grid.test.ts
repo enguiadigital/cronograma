@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDefaultData } from '../data/defaults'
 import type { GridSettings, Activity } from '../types'
 import { fitsGrid, validateActivity } from './conflict'
-import { applyScheduleGrid, activitiesOutsideGrid, setScheduleColor } from './operations'
+import { applyScheduleGrid, activitiesOutsideGrid } from './operations'
 import { DEFAULT_GRID, cellAtOffset, defaultGrid, rowCount, todayIndex } from './time'
 import { parseAppData } from './validation'
 
@@ -75,17 +75,6 @@ describe('applyScheduleGrid', () => {
     expect(out.activities.map((a) => a.id)).toEqual(['in', 'outra'])
     expect(out.schedules[0]).toEqual({ id: 't1', name: 'Ana', grid: { days: [0, 1, 2, 3, 4], startMinutes: 420, endMinutes: 720 } })
     expect(out.schedules[1]).toEqual(data.schedules[1])
-  })
-})
-
-describe('setScheduleColor', () => {
-  it('define e tira o tema só do cronograma indicado', () => {
-    const data = { ...createDefaultData(), schedules: [{ id: 't1', name: 'Ana', grid: defaultGrid() }, { id: 't2', name: 'Bruno', grid: defaultGrid() }] }
-    const blue = setScheduleColor(data, 't1', 'blue')
-    expect(blue.schedules[0].color).toBe('blue')
-    expect(blue.schedules[1]).toBe(data.schedules[1])
-    expect(setScheduleColor(blue, 't1', 'blue')).toBe(blue) // sem mudança: mesmo objeto (sem passo de desfazer)
-    expect(setScheduleColor(blue, 't1', undefined).schedules[0]).not.toHaveProperty('color')
   })
 })
 

@@ -8,8 +8,8 @@ type Props = {
   categories: Category[]
 }
 
-/** Resumo da semana: total de horas, quantidade de atividades e horas por categoria. */
-export function HoursSummary({ scheduleId, activities, categories }: Props) {
+/** Resumo: total de horas, quantidade de atividades e horas por categoria. */
+export function Summary({ scheduleId, activities, categories }: Props) {
   const totals = minutesByCategory(activities, scheduleId)
   const activityCount = activities.filter((a) => a.scheduleId === scheduleId).length
   const total = [...totals.values()].reduce((a, b) => a + b, 0)

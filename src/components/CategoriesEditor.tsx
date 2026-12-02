@@ -1,6 +1,6 @@
 import { GripVertical, Trash2 } from 'lucide-react'
 import { Reorder, useDragControls } from 'motion/react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, SetStateAction } from 'react'
 import { cn } from '../lib/misc'
 import { CATEGORY_COLORS } from '../lib/palette'
@@ -10,10 +10,10 @@ import { useConfirm } from '../hooks/useConfirm'
 import type { Activity, Category } from '../types'
 
 type Props = {
-  /** Rascunho da lista de categorias (aplicado ao salvar a tela "Categorias" do popover da atividade). */
+  /** Rascunho da lista de categorias (salvo ao sair da tela "Categorias" do popover da atividade). */
   draft: Category[]
   setDraft: Dispatch<SetStateAction<Category[]>>
-  /** Categorias novas (ainda não salvas): o campo recebe o foco ao aparecer. */
+  /** Categorias novas (ainda não salvas): o campo recebe o foco ao aparecer (com o cursor no fim). */
   isNew: (category: Category) => boolean
   activities: Activity[]
 }
@@ -31,7 +31,7 @@ function moveBy<T extends { id: string }>(list: T[], id: string, step: -1 | 1): 
 /**
  * Tela "Categorias" do popover da atividade: editar nome e cor, excluir e reordenar as categorias
  * (arrastando pela alça ⋮⋮ ou com ↑/↓ na alça). A reordenação é animada com o `Reorder` do Motion.
- * Trabalha sobre um rascunho, aplicado ao salvar.
+ * Trabalha sobre um rascunho, salvo ao sair da tela.
  */
 export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) {
   const usage = (categoryId: string) => activities.filter((a) => a.categoryId === categoryId).length
@@ -45,7 +45,7 @@ export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) 
       count > 0 &&
       !(await confirm({
         title: 'Excluir categoria?',
-        message: `A categoria “${category.name}” é usada em ${count} atividade(s), que também serão excluídas ao salvar.`,
+        message: `A categoria “${category.name}” é usada em ${count} atividade(s), que também serão excluídas.`,
         confirmLabel: 'Excluir',
         danger: true,
       }))
@@ -93,6 +93,15 @@ function CategoryRow({
   const controls = useDragControls()
   const [dragging, setDragging] = useState(false)
   const blank = c.name.trim() === ''
+  // Categoria nova (criada ao digitar em "Adicionar categoria"): o foco vem para cá, com o cursor depois do texto.
+  const inputRef = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    if (!isNew || !input) return
+    input.focus()
+    input.setSelectionRange(input.value.length, input.value.length)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   /** Teclado: ↑/↓ na alça move a categoria uma posição (a mudança de lugar também é animada). */
   const onHandleKey = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -148,9 +157,7 @@ function CategoryRow({
           value={c.name}
           maxLength={60}
           onChange={(e) => onChange({ name: e.target.value })}
-          // O campo de uma categoria recém-adicionada já recebe o foco ao aparecer.
-          autoFocus={isNew}
-          data-autofocus={isNew || undefined}
+          ref={inputRef}
           placeholder="Nome da categoria"
           aria-label="Nome da categoria"
           aria-invalid={blank && !isNew}

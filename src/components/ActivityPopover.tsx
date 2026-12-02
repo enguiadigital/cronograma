@@ -1,9 +1,9 @@
-import { Clock, ClockCheck, Pencil, Plus, Tag, TextAlignStart, Trash2 } from 'lucide-react'
+import { Check, Clock, ClockCheck, Plus, Search, Tag, TextAlignStart, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
-import { categoriesInvalid, categoriesToSave, addBlankCategory } from '../lib/settingsDraft'
+import { addBlankCategory, categoriesToSave } from '../lib/settingsDraft'
 import { DAYS, DAY_SHORT, STEP, formatDuration, timeSelectOptions } from '../lib/time'
 import type { Activity, DayIndex, GridSettings, Category, TimeRange } from '../types'
 import { CategoriesEditor } from './CategoriesEditor'
@@ -30,8 +30,10 @@ type Props = {
   categories: Category[]
   /** Dias e período permitidos. */
   grid: GridSettings
-  /** Retorna a mensagem de erro, ou null se o intervalo for válido. */
+  /** Retorna a mensagem de erro (impede salvar), ou null se o intervalo for válido. */
   validate: (range: TimeRange) => string | null
+  /** Quantas atividades conflitam com o intervalo: só um aviso (ao salvar, o app pergunta se aplica mesmo assim). */
+  countConflicts?: (range: TimeRange) => number
   onSave: (values: ActivityFormValues) => void
   onDelete?: () => void
   onClose: () => void
@@ -39,7 +41,7 @@ type Props = {
   getAnchor: () => Element | null
   /** Avisa mudanças de dia/horário (para os blocos provisórios acompanharem); `days` = todos os dias. */
   onRangeChange?: (range: TimeRange, days: DayIndex[]) => void
-  /** Salva as categorias editadas na tela "Categorias" do próprio popover (botão ⚙ ao lado da categoria). */
+  /** Salva as categorias organizadas na tela "Categorias" do próprio popover. */
   onSaveCategories: (categories: Category[]) => void
   /** Todas as atividades (para avisar ao excluir uma categoria em uso). */
   activities: Activity[]
@@ -61,6 +63,7 @@ export function ActivityPopover({
   categories,
   grid,
   validate,
+  countConflicts,
   onSave,
   onDelete,
   onClose,
@@ -76,7 +79,7 @@ export function ActivityPopover({
 }: Props) {
   const [values, setValues] = useState<ActivityFormValues>(() => ({
     ...initial,
-    categoryId: categories.some((c) => c.id === initial.categoryId) ? initial.categoryId : (categories[0]?.id ?? ''),
+    categoryId: categories.some((c) => c.id === initial.categoryId) ? initial.categoryId : '',
   }))
   // Quando uma categoria é criada a partir da busca, ela passa a ser a escolhida
   // (ajuste de estado durante a renderização, quando a prop muda).
@@ -130,36 +133,90 @@ export function ActivityPopover({
     const message = validate({ ...values, day: d })
     return message && days.length > 1 ? `${DAYS[d]}: ${message}` : message
   }, null)
-  // Se a categoria escolhida foi excluída no gerenciador, usa a primeira disponível.
-  const categoryId = categories.some((c) => c.id === values.categoryId) ? values.categoryId : (categories[0]?.id ?? '')
+  const conflicts = error ? 0 : days.reduce<number>((sum, d) => sum + (countConflicts?.({ ...values, day: d }) ?? 0), 0)
+  const warning =
+    conflicts === 0 ? null : `Conflito com ${conflicts} ${conflicts === 1 ? 'atividade' : 'atividades'}`
+  // Nenhuma categoria escolhida (nova atividade) ou a escolhida foi excluída: fica sem, e é preciso escolher uma.
+  const categoryId = categories.some((c) => c.id === values.categoryId) ? values.categoryId : ''
   const canSave = !error && categoryId !== ''
-  const categoryOptions = useMemo(
-    () => categories.map((c) => ({ value: c.id, label: c.name, color: c.color })),
-    [categories],
-  )
+  const category = categories.find((c) => c.id === categoryId)
 
   /*
-   * Tela "Categorias" dentro do popover (no lugar do formulário, com uma transição deslizando para o lado):
-   * edita um rascunho das categorias, aplicado em "Salvar"; ‹, Cancelar ou Esc voltam ao formulário.
+   * Tela "Categorias" dentro do popover (no lugar do formulário, com uma transição deslizando para o lado), aberta
+   * pelo campo Categoria. Escolher: busca + lista (clique escolhe e volta ao formulário; sem resultado, cria com o
+   * nome buscado). "Organizar" (no lugar do ×): renomear, trocar a cor, excluir e reordenar, num rascunho salvo ao
+   * concluir ou ao sair da tela (‹, Esc ou fechando o popover).
    */
   const [view, setView] = useState<'form' | 'categories'>('form')
+  /**
+   * Tela cujo conteúdo está à mostra: só muda quando a anterior termina de sair (a troca espera a saída). O rodapé
+   * segue esta, e não `view`, para aparecer/sumir junto com o conteúdo: assim o popover não muda de altura no meio.
+   */
+  const [shownView, setShownView] = useState<'form' | 'categories'>('form')
+  const [organizing, setOrganizing] = useState(false)
+  const [query, setQuery] = useState('')
+  /** Resultado destacado pelas setas na busca (-1 = nenhum; Enter então escolhe o primeiro). */
+  const [activeIndex, setActiveIndex] = useState(-1)
   const [categoriesDraft, setCategoriesDraft] = useState<Category[]>([])
   const [savedCategoryIds, setSavedCategoryIds] = useState<ReadonlySet<string>>(new Set())
   // A tela de categorias fica com a mesma altura do formulário (o popover não muda de tamanho ao trocar);
   // com muitas categorias, a lista rola por dentro.
   const formRef = useRef<HTMLFormElement>(null)
   const [formHeight, setFormHeight] = useState<number | undefined>()
+  /** Altura do rodapé do formulário: fora do modo Editar a tela de categorias não tem rodapé e ocupa o lugar dele. */
+  const [footerHeight, setFooterHeight] = useState(0)
   const isNewCategory = (c: Category) => !savedCategoryIds.has(c.id)
-  const draftInvalid = categoriesInvalid(categoriesDraft, isNewCategory)
   function openCategories() {
     setFormHeight(formRef.current?.offsetHeight)
-    setCategoriesDraft(categories.map((c) => ({ ...c })))
-    setSavedCategoryIds(new Set(categories.map((c) => c.id)))
+    // (o rodapé é o elemento logo depois da área rolável que contém o formulário)
+    const footer = formRef.current?.parentElement?.parentElement?.nextElementSibling
+    setFooterHeight(footer instanceof HTMLElement ? footer.offsetHeight : 0)
+    setQuery('')
+    setActiveIndex(-1)
+    // Sem nenhuma categoria, não há o que buscar: abre direto no modo Editar.
+    if (categories.length === 0) startOrganizing()
+    else setOrganizing(false)
     setView('categories')
   }
-  const saveCategoriesDraft = () => {
-    if (draftInvalid) return
-    onSaveCategories(categoriesToSave(categoriesDraft, isNewCategory))
+  /** Entra no modo Editar (rascunho da lista atual). */
+  function startOrganizing() {
+    setCategoriesDraft(categories.map((c) => ({ ...c })))
+    setSavedCategoryIds(new Set(categories.map((c) => c.id)))
+    setOrganizing(true)
+  }
+  /** Salva o rascunho (só se algo mudou). Categorias que já existiam e ficaram sem nome mantêm o nome anterior. */
+  const commitCategories = () => {
+    const next = categoriesToSave(categoriesDraft, isNewCategory, categories)
+    const changed =
+      next.length !== categories.length ||
+      next.some((c, i) => c.id !== categories[i].id || c.name !== categories[i].name || c.color !== categories[i].color)
+    if (changed) onSaveCategories(next)
+    return next
+  }
+  /** Sai do modo Organizar salvando; se alguma categoria foi criada, a última criada passa a ser a escolhida. */
+  const finishOrganizing = () => {
+    const created = commitCategories().filter(isNewCategory).at(-1)
+    if (created) setValues((v) => ({ ...v, categoryId: created.id }))
+    setOrganizing(false)
+  }
+  const leaveCategories = () => {
+    if (organizing) finishOrganizing()
+    setView('form')
+  }
+  const pickCategory = (id: string) => {
+    set('categoryId', id)
+    setView('form')
+  }
+
+  // Busca: sem diferenciar maiúsculas nem acentos.
+  const normalize = (text: string) =>
+    text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR').trim()
+  const search = normalize(query)
+  const filtered = search ? categories.filter((c) => normalize(c.name).includes(search)) : categories
+  const exactMatch = categories.some((c) => normalize(c.name) === search)
+  const showCreate = search !== '' && !exactMatch
+  const createFromSearch = () => {
+    onCreateCategory(query.trim())
     setView('form')
   }
 
@@ -191,7 +248,17 @@ export function ActivityPopover({
   const label = mode === 'create' ? 'Nova atividade' : 'Editar atividade'
   const formFooter = (
     <>
-      <button type="button" onClick={onClose} className="btn btn-secondary btn-sm ml-auto">
+      {/* À esquerda dos botões: a duração (ou o erro / o aviso de conflito). */}
+      <p
+        className={cn(
+          'min-w-0 flex-1 text-sm',
+          error ? 'font-medium text-red-600' : warning ? 'font-medium text-amber-700' : 'text-(--theme-text-500)',
+        )}
+        role={error || warning ? 'alert' : undefined}
+      >
+        {error ?? warning ?? `Duração: ${formatDuration(values.endMinutes - values.startMinutes)}`}
+      </p>
+      <button type="button" onClick={onClose} className="btn btn-secondary btn-sm">
         Cancelar
       </button>
       <button type="submit" form="activity-form" disabled={!canSave} className="btn btn-primary btn-sm">
@@ -209,38 +276,24 @@ export function ActivityPopover({
       }}
       className="space-y-5"
     >
-      {/*
-          O ✎ (gerenciar categorias) fica por cima do lado direito do campo, como se estivesse dentro dele: a linha de
-          baixo do campo passa também por baixo do botão. Sem nenhuma categoria, o campo continua aqui: digitar um nome
-          oferece "Criar categoria".
-       */}
-      <div className="relative">
-        <Select
-          id="activity-category"
-          label="Categoria"
-          labelClassName="sr-only"
-          icon={<Tag size={16} />}
-          placeholder="Categoria"
-          value={categoryId}
-          options={categoryOptions}
-          onChange={(id) => set('categoryId', id)}
-          searchPlaceholder="Buscar ou adicionar categoria…"
-          emptyMessage={categories.length === 0 ? 'Nenhuma categoria ainda. Digite um nome para criar.' : undefined}
-          onCreate={onCreateCategory}
-          createLabel={(name) => `Criar categoria “${name}”`}
-          triggerClassName="pr-9!"
-          hideChevron
-        />
-        <TooltipButton
-          onClick={openCategories}
-          content="Gerenciar categorias"
-          side="top"
-          className="btn-icon absolute top-1/2 right-0 size-8 -translate-y-1/2"
-          aria-label="Gerenciar categorias"
-        >
-          <Pencil size={16} />
-        </TooltipButton>
-      </div>
+      {/* Categoria: campo que abre a tela "Categorias" (escolher, buscar e organizar). */}
+      <button
+        type="button"
+        id="activity-category"
+        onClick={openCategories}
+        aria-label={`Categoria: ${category?.name ?? 'nenhuma'}`}
+        className="input flex cursor-pointer items-center gap-2 text-left"
+      >
+        <Tag size={16} aria-hidden className="shrink-0 text-(--theme-text-400)" />
+        {category ? (
+          <>
+            <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
+            <span className="min-w-0 flex-1 truncate">{category.name}</span>
+          </>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-(--theme-text-400)">Categoria</span>
+        )}
+      </button>
 
       <div className="relative">
         <TextAlignStart
@@ -340,34 +393,161 @@ export function ActivityPopover({
         </div>
       </div>
 
-      <p
-        className={cn('text-sm', error ? 'font-medium text-red-600' : 'text-(--theme-text-500)')}
-        role={error ? 'alert' : undefined}
-      >
-        {error ?? `Duração: ${formatDuration(values.endMinutes - values.startMinutes)}`}
-      </p>
     </form>
+  )
+
+  const categoryList = (
+    <>
+      {/* Busca (fica no topo enquanto a lista rola; sem nenhuma categoria, não aparece). Enter escolhe o primeiro
+          resultado ou cria com o nome buscado. */}
+      {categories.length > 0 && (
+        <div className="sticky top-0 z-10 -mx-1 bg-white px-1 pb-2">
+          <div className="relative">
+            <Search
+              size={16}
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-0.5 -translate-y-1/2 text-(--theme-text-400)"
+            />
+            <input
+              className="input pl-7!"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActiveIndex(-1)
+              }}
+              // ↑/↓ percorrem os resultados (e o "Criar categoria", se houver); Enter escolhe o destacado (ou o primeiro).
+              role="combobox"
+              aria-expanded
+              aria-controls="category-results"
+              aria-activedescendant={activeIndex >= 0 ? `category-result-${activeIndex}` : undefined}
+              onKeyDown={(e) => {
+                const count = filtered.length + (showCreate ? 1 : 0)
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  if (count === 0) return
+                  const step = e.key === 'ArrowDown' ? 1 : -1
+                  const next = activeIndex < 0 ? (step === 1 ? 0 : count - 1) : (activeIndex + step + count) % count
+                  setActiveIndex(next)
+                  document.getElementById(`category-result-${next}`)?.scrollIntoView({ block: 'nearest' })
+                  return
+                }
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                const index = activeIndex >= 0 ? activeIndex : 0
+                if (filtered[index]) pickCategory(filtered[index].id)
+                else if (showCreate) createFromSearch()
+              }}
+              autoFocus
+              data-autofocus
+              maxLength={60}
+              placeholder="Buscar ou adicionar categoria…"
+              aria-label="Buscar categoria"
+            />
+          </div>
+        </div>
+      )}
+      <ul id="category-results" role="listbox" aria-label="Categorias" className="space-y-0.5">
+        {filtered.map((c, i) => {
+          const selected = c.id === categoryId
+          return (
+            <li key={c.id} id={`category-result-${i}`} role="option" aria-selected={selected}>
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => pickCategory(c.id)}
+                onPointerMove={() => activeIndex !== -1 && activeIndex !== i && setActiveIndex(i)}
+                className={cn(
+                  'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-slate-100 focus-visible:bg-slate-100',
+                  selected ? 'font-medium text-(--theme-text-900)' : 'text-(--theme-text-700)',
+                  activeIndex === i && 'bg-slate-100',
+                )}
+              >
+                <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                {selected && <Check size={15} aria-hidden className="shrink-0" />}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {showCreate && (
+        <button
+          type="button"
+          id={`category-result-${filtered.length}`}
+          tabIndex={-1}
+          onClick={createFromSearch}
+          className={cn(
+            'mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-(--theme-text-700) outline-none hover:bg-slate-100 focus-visible:bg-slate-100',
+            activeIndex === filtered.length && 'bg-slate-100',
+          )}
+        >
+          <Plus size={15} aria-hidden className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">Criar categoria “{query.trim()}”</span>
+        </button>
+      )}
+      {categories.length === 0 && (
+        <p className="py-6 text-center text-sm text-(--theme-text-500)">Nenhuma categoria ainda. Clique em Editar para adicionar.</p>
+      )}
+    </>
+  )
+
+  // Rodapé das categorias, só no modo Editar: "Nova categoria" (fixo, fora da rolagem da lista).
+  const categoriesFooter = (
+    <button type="button" onClick={() => setCategoriesDraft(addBlankCategory)} className="btn btn-secondary btn-sm">
+      <Plus size={16} /> Nova categoria
+    </button>
   )
 
   const categoriesContent = (
     // Alinhado ao formulário: mesmo início no topo e nas laterais. O -m-1/p-1 só dá espaço para o anel de foco não ser
     // cortado pela rolagem (os +8px na altura compensam a margem negativa, para não mudar o tamanho do popover).
-    <div className="-m-1 overflow-y-auto p-1" style={{ height: formHeight === undefined ? undefined : formHeight + 8 }}>
-      <CategoriesEditor draft={categoriesDraft} setDraft={setCategoriesDraft} isNew={isNewCategory} activities={activities} />
-      <button type="button" onClick={() => setCategoriesDraft(addBlankCategory)} className="btn btn-secondary mt-3">
-        <Plus size={16} /> Nova categoria
-      </button>
+    <div
+      className="-m-1 overflow-y-auto p-1"
+      style={{ height: formHeight === undefined ? undefined : formHeight + 8 + (organizing ? 0 : footerHeight) }}
+    >
+      {/* Troca entre escolher e editar (Editar / Concluir): um fade rápido. */}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={organizing ? 'edit' : 'pick'}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.09, ease: 'easeOut' }}
+        >
+          {organizing ? (
+            <CategoriesEditor
+              draft={categoriesDraft}
+              setDraft={setCategoriesDraft}
+              isNew={isNewCategory}
+              activities={activities}
+            />
+          ) : (
+            categoryList
+          )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   )
-  const categoriesFooter = (
-    <>
-      <button type="button" onClick={() => setView('form')} className="btn btn-secondary btn-sm ml-auto">
-        Cancelar
-      </button>
-      <button type="button" onClick={saveCategoriesDraft} disabled={draftInvalid} className="btn btn-primary btn-sm">
-        Salvar
-      </button>
-    </>
+  // No lugar do ×: Editar / Concluir.
+  const organizeButton = (
+    <button
+      type="button"
+      onClick={() => (organizing ? finishOrganizing() : startOrganizing())}
+      className="rounded-lg px-2 py-1 text-sm font-medium text-(--theme-accent) outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={organizing ? 'done' : 'edit'}
+          className="block"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.09, ease: 'easeOut' }}
+        >
+          {organizing ? 'Concluir' : 'Editar'}
+        </motion.span>
+      </AnimatePresence>
+    </button>
   )
 
   const inCategories = view === 'categories'
@@ -375,10 +555,20 @@ export function ActivityPopover({
     <AnchoredPopover
       open={open}
       onClosed={onClosed}
-      label={inCategories ? 'Categorias' : label}
-      onClose={onClose}
+      label={inCategories ? (organizing ? 'Editar categorias' : 'Categorias') : label}
+      onClose={() => {
+        if (inCategories && organizing) commitCategories()
+        onClose()
+      }}
       getAnchor={getAnchor}
-      back={inCategories ? { title: 'Categorias', onBack: () => setView('form') } : undefined}
+      back={
+        inCategories
+          ? organizing
+            ? // Editando: sem o ‹ (sai por Concluir; Esc também conclui, voltando para a lista).
+              { title: 'Editar categorias', onBack: finishOrganizing, action: organizeButton, hideButton: true }
+            : { title: 'Categorias', onBack: leaveCategories, action: organizeButton }
+          : undefined
+      }
       actions={
         onDelete && (
           <TooltipButton
@@ -393,28 +583,42 @@ export function ActivityPopover({
         )
       }
       footer={
-        <Slide view={view} className="flex w-full flex-wrap items-center gap-2">
-          {inCategories ? categoriesFooter : formFooter}
-        </Slide>
+        (shownView === 'form' || organizing) && (
+          <div className="flex w-full flex-wrap items-center gap-2">
+            {shownView === 'categories' ? categoriesFooter : formFooter}
+          </div>
+        )
       }
     >
-      <Slide view={view}>{inCategories ? categoriesContent : form}</Slide>
+      <Slide view={view} onExitComplete={() => setShownView(view)}>
+        {inCategories ? categoriesContent : form}
+      </Slide>
     </AnchoredPopover>
   )
 }
 
 /** Direção da transição: indo para "Categorias" desliza para a esquerda; voltando, para a direita. */
 const slideVariants = {
-  enter: (dir: number) => ({ x: dir * 40, opacity: 0 }),
+  enter: (dir: number) => ({ x: dir * 24, opacity: 0 }),
   center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: -dir * 40, opacity: 0 }),
+  exit: (dir: number) => ({ x: -dir * 24, opacity: 0 }),
 }
 
 /** Troca animada do conteúdo interno do popover (formulário ⇄ categorias). */
-function Slide({ view, className, children }: { view: 'form' | 'categories'; className?: string; children: ReactNode }) {
+function Slide({
+  view,
+  className,
+  onExitComplete,
+  children,
+}: {
+  view: 'form' | 'categories'
+  className?: string
+  onExitComplete?: () => void
+  children: ReactNode
+}) {
   const dir = view === 'categories' ? 1 : -1
   return (
-    <AnimatePresence mode="wait" initial={false} custom={dir}>
+    <AnimatePresence mode="wait" initial={false} custom={dir} onExitComplete={onExitComplete}>
       <motion.div
         key={view}
         custom={dir}
@@ -422,7 +626,7 @@ function Slide({ view, className, children }: { view: 'form' | 'categories'; cla
         initial="enter"
         animate="center"
         exit="exit"
-        transition={{ duration: 0.16, ease: 'easeOut' }}
+        transition={{ duration: 0.09, ease: 'easeOut' }}
         className={className}
       >
         {children}

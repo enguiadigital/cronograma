@@ -1,5 +1,5 @@
-import type { DayIndex, AppData, GridSettings, Activity, Category, Schedule } from '../types'
-import { fitsGrid, validateActivity } from './conflict'
+import type { DayIndex, AppData, GridSettings, Activity, Category, Schedule, TimeRange } from '../types'
+import { fitsGrid, rangesOverlap, validateActivity } from './conflict'
 import { createId } from './misc'
 import { STEP } from './time'
 
@@ -94,13 +94,56 @@ export function applyScheduleGrid(data: AppData, scheduleId: string, grid: GridS
   }
 }
 
-/** Define o tema do cronograma (família de cor do Tailwind; `undefined` = padrão). Sem mudança, devolve o mesmo objeto. */
-export function setScheduleColor(data: AppData, scheduleId: string, color: string | undefined): AppData {
-  const schedule = data.schedules.find((a) => a.id === scheduleId)
-  if (!schedule || schedule.color === color) return data
-  const { color: _old, ...rest } = schedule
-  const next: Schedule = color ? { ...rest, color } : rest
-  return { ...data, schedules: data.schedules.map((a) => (a === schedule ? next : a)) }
+/** O que acontece com uma atividade existente ao ser sobreposta por outra (ver `overwriteRanges`). */
+export type OverwriteEffect = { activity: Activity; effect: 'removed' | 'trimmed' | 'split' }
+
+/**
+ * Abre espaço para novas atividades (`ranges`) no cronograma, ajustando as que já estão lá e se sobrepõem:
+ * - coberta por inteiro: é excluída;
+ * - a nova fica no meio dela: é dividida em duas (antes e depois da nova);
+ * - sobreposição numa das pontas: é encurtada (perde a parte sobreposta).
+ * `keepIds`: atividades que não são mexidas (ex.: a própria atividade que está sendo movida).
+ * Devolve as atividades resultantes e, para cada original afetada, o que aconteceu com ela.
+ */
+export function overwriteRanges(
+  activities: readonly Activity[],
+  scheduleId: string,
+  ranges: readonly TimeRange[],
+  keepIds: ReadonlySet<string> = new Set(),
+  genId: () => string = createId,
+): { activities: Activity[]; effects: OverwriteEffect[] } {
+  let result = [...activities]
+  const origin = new Map<string, Activity>() // id do pedaço → original
+  for (const a of activities) origin.set(a.id, a)
+  for (const r of ranges) {
+    const next: Activity[] = []
+    for (const a of result) {
+      if (keepIds.has(a.id) || a.scheduleId !== scheduleId || a.day !== r.day || !rangesOverlap(a, r)) {
+        next.push(a)
+        continue
+      }
+      if (r.startMinutes > a.startMinutes) next.push({ ...a, endMinutes: r.startMinutes })
+      if (r.endMinutes < a.endMinutes) {
+        const piece = r.startMinutes > a.startMinutes ? { ...a, id: genId() } : a
+        origin.set(piece.id, origin.get(a.id) ?? a)
+        next.push({ ...piece, startMinutes: r.endMinutes })
+      }
+    }
+    result = next
+  }
+  const effects: OverwriteEffect[] = []
+  for (const original of activities) {
+    if (keepIds.has(original.id)) continue
+    const pieces = result.filter((a) => origin.get(a.id) === original)
+    const unchanged =
+      pieces.length === 1 &&
+      pieces[0].startMinutes === original.startMinutes &&
+      pieces[0].endMinutes === original.endMinutes
+    if (unchanged) continue
+    const effect = pieces.length === 0 ? 'removed' : pieces.length > 1 ? 'split' : 'trimmed'
+    effects.push({ activity: original, effect })
+  }
+  return { activities: result, effects }
 }
 
 /** Posição de uma atividade a colar (dia e horário). */
@@ -120,6 +163,8 @@ export function placeGroup(
   group: readonly Placement[],
   target: { day: DayIndex; startMinutes: number } | null,
   grid: GridSettings,
+  /** Com `target`: aceita sobrepor outras atividades (só confere a grade); quem chama decide o que fazer com elas. */
+  allowOverlap = false,
 ): Placement[] | null {
   if (group.length === 0) return null
   const minDay = Math.min(...group.map((g) => g.day))
@@ -138,7 +183,7 @@ export function placeGroup(
       (p) =>
         p.day >= 0 &&
         p.day <= 6 &&
-        validateActivity(activities, { scheduleId, ...p }, undefined, grid) === null,
+        validateActivity(allowOverlap ? [] : activities, { scheduleId, ...p }, undefined, grid) === null,
     )
     return ok ? placed : null
   }

@@ -7,7 +7,6 @@ import type { DayIndex, GridSettings, Activity, TimeRange } from '../types'
 type DragMode = 'create' | 'move' | 'resize-start' | 'resize-end'
 
 /** Id da prévia ao arrastar o bloco provisório (área selecionada ou atividade sendo criada). */
-export const DRAFT_ID = '__draft__'
 
 /** Prévia (ghost) da posição final durante o arraste. */
 type DragPreview = TimeRange & {
@@ -31,8 +30,6 @@ type Session = {
   /** Célula âncora (somente no modo "create"). */
   anchor: number
   activity?: Activity
-  /** Arrastando o bloco provisório (não uma atividade): `activity` é uma atividade de mentira com o período dele. */
-  draft?: boolean
   last?: DragPreview
   /** Modo cópia (só ao mover): Ctrl/Alt pressionado, atualizado durante o arraste. */
   copy: boolean
@@ -57,13 +54,8 @@ type Options = {
   onCopy: (activity: Activity, range: TimeRange) => void
   /** Clique sem arraste numa atividade. `additive` = Ctrl/⌘ pressionado (seleção múltipla). */
   onActivityClick: (activity: Activity, additive: boolean) => void
-  onReject: (message: string) => void
   /** O arraste começou de fato (o ponteiro se moveu além do limiar): ex., fechar um popover aberto. */
-  onDragStart?: (draft: boolean) => void
-  /** O bloco provisório foi movido/esticado para este período (sem conflito). */
-  onDraftChange?: (range: TimeRange) => void
-  /** Clique (sem arraste) no bloco provisório. */
-  onDraftClick?: () => void
+  onDragStart?: () => void
 }
 
 const DRAG_THRESHOLD_PX = 4
@@ -204,7 +196,7 @@ export function useGridDrag(options: Options) {
 
       /** Liga/desliga o modo cópia (Ctrl/Alt pressionado ou solto a qualquer momento do arraste). */
       const syncCopy = (ev: { ctrlKey: boolean; altKey: boolean }) => {
-        const copy = s.mode === 'move' && !s.draft && isCopyKey(ev)
+        const copy = s.mode === 'move' && isCopyKey(ev)
         if (copy === s.copy) return
         s.copy = copy
         if (!s.moved) return
@@ -222,7 +214,7 @@ export function useGridDrag(options: Options) {
           armed = true
           navigator.vibrate?.(12)
           s.moved = true
-          optionsRef.current.onDragStart?.(!!s.draft)
+          optionsRef.current.onDragStart?.()
           document.body.classList.add('is-dragging')
           s.last = computePreview(s, s.lastX, s.lastY)
           setPreview(s.last)
@@ -240,11 +232,11 @@ export function useGridDrag(options: Options) {
         }
         s.lastX = ev.clientX
         s.lastY = ev.clientY
-        s.copy = s.mode === 'move' && !s.draft && isCopyKey(ev)
+        s.copy = s.mode === 'move' && isCopyKey(ev)
         if (!s.moved) {
           if (Math.hypot(ev.clientX - s.originX, ev.clientY - s.originY) < DRAG_THRESHOLD_PX) return
           s.moved = true
-          optionsRef.current.onDragStart?.(!!s.draft)
+          optionsRef.current.onDragStart?.()
           document.body.classList.add('is-dragging')
         }
         document.body.classList.toggle('is-copying', s.copy)
@@ -256,15 +248,13 @@ export function useGridDrag(options: Options) {
       const onUp = (ev: PointerEvent) => {
         if (ev.pointerId !== s.pointerId) return
         const opts = optionsRef.current
-        s.copy = s.mode === 'move' && !s.draft && isCopyKey(ev)
+        s.copy = s.mode === 'move' && isCopyKey(ev)
         const result = s.moved ? computePreview(s, ev.clientX, ev.clientY) : null
         finish()
 
         if (!result) {
           // Clique sem arraste.
-          if (s.draft) {
-            opts.onDraftClick?.()
-          } else if (s.mode === 'create') {
+          if (s.mode === 'create') {
             opts.onCreate({ day: s.day, startMinutes: s.anchor, endMinutes: s.anchor + STEP }, true)
           } else if (s.activity) {
             opts.onActivityClick(s.activity, ev.ctrlKey || ev.metaKey)
@@ -278,24 +268,13 @@ export function useGridDrag(options: Options) {
           result.endMinutes === s.activity.endMinutes
         // Solta no mesmo lugar: nada muda (nem cópia, que ficaria por cima da original).
         if (s.mode !== 'create' && unchanged) return
-        if (!result.valid) {
-          opts.onReject(
-            s.mode === 'create' || s.draft
-              ? 'O intervalo selecionado se sobrepõe a outra atividade.'
-              : result.copy
-                ? 'A cópia não cabe aí: conflito com outra atividade.'
-                : 'Conflito com outra atividade — alteração revertida.',
-          )
-          return
-        }
+        // Conflito com outras atividades não impede: quem recebe (o App) pergunta se aplica mesmo assim.
         const range = {
           day: result.day,
           startMinutes: result.startMinutes,
           endMinutes: result.endMinutes,
         }
-        if (s.draft) {
-          opts.onDraftChange?.(range)
-        } else if (s.mode === 'create') {
+        if (s.mode === 'create') {
           opts.onCreate(result, false)
         } else if (s.activity && result.copy) {
           opts.onCopy(s.activity, range)
@@ -373,22 +352,5 @@ export function useGridDrag(options: Options) {
     [begin],
   )
 
-  /** Pointer down no bloco provisório: move (inclusive para outro dia) ou estica, como uma atividade. */
-  const startDraftDrag = useCallback(
-    (e: ReactPointerEvent, range: TimeRange, mode: Exclude<DragMode, 'create'>) => {
-      const { scheduleId } = optionsRef.current
-      begin(e, {
-        mode,
-        day: range.day,
-        anchor: range.startMinutes,
-        originOffset: columnOffset(range.day, e.clientY),
-        activity: { id: DRAFT_ID, scheduleId, categoryId: '', ...range },
-        draft: true,
-      })
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [begin],
-  )
-
-  return { preview, startCreate, startActivityDrag, startDraftDrag }
+  return { preview, startCreate, startActivityDrag }
 }

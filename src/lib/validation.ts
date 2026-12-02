@@ -1,6 +1,5 @@
 import type { DayIndex, AppData, GridSettings, Activity, Category, Schedule } from '../types'
 import { normalizeHex } from './color'
-import { isThemeColor } from './palette'
 import { findConflicts, isAligned, isWithinBounds } from './conflict'
 import { DAYS, MIDNIGHT, STEP, formatRange, isDayIndex } from './time'
 
@@ -26,9 +25,7 @@ export function parseAppData(raw: unknown): AppData {
       throw new Error(`Cronograma #${i + 1} inválido (precisa de "id", "name" e "grid").`)
     }
     try {
-      // Tema: família de cor do Tailwind (ex.: "blue"); outros valores são ignorados.
-      const color = isThemeColor(a.color) ? a.color : undefined
-      return { id: a.id, name: a.name, grid: parseGrid(a.grid), ...(color ? { color } : {}) }
+      return { id: a.id, name: a.name, grid: parseGrid(a.grid) }
     } catch (error) {
       throw new Error(`Cronograma "${a.name}": ${(error as Error).message}`)
     }

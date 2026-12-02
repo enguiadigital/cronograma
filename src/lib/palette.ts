@@ -30,7 +30,7 @@ export function nextCategoryColor(categories: readonly { color: string }[]): str
 }
 
 /**
- * Temas dos cronogramas: famílias de cor do Tailwind CSS. Cada uma vira um tema (ver `index.css`, `[data-theme]`):
+ * Temas do app: famílias de cor do Tailwind CSS. Cada uma vira um tema (ver `index.css`, `[data-theme]`):
  * ícone no tom 700, fundo da página no 50 e bordas no 200 (linhas suaves no 100, fortes no 300).
  */
 export const THEME_COLORS = [
@@ -60,7 +60,3 @@ export const isThemeColor = (v: unknown): v is ThemeColor => typeof v === 'strin
 
 /** Tom de uma família de cor do Tailwind, ex.: tailwindShade('blue', 700). */
 export const tailwindShade = (color: ThemeColor, shade: 50 | 100 | 200 | 300 | 700) => `var(--color-${color}-${shade})`
-
-/** Bolinha de um cronograma (barra lateral e lista do celular): fundo no tom 50 e iniciais no 700 do tema dele. */
-export const scheduleDotStyle = (color: string | undefined) =>
-  isThemeColor(color) ? { backgroundColor: tailwindShade(color, 50), color: tailwindShade(color, 700) } : undefined

@@ -1,19 +1,17 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { gridSettingsValid } from '../lib/settingsDraft'
 import { defaultGrid } from '../lib/time'
 import type { GridSettings } from '../types'
 import { GridSettingsEditor } from './GridSettingsEditor'
-import { ScheduleThemePicker } from './ScheduleThemePicker'
 import { TooltipButton } from './Tooltip'
 
 type Props = {
   /** Aberta (false = animando a saída; ao terminar, `onClosed`). */
   open?: boolean
   onClosed?: () => void
-  onCreate: (setup: { name: string; color: string | undefined; grid: GridSettings }) => void
+  onCreate: (setup: { name: string; grid: GridSettings }) => void
   /** Fechar sem criar. Ausente quando não há nenhum cronograma (é preciso criar um). */
   onCancel?: () => void
   /** Foca o campo de nome ao abrir (padrão: só quando dá para fechar). */
@@ -21,7 +19,7 @@ type Props = {
 }
 
 /**
- * Tela inteira (em branco) para criar um cronograma: nome, tema e grade (dias e período).
+ * Tela inteira (em branco) para criar um cronograma: nome e grade (dias e período).
  * Esc ou o × fecha sem criar.
  */
 export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, focusName }: Props) {
@@ -32,7 +30,6 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
     return () => cancelAnimationFrame(frame)
   }, [])
   const [name, setName] = useState('')
-  const [color, setColor] = useState<string | undefined>()
   const nameRef = useRef<HTMLInputElement>(null)
   const [grid, setGrid] = useState<GridSettings>(defaultGrid)
   const trimmed = name.trim()
@@ -69,14 +66,9 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
           <div className="mx-auto flex min-h-full max-w-lg flex-col px-5 py-6 sm:py-12">
             <form
               className="mt-10 flex flex-1 flex-col gap-10"
-              // Destaques (botão Criar, dias escolhidos) já na cor do tema escolhido nesta tela: o cronograma ainda não
-              // existe para o tema ser aplicado à página.
-              style={
-                { '--theme-accent': color ? `var(--color-${color}-700)` : 'var(--color-slate-900)' } as CSSProperties
-              }
               onSubmit={(e) => {
                 e.preventDefault()
-                if (valid) onCreate({ name: trimmed, color, grid })
+                if (valid) onCreate({ name: trimmed, grid })
               }}
             >
               <Dialog.Title className="text-2xl font-semibold text-(--theme-text-900)">Novo cronograma</Dialog.Title>
@@ -95,8 +87,6 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
                   placeholder="Ex.: Ana, Sala 2, Equipe de vendas…"
                 />
               </div>
-
-              <ScheduleThemePicker value={color} onChange={setColor} />
 
               <GridSettingsEditor value={grid} onChange={setGrid} outside={0} />
 

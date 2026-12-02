@@ -2,8 +2,8 @@ import { Menu } from '@base-ui/react/menu'
 import { GripVertical, MoreHorizontal, Plus } from 'lucide-react'
 import { Reorder, useDragControls } from 'motion/react'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { cn, initials } from '../lib/misc'
-import { scheduleDotStyle } from '../lib/palette'
 import { formatDuration } from '../lib/time'
 import type { Activity, Schedule } from '../types'
 import { ActionMenu } from './ActionMenu'
@@ -24,6 +24,8 @@ type Props = {
   scheduleActions: (schedule: Schedule) => MenuEntry[]
   /** Nova ordem dos cronogramas (ids), ao concluir a organização. */
   onReorder: (ids: string[]) => void
+  /** Botão do tema (quadrado "CR"), no canto superior esquerdo, antes do título. */
+  themeMenu: ReactNode
 }
 
 /**
@@ -38,6 +40,7 @@ export function MobileHome({
   onCreate,
   scheduleActions,
   onReorder,
+  themeMenu,
 }: Props) {
   /** Cronograma com o menu ⋯ aberto. */
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -63,7 +66,10 @@ export function MobileHome({
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-(--theme-bg) print:hidden">
       <main className="flex flex-col gap-3 px-3 pt-5 pb-6">
         <div className="flex items-center justify-between gap-2 px-1">
-          <h1 className="text-lg font-semibold text-(--theme-text-900)">Cronogramas</h1>
+          <div className="flex min-w-0 items-center gap-3">
+            {themeMenu}
+            <h1 className="text-lg font-semibold text-(--theme-text-900)">Cronogramas</h1>
+          </div>
           {schedules.length > 1 && (
             <button
               type="button"
@@ -99,7 +105,6 @@ export function MobileHome({
                 >
                   <span
                     aria-hidden
-                    style={scheduleDotStyle(schedule.color)}
                     className={cn(
                       'grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)',
                       schedule.id === selectedId && 'ring-2 ring-(--theme-accent)',
@@ -169,7 +174,6 @@ function OrganizeRow({ schedule }: { schedule: Schedule }) {
     >
       <span
         aria-hidden
-        style={scheduleDotStyle(schedule.color)}
         className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)"
       >
         {initials(schedule.name)}

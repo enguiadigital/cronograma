@@ -4,14 +4,15 @@ import { nextCategoryColor } from './palette'
 
 /** Rascunhos de edição: regras para as categorias e a grade antes de salvar. */
 
-/** Categorias novas deixadas sem nome são ignoradas ao salvar; as que já existiam não podem ficar sem nome. */
-export function categoriesInvalid(draft: Category[], isNew: (c: Category) => boolean): boolean {
-  return draft.some((c) => c.name.trim() === '' && !isNew(c))
-}
-
-/** Lista final a salvar: sem as categorias novas em branco e com os nomes aparados. */
-export function categoriesToSave(draft: Category[], isNew: (c: Category) => boolean): Category[] {
-  return draft.filter((c) => !(c.name.trim() === '' && isNew(c))).map((c) => ({ ...c, name: c.name.trim() }))
+/**
+ * Lista final a salvar: nomes aparados, sem as categorias novas deixadas em branco; as que já existiam e ficaram sem
+ * nome voltam ao nome salvo (`saved`).
+ */
+export function categoriesToSave(draft: Category[], isNew: (c: Category) => boolean, saved: Category[] = []): Category[] {
+  const savedName = new Map(saved.map((c) => [c.id, c.name]))
+  return draft
+    .filter((c) => !(c.name.trim() === '' && isNew(c)))
+    .map((c) => ({ ...c, name: c.name.trim() || (savedName.get(c.id) ?? c.name) }))
 }
 
 /** Adiciona uma categoria nova em branco (com a próxima cor livre) ao rascunho. */

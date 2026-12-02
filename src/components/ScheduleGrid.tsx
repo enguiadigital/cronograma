@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { DRAFT_ID, useGridDrag } from '../hooks/useGridDrag'
+import { useGridDrag } from '../hooks/useGridDrag'
 import { useMarqueeSelect } from '../hooks/useMarqueeSelect'
 import { validateActivity } from '../lib/conflict'
 import { cn } from '../lib/misc'
@@ -8,6 +8,7 @@ import { lastPointerWasTouch } from '../lib/pointer'
 import { DAYS, DAY_SHORT, ROW_HEIGHT, STEP, cellAtOffset, formatMinutes, rowCount, todayIndex } from '../lib/time'
 import type { CSSProperties } from 'react'
 import type { DayIndex, GridSettings, Activity, Category, TimeRange } from '../types'
+import { Plus } from 'lucide-react'
 import { ActivityBlock, ActivityGhost } from './ActivityBlock'
 import { TooltipButton } from './Tooltip'
 
@@ -31,13 +32,8 @@ type Props = {
   onActivityClick: (activity: Activity, additive: boolean) => void
   /** Abre o popover de edição da atividade (botão ✎, clique duplo ou Enter). */
   onActivityEdit: (activity: Activity) => void
-  onReject: (message: string) => void
-  /** Um arraste na grade começou (criar, mover ou esticar). `draft` = arrastando o bloco provisório. */
-  onDragStart?: (draft: boolean) => void
-  /** O bloco provisório (`draft`) foi arrastado/esticado para este período. Sem isto, ele não é arrastável. */
-  onDraftChange?: (range: TimeRange) => void
-  /** Clique no bloco provisório (sem arrastar). */
-  onDraftClick?: () => void
+  /** Um arraste na grade começou (criar, mover ou esticar). */
+  onDragStart?: () => void
   /** Atividade sendo criada (o popover está aberto): mostra um bloco provisório na grade. */
   draft?: TimeRange | null
   /** Ao criar em vários dias: todos os dias escolhidos (um bloco provisório em cada; o de `draft.day` é a âncora). */
@@ -56,7 +52,7 @@ type Props = {
   focusedDays?: ReadonlySet<DayIndex>
   /** Seleção por área (Ctrl/⌘ + arrastar num espaço vazio): nova seleção de atividades. */
   onMarqueeSelect?: (ids: ReadonlySet<string>) => void
-  /** Painel à direita aberto ("Horas na semana"): o card também arredonda o canto superior direito. */
+  /** Painel à direita aberto ("Resumo"): o card também arredonda o canto superior direito. */
   sidePanelOpen?: boolean
 }
 
@@ -85,10 +81,7 @@ export function ScheduleGrid({
   onCellContextMenu,
   onActivityClick,
   onActivityEdit,
-  onReject,
   onDragStart,
-  onDraftChange,
-  onDraftClick,
   draft,
   draftDays,
   onDraftAdd,
@@ -115,6 +108,8 @@ export function ScheduleGrid({
   // As linhas esticam para a grade ocupar toda a altura disponível (mínimo de ROW_HEIGHT px).
   // A altura vai para a variável CSS --row-h; na impressão o CSS a fixa em ROW_HEIGHT.
   const [rowHeight, setRowHeight] = useState(ROW_HEIGHT)
+  /** Célula vazia sob o mouse (onde dá para adicionar uma atividade): realçada no hover. */
+  const [hoverCell, setHoverCell] = useState<{ day: DayIndex; startMinutes: number } | null>(null)
   useLayoutEffect(() => {
     const container = scrollRef.current
     if (!container) return
@@ -155,7 +150,7 @@ export function ScheduleGrid({
     }
   })
 
-  const { preview, startCreate, startActivityDrag, startDraftDrag } = useGridDrag({
+  const { preview, startCreate, startActivityDrag } = useGridDrag({
     scheduleId,
     rowHeight,
     grid,
@@ -166,12 +161,8 @@ export function ScheduleGrid({
     onCommit,
     onCopy,
     onActivityClick,
-    onReject,
     onDragStart,
-    onDraftChange,
-    onDraftClick,
   })
-  const draggingDraft = preview?.activityId === DRAFT_ID
   const { marquee, startMarquee } = useMarqueeSelect({
     contentRef,
     selectedIds,
@@ -295,6 +286,23 @@ export function ScheduleGrid({
                 onPointerDown={(e) =>
                   onMarqueeSelect && (e.ctrlKey || e.metaKey) ? startMarquee(e) : startCreate(e, day)
                 }
+                onPointerMove={(e) => {
+                  // Só com mouse e fora de atividades, botões e arrastes; células ocupadas não ficam realçadas.
+                  const blocked =
+                    e.pointerType !== 'mouse' || e.buttons !== 0 || (e.target as Element).closest('[data-activity], button')
+                  if (blocked) {
+                    if (hoverCell) setHoverCell(null)
+                    return
+                  }
+                  const offset = e.clientY - e.currentTarget.getBoundingClientRect().top
+                  const start = cellAtOffset(offset, rowHeight, grid.startMinutes, grid.endMinutes)
+                  const busy = activities.some(
+                    (a) => a.day === day && a.startMinutes < start + STEP && a.endMinutes > start,
+                  )
+                  const next = busy ? null : { day, startMinutes: start }
+                  if (next?.day !== hoverCell?.day || next?.startMinutes !== hoverCell?.startMinutes) setHoverCell(next)
+                }}
+                onPointerLeave={() => setHoverCell(null)}
                 onContextMenu={(e) => {
                   // (o botão direito numa atividade é tratado por ela)
                   if ((e.target as Element).closest('[data-activity]')) return
@@ -326,6 +334,20 @@ export function ScheduleGrid({
                   />
                 ))}
 
+                {/* Hover numa célula vazia: realce com um + (clique ou arraste ali para adicionar). */}
+                {hoverCell?.day === day && !preview && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-1 grid place-items-center rounded-md bg-slate-900/5 text-(--theme-text-400) print:hidden"
+                    style={{
+                      top: `calc(var(--row-h) * ${(hoverCell.startMinutes - startMinutes) / STEP} + 1px)`,
+                      height: 'calc(var(--row-h) - 2px)',
+                    }}
+                  >
+                    <Plus size={14} className="opacity-70" />
+                  </div>
+                )}
+
                 {activities
                   .filter((a) => a.day === day)
                   .map((activity) => (
@@ -344,18 +366,15 @@ export function ScheduleGrid({
                     />
                   ))}
 
-                {/* Bloco provisório: arrastável como uma atividade. Durante o arraste dele fica esmaecido no lugar
-                    (continua sendo a âncora do popover) e a prévia mostra a nova posição. */}
-                {draft && (!preview || draggingDraft) && draft.day === day && (
+                {/* Bloco provisório (área selecionada): não é arrastável; clicar ou arrastar por cima faz uma nova seleção. */}
+                {draft && !preview && draft.day === day && (
                   <ActivityGhost
                     range={draft}
                     valid
                     dayStart={startMinutes}
                     color={undefined}
                     draft
-                    dimmed={draggingDraft}
-                    onAdd={draggingDraft ? undefined : onDraftAdd}
-                    onPointerDown={onDraftChange && ((e, mode) => startDraftDrag(e, draft, mode))}
+                    onAdd={onDraftAdd}
                   />
                 )}
                 {/* Demais dias escolhidos ao criar em vários dias (vermelho se houver conflito naquele dia). */}
@@ -387,7 +406,8 @@ export function ScheduleGrid({
                 {preview && preview.day === day && (
                   <ActivityGhost
                     range={preview}
-                    valid={preview.valid}
+                    // Criando (seleção de um período): o estilo não muda ao passar por cima de outras atividades.
+                    valid={preview.mode === 'create' || preview.valid}
                     dayStart={startMinutes}
                     color={preview.categoryId ? categories.get(preview.categoryId)?.color : undefined}
                   />

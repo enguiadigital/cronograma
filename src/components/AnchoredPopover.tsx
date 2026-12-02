@@ -17,7 +17,7 @@ type Props = {
   /** Aberto; ao virar false, o popover anima o fechamento e então chama `onClosed`. */
   open?: boolean
   onClosed?: () => void
-  /** Nome acessível do popover (não é exibido). */
+  /** Título do popover, exibido no header (à esquerda) e usado como nome acessível. */
   label: string
   /** Elemento ao lado do qual o popover aparece. */
   getAnchor: () => Element | null
@@ -27,10 +27,11 @@ type Props = {
   /** Botões de ícone no header, à direita, ao lado do fechar. */
   actions?: ReactNode
   /**
-   * Tela interna (ex.: gerenciar categorias): o header mostra ‹ e este título à esquerda, e Esc volta (chama
-   * `onBack`) em vez de fechar o popover.
+   * Tela interna (ex.: categorias): o header mostra ‹ e este título à esquerda, e Esc volta (chama `onBack`) em vez
+   * de fechar o popover. `action`, se houver, fica no lugar do × (ex.: o botão de editar). `hideButton` esconde o ‹
+   * (o Esc continua chamando `onBack`).
    */
-  back?: { title: string; onBack: () => void }
+  back?: { title: string; onBack: () => void; action?: ReactNode; hideButton?: boolean }
 }
 
 /**
@@ -109,30 +110,46 @@ export function AnchoredPopover({
       // Camadas flutuantes abertas a partir do popover (ex.: lista do select) contam como dentro.
       const target = details.event.target as Element | null
       if (target?.closest?.('[data-floating-layer]')) return
-      // Clique na própria âncora (a atividade): quem a trata decide (ex.: um novo clique mantém aberto).
-      if (target && getAnchor()?.contains(target)) return
+      // Clique na própria âncora (a atividade ou a área selecionada, que deixa o clique passar para a grade): quem a
+      // trata decide (ex.: um novo clique mantém aberto, ou desfaz a seleção).
+      const anchor = getAnchor()
+      if (target && anchor?.contains(target)) return
+      const { clientX: x, clientY: y } = details.event as PointerEvent
+      const r = anchor?.getBoundingClientRect()
+      if (r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return
     }
     onClose()
   }
 
   /**
-   * Header: à direita, as ações (ex.: excluir) e o × (o nome do popover fica só para leitores de tela). Ocupa a
+   * Header: à esquerda, o título (ou ‹ e o título da tela interna); à direita, as ações (ex.: excluir) e o ×. Ocupa a
    * própria faixa (não fica por cima do conteúdo). `close` é o × do Popover ou do Drawer.
    */
   const header = (close: ReactNode) => (
-    <div data-close className="flex shrink-0 items-center gap-0.5 pt-2 pr-4 pl-4">
+    // Espaço em cima igual ao das laterais e de baixo (24px até o título; os botões de 36px ficam 8px acima dele).
+    <div data-close className="flex shrink-0 items-center gap-0.5 px-4 pt-4">
       {back ? (
         <>
-          <TooltipButton onClick={back.onBack} content="Voltar" side="bottom" className="btn-icon" aria-label="Voltar">
-            <ChevronLeft size={18} />
-          </TooltipButton>
-          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-(--theme-text-900)">{back.title}</h2>
+          {back.hideButton ? null : (
+            <TooltipButton onClick={back.onBack} content="Voltar" side="bottom" className="btn-icon" aria-label="Voltar">
+              <ChevronLeft size={18} />
+            </TooltipButton>
+          )}
+          <h2
+            className={cn(
+              'min-w-0 flex-1 truncate text-sm font-semibold text-(--theme-text-900)',
+              // Sem o ‹, alinhado ao conteúdo (como o título do formulário).
+              back.hideButton && 'pl-2',
+            )}
+          >
+            {back.title}
+          </h2>
         </>
       ) : (
-        <span className="flex-1" />
+        <h2 className="min-w-0 flex-1 truncate pl-2 text-sm font-semibold text-(--theme-text-900)">{label}</h2>
       )}
       {!back && actions}
-      {close}
+      {back?.action ?? close}
     </div>
   )
 
@@ -142,12 +159,14 @@ export function AnchoredPopover({
         {children}
       </div>
       {footer && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-(--theme-border-soft) px-6 py-2.5">{footer}</div>
+        // Sem borda em cima; embaixo, o mesmo espaço das laterais (24px). Em cima, 12px + os 12px do fim do conteúdo
+        // (pb-3) = 24px também entre o último campo e o rodapé.
+        <div className="flex shrink-0 items-center gap-2 px-6 pt-3 pb-6">{footer}</div>
       )}
     </>
   )
 
-  // Celular: drawer que sobe de baixo (arrastar para baixo, tocar fora, Esc ou × fecham).
+  // Celular: drawer que sobe de baixo (arrastar para baixo, tocar fora ou Esc fecham).
   if (small)
     return (
       <Drawer.Root
@@ -167,17 +186,8 @@ export function AnchoredPopover({
             >
               {/* Alça: indica que dá para arrastar para baixo e fechar. */}
               <div aria-hidden className={drawerHandleClass} />
-              {header(
-                <TooltipButton
-                  render={<Drawer.Close />}
-                  content="Fechar"
-                  side="bottom"
-                  className="btn-icon"
-                  aria-label="Fechar"
-                >
-                  <X size={16} />
-                </TooltipButton>,
-              )}
+              {/* Sem o ×: no celular fecha arrastando para baixo, tocando fora ou com Cancelar. */}
+              {header(null)}
               <Drawer.Content className="flex min-h-0 flex-1 flex-col">{body}</Drawer.Content>
             </Drawer.Popup>
           </Drawer.Viewport>

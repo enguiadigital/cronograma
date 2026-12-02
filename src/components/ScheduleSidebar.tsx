@@ -2,8 +2,8 @@ import { Menu } from '@base-ui/react/menu'
 import { MoreHorizontal, Plus } from 'lucide-react'
 import { Reorder } from 'motion/react'
 import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { cn, initials } from '../lib/misc'
-import { scheduleDotStyle } from '../lib/palette'
 import type { Schedule } from '../types'
 import { ActionMenu } from './ActionMenu'
 import type { MenuEntry } from './ActionMenu'
@@ -21,10 +21,12 @@ type Props = {
   menuFinalFocus?: () => boolean
   /** Nova ordem dos cronogramas (ids), ao soltar uma bolinha arrastada. */
   onReorder: (ids: string[]) => void
+  /** Botão do tema (quadrado "CR"), no topo da barra (canto superior esquerdo da tela). */
+  themeMenu: ReactNode
 }
 
 /**
- * Barra lateral só com ícones: uma bolinha por cronograma (nome no tooltip) e o botão para criar um cronograma novo.
+ * Barra lateral só com ícones: no topo, o quadrado CR (tema); depois, uma bolinha por cronograma (nome no tooltip) e o botão para criar um cronograma novo.
  *
  * Clique numa bolinha troca de cronograma; clicar de novo na bolinha do cronograma aberto (ou clicar
  * com o botão direito em qualquer uma) abre o menu de ações daquele cronograma. Arrastar uma bolinha
@@ -38,6 +40,7 @@ export function ScheduleSidebar({
   scheduleActions,
   menuFinalFocus,
   onReorder,
+  themeMenu,
 }: Props) {
   /** Cronograma cujo menu de ações está aberto. */
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -58,6 +61,7 @@ export function ScheduleSidebar({
         // Padding de 12px, igual ao do header (a largura acompanha: ícone de 36px + 2 × 12px).
         className="flex w-15 shrink-0 flex-col items-center gap-3 bg-(--theme-bg) p-3 print:hidden"
       >
+        {themeMenu}
         <Reorder.Group
           as="ul"
           axis="y"
@@ -123,9 +127,8 @@ export function ScheduleSidebar({
                       e.preventDefault()
                       setMenuId(schedule.id)
                     }}
-                    style={scheduleDotStyle(schedule.color)}
                     className={cn(
-                      // Bolinhas: na cor do tema de cada cronograma (ver scheduleDotStyle), aro cinza (hover/foco na cor do ícone) e, no
+                      // Bolinhas: fundo branco, aro cinza (hover/foco na cor do ícone) e, no
                       // cronograma aberto, aro na cor do ícone.
                       'group grid size-8 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong) transition outline-none hover:ring-(--theme-icon)/60 focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
                       active &&

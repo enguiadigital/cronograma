@@ -1,3 +1,4 @@
+import { isThemeColor } from '../lib/palette'
 import { parseAppData } from '../lib/validation'
 import type { AppData } from '../types'
 import { createEmptyData } from './defaults'
@@ -59,20 +60,20 @@ export function saveSelectedScheduleId(id: string | null) {
   }
 }
 
-const HOURS_PANEL_OPEN_KEY = 'cronograma:hoursPanelOpen'
+const SUMMARY_OPEN_KEY = 'cronograma:summaryOpen'
 
-/** O painel "Horas na semana" começa fechado. */
-export function loadHoursPanelOpen(): boolean {
+/** O painel "Resumo" começa fechado. */
+export function loadSummaryOpen(): boolean {
   try {
-    return window.localStorage.getItem(HOURS_PANEL_OPEN_KEY) === 'true'
+    return window.localStorage.getItem(SUMMARY_OPEN_KEY) === 'true'
   } catch {
     return false
   }
 }
 
-export function saveHoursPanelOpen(open: boolean) {
+export function saveSummaryOpen(open: boolean) {
   try {
-    window.localStorage.setItem(HOURS_PANEL_OPEN_KEY, String(open))
+    window.localStorage.setItem(SUMMARY_OPEN_KEY, String(open))
   } catch {
     /* ignora */
   }
@@ -92,6 +93,27 @@ export function loadMobileScheduleOpen(): boolean {
 export function saveMobileScheduleOpen(open: boolean) {
   try {
     window.localStorage.setItem(MOBILE_SCHEDULE_OPEN_KEY, String(open))
+  } catch {
+    /* ignora */
+  }
+}
+
+const THEME_KEY = 'cronograma:theme'
+
+/** Tema do app (família de cor do Tailwind, ex.: "blue"), o mesmo para todos os cronogramas. Sem tema: padrão. */
+export function loadTheme(): string | undefined {
+  try {
+    const value = window.localStorage.getItem(THEME_KEY)
+    return isThemeColor(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function saveTheme(theme: string | undefined) {
+  try {
+    if (theme) window.localStorage.setItem(THEME_KEY, theme)
+    else window.localStorage.removeItem(THEME_KEY)
   } catch {
     /* ignora */
   }
