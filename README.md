@@ -37,7 +37,7 @@ Os dados ficam na chave `cronograma:data`.
 
 | Ação | Como |
 | --- | --- |
-| Criar atividade | Clique numa célula vazia e arraste na vertical; ao soltar, um bloco provisório marca o lugar e um popover ao lado dele pede a categoria e a descrição. Um clique simples cria uma atividade de 30 min. |
+| Criar atividade | Clique numa célula vazia e arraste na vertical (arrastando também na horizontal, a mesma faixa de horário é escolhida em vários dias seguidos: uma atividade em cada); ao soltar, um bloco provisório marca o lugar e um popover ao lado dele pede a categoria e a descrição. Um clique simples cria uma atividade de 30 min. |
 | Mover | Arraste a atividade para outro horário ou outro dia. Com várias selecionadas, arrastar uma delas move todas juntas (o mesmo deslocamento de dia e de horário, limitado para o grupo caber no período e nos dias da grade); com Ctrl/Alt, copia todas. |
 | Redimensionar | Puxe a borda superior ou inferior da atividade. |
 | Selecionar | Clique na atividade: ela fica em foco, com as alças de esticar o horário (em cima e embaixo) à mostra e o botão ✎. |

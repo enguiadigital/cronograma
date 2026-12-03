@@ -16,6 +16,8 @@ type DragPreview = TimeRange & {
   copy?: boolean
   /** Movendo várias selecionadas juntas: a nova posição de cada uma das outras (a arrastada é a prévia principal). */
   group?: GroupItem[]
+  /** Criando: todos os dias da seleção (arrastando na horizontal passa por vários; `day` é o dia onde começou). */
+  days?: DayIndex[]
 }
 
 /** Uma atividade do grupo arrastado e a nova posição dela. */
@@ -54,8 +56,11 @@ type Options = {
   selectedIds: ReadonlySet<string>
   getColumn: (day: DayIndex) => HTMLElement | null
   scrollContainer: RefObject<HTMLElement | null>
-  /** Área escolhida na grade: por arraste ou por um clique (`clicked`, uma célula de 30 min). */
-  onCreate: (range: TimeRange, clicked: boolean) => void
+  /**
+   * Área escolhida na grade: por arraste ou por um clique (`clicked`, uma célula de 30 min). `days`: todos os dias
+   * da seleção (arrastando na horizontal), com `range.day` entre eles.
+   */
+  onCreate: (range: TimeRange, clicked: boolean, days: DayIndex[]) => void
   onCommit: (activityId: string, range: TimeRange) => void
   /** Arraste com Ctrl/Alt pressionado: cria uma cópia da atividade no lugar em que foi solta. */
   onCopy: (activity: Activity, range: TimeRange) => void
@@ -123,11 +128,21 @@ export function useGridDrag(options: Options) {
 
     if (mode === 'create' || !activity) {
       const cell = cellAtOffset(offset, rowHeight, DAY_START, DAY_END)
-      range = {
+      const created = {
         day: session.day,
         startMinutes: Math.min(session.anchor, cell),
         endMinutes: Math.max(session.anchor, cell) + STEP,
       }
+      // Na horizontal: do dia onde começou até o dia sob o ponteiro (fora das colunas, mantém os últimos dias).
+      const pointerDay = dayAtX(clientX)
+      const lastDays = session.last?.days ?? [session.day]
+      const days =
+        pointerDay === null
+          ? lastDays
+          : grid.days.filter(
+              (d) => d >= Math.min(session.day, pointerDay) && d <= Math.max(session.day, pointerDay),
+            )
+      return { ...created, mode, valid: true, days }
     } else {
       const delta = pixelDeltaToMinutes(offset - session.originOffset, rowHeight)
       if (mode === 'move' && session.group) {
@@ -305,7 +320,7 @@ export function useGridDrag(options: Options) {
         if (!result) {
           // Clique sem arraste.
           if (s.mode === 'create') {
-            opts.onCreate({ day: s.day, startMinutes: s.anchor, endMinutes: s.anchor + STEP }, true)
+            opts.onCreate({ day: s.day, startMinutes: s.anchor, endMinutes: s.anchor + STEP }, true, [s.day])
           } else if (s.activity) {
             opts.onActivityClick(s.activity, ev.ctrlKey || ev.metaKey || ev.shiftKey)
           }
@@ -336,7 +351,8 @@ export function useGridDrag(options: Options) {
           endMinutes: result.endMinutes,
         }
         if (s.mode === 'create') {
-          opts.onCreate(result, false)
+          const { day, startMinutes, endMinutes } = result
+          opts.onCreate({ day, startMinutes, endMinutes }, false, result.days ?? [day])
         } else if (s.activity && result.copy) {
           opts.onCopy(s.activity, range)
         } else if (s.activity) {

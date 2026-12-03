@@ -90,7 +90,9 @@ export function ActivityPopover({
   }
 
   /** Vários dias podem ser escolhidos (ao criar, uma atividade em cada; ao editar, cópias nos dias extras). */
-  const [selectedDays, setSelectedDays] = useState<DayIndex[]>(() => [initial.day])
+  const [selectedDays, setSelectedDays] = useState<DayIndex[]>(() =>
+    initial.days && initial.days.length > 0 ? initial.days : [initial.day],
+  )
   // Novo período escolhido na grade: atualiza dia(s), início e fim, mantendo categoria e descrição.
   const [lastPicked, setLastPicked] = useState(pickedRange)
   if (pickedRange !== lastPicked) {

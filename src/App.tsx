@@ -289,7 +289,7 @@ export default function App() {
    * marcada pelo bloco provisório, que não é arrastável: clicar ou arrastar por cima dele faz uma nova seleção.
    */
   const handleCreate = useCallback(
-    (range: TimeRange, clicked: boolean) => {
+    (range: TimeRange, clicked: boolean, days: DayIndex[]) => {
       selectOnly([])
       // Clique de novo na mesma área de 30 min já selecionada: desfaz a seleção (fecha o popover).
       const same =
@@ -298,7 +298,9 @@ export default function App() {
         editor.range.day === range.day &&
         editor.range.startMinutes === range.startMinutes &&
         editor.range.endMinutes === range.endMinutes
-      setEditor(same ? null : { mode: 'create', key: createId(), range })
+      // Arrastando na horizontal: a mesma faixa em vários dias (uma atividade em cada, como os dias do formulário).
+      const multi = days.length > 1 ? { days } : {}
+      setEditor(same ? null : { mode: 'create', key: createId(), range, ...multi })
     },
     [selectOnly, editor],
   )
@@ -509,6 +511,7 @@ export default function App() {
     editor?.mode === 'create'
       ? {
           ...editor.range,
+          ...(editor.days ? { days: editor.days } : {}),
           categoryId: '', // nova atividade: nenhuma categoria escolhida de início
           description: '',
         }

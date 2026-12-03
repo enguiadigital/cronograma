@@ -21,7 +21,8 @@ type Props = {
   grid: GridSettings
   /** Atividades selecionadas (Ctrl/⌘+clique seleciona várias). */
   selectedIds: ReadonlySet<string>
-  onCreate: (range: TimeRange, clicked: boolean) => void
+  /** Área escolhida (clique ou arraste); `days`: todos os dias da seleção (arrastando na horizontal). */
+  onCreate: (range: TimeRange, clicked: boolean, days: DayIndex[]) => void
   onCommit: (activityId: string, range: TimeRange) => void
   /** Arraste com Ctrl/Alt: cópia da atividade no lugar em que foi solta. */
   onCopy: (activity: Activity, range: TimeRange) => void
@@ -426,6 +427,15 @@ export function ScheduleGrid({
                     />
                   )}
 
+                {/* Criando em vários dias (arraste na horizontal): a mesma faixa de horário nos outros dias. */}
+                {preview?.mode === 'create' && preview.day !== day && preview.days?.includes(day) && (
+                  <ActivityGhost
+                    range={{ ...preview, day }}
+                    valid
+                    dayStart={startMinutes}
+                    color={undefined}
+                  />
+                )}
                 {preview && preview.day === day && (
                   <ActivityGhost
                     range={preview}
