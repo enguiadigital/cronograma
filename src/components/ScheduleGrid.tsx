@@ -58,6 +58,8 @@ type Props = {
   onMarqueeSelect?: (ids: ReadonlySet<string>) => void
   /** Painel à direita aberto ("Resumo"): o card também arredonda o canto superior direito. */
   sidePanelOpen?: boolean
+  /** A grade não encosta no fim da tela (barra flutuante da seleção à mostra): arredonda o canto inferior esquerdo. */
+  roundedBottom?: boolean
 }
 
 export type CellLocator = (clientX: number, clientY: number) => { day: DayIndex; startMinutes: number } | null
@@ -97,6 +99,7 @@ export function ScheduleGrid({
   onDayHeaderClick,
   focusedDays = NO_DAYS,
   sidePanelOpen = false,
+  roundedBottom = false,
   onMarqueeSelect,
 }: Props) {
   const { days, startMinutes } = grid
@@ -106,6 +109,7 @@ export function ScheduleGrid({
   const scrollRef = useRef<HTMLDivElement>(null)
   const columnRefs = useRef<Array<HTMLDivElement | null>>([])
   const headerRef = useRef<HTMLDivElement>(null)
+  const footerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const [preferredDay, setPreferredDay] = useState<DayIndex>(() => todayIndex())
   // Dia exibido no celular: o escolhido (ou hoje), se estiver habilitado; senão, o primeiro dia.
@@ -120,7 +124,8 @@ export function ScheduleGrid({
     const container = scrollRef.current
     if (!container) return
     const update = () => {
-      const available = container.clientHeight - (headerRef.current?.offsetHeight ?? 0)
+      const available =
+        container.clientHeight - (headerRef.current?.offsetHeight ?? 0) - (footerRef.current?.offsetHeight ?? 0)
       setRowHeight(Math.max(ROW_HEIGHT, Math.floor(available / rows)))
     }
     update()
@@ -225,6 +230,7 @@ export function ScheduleGrid({
           'schedule-scroll theme-neutral relative [-webkit-touch-callout:none] min-h-0 flex-1 overflow-auto overscroll-contain rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
           // No desktop o painel fica ao lado (no celular ele vai para baixo da grade).
           sidePanelOpen && 'lg:rounded-tr-xl',
+          roundedBottom && 'rounded-bl-xl',
         )}
       >
         <div ref={contentRef} className="relative min-w-full md:min-w-190">
@@ -441,6 +447,27 @@ export function ScheduleGrid({
                       color={categories.get(g.categoryId)?.color}
                     />
                   ))}
+              </div>
+            ))}
+          </div>
+          {/* Rodapé da grade (no fim, rola junto): mesma altura e divisórias do cabeçalho dos dias. */}
+          <div
+            ref={footerRef}
+            aria-hidden
+            className="flex border-t border-(--theme-border-strong) bg-(--theme-bg) select-none print:hidden"
+          >
+            <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
+            {days.map((day) => (
+              <div
+                key={day}
+                className={cn(
+                  'min-w-0 flex-1 border-r border-(--theme-border) py-2 text-sm transition-colors last:border-r-0',
+                  // Dia em foco (cabeçalho clicado): o rodapé da coluna também fica na cor de destaque.
+                  focusedDays.has(day) && 'bg-(--theme-accent)',
+                  visibility(day),
+                )}
+              >
+                &nbsp;
               </div>
             ))}
           </div>

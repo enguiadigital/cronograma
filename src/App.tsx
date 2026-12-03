@@ -815,8 +815,8 @@ export default function App() {
     setClipboard(copied)
     notify(
       copied.length === 1
-        ? 'Atividade copiada. Ctrl+V cola onde estiver o mouse.'
-        : `${copied.length} atividades copiadas. Ctrl+V cola onde estiver o mouse.`,
+        ? 'Atividade copiada.'
+        : `${copied.length} atividades copiadas.`,
     )
   }
 
@@ -834,8 +834,8 @@ export default function App() {
     setEditor(null)
     notify(
       cut.length === 1
-        ? 'Atividade recortada. Ctrl+V cola onde estiver o mouse.'
-        : `${cut.length} atividades recortadas. Ctrl+V cola onde estiver o mouse.`,
+        ? 'Atividade recortada.'
+        : `${cut.length} atividades recortadas.`,
     )
   }
 
@@ -956,7 +956,7 @@ export default function App() {
   const shortcut = (key: string) => (
     <kbd className="font-sans text-xs text-(--theme-text-400)">{IS_MAC ? `⌘${key}` : `Ctrl+${key}`}</kbd>
   )
-  /** Atividades selecionadas no cronograma aberto (para a barra flutuante de ações). */
+  /** Atividades selecionadas no cronograma aberto (para o rodapé de ações). */
   const selectedActivities = scheduleActivities.filter((a) => selectedIds.has(a.id))
   // Só com mais de uma selecionada (com uma, as ações ficam na própria atividade: ✎, menu do botão direito).
   const selectionBarShown = selectedActivities.length > 1 && !editor && !mobile
@@ -1021,7 +1021,9 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-(--theme-bg) transition-colors print:h-auto print:transition-none">
+    <div
+      className="flex h-dvh flex-col bg-(--theme-bg) transition-colors print:h-auto print:transition-none"
+    >
       <div className="flex min-h-0 flex-1">
         {mobile && mobileView === 'home' ? (
           <MobileHome
@@ -1099,6 +1101,7 @@ export default function App() {
                         onCopy={handleCopyDrop}
                         onCommitGroup={handleCommitGroup}
                         onCopyGroup={handleCopyGroup}
+                        roundedBottom={selectionBarShown}
                         onActivityClick={handleActivityClick}
                         onActivityEdit={handleActivityEdit}
                         onActivityContextMenu={handleActivityContextMenu}
@@ -1140,7 +1143,11 @@ export default function App() {
                             exit={{ width: 0, marginLeft: -12, opacity: 0 }}
                             transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
                           >
-                            <aside className={sidePanelClass} aria-labelledby="summary-panel-title">
+                            <aside
+                              // Com o rodapé da seleção, o painel não encosta mais embaixo: arredonda o canto inferior.
+                              className={cn(sidePanelClass, selectionBarShown && 'rounded-bl-xl')}
+                              aria-labelledby="summary-panel-title"
+                            >
                               {/* Cabeçalho no mesmo padrão do dos dias da grade (altura, texto e linha de baixo). */}
                               <h2
                                 id="summary-panel-title"
@@ -1191,6 +1198,58 @@ export default function App() {
           </>
         )}
       </div>
+
+      {/*
+        Rodapé da seleção: com mais de uma atividade selecionada (e nenhum popover aberto), a página ganha uma faixa
+        embaixo (a grade sobe, com o canto inferior arredondado) com quantas são e as ações: recortar, copiar, excluir e
+        limpar a seleção. Entra e sai crescendo/encolhendo.
+      */}
+      <AnimatePresence initial={false}>
+        {selectionBarShown && (
+          <motion.footer
+            key="selection-bar"
+            role="toolbar"
+            aria-label="Ações das atividades selecionadas"
+            initial={{ height: 0, opacity: 0 }}
+            // 60px: a mesma altura do header e a mesma largura da barra lateral (w-15), moldura uniforme.
+            animate={{ height: 60, opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="flex shrink-0 items-center justify-center gap-1 overflow-hidden px-3 text-sm whitespace-nowrap text-(--theme-text-700) print:hidden"
+          >
+            <span className="mr-2 font-semibold text-(--theme-text-900)">{selectedActivities.length} selecionadas</span>
+            <SelectionBarButton
+              label="Recortar"
+              hint={IS_MAC ? '⌘X' : 'Ctrl+X'}
+              icon={<Scissors size={15} />}
+              onClick={() => cutActivities(selectedActivities.map((a) => a.id))}
+            />
+            <SelectionBarButton
+              label="Copiar"
+              hint={IS_MAC ? '⌘C' : 'Ctrl+C'}
+              icon={<Copy size={15} />}
+              onClick={() => copyActivities(selectedActivities.map((a) => a.id))}
+            />
+            <SelectionBarButton
+              label="Excluir"
+              hint="Delete"
+              icon={<Trash2 size={15} />}
+              danger
+              onClick={() => deleteActivities(selectedActivities.map((a) => a.id))}
+            />
+            <span aria-hidden className="mx-1 h-5 w-px bg-(--theme-border-strong)" />
+            <TooltipButton
+              content="Limpar seleção (Esc)"
+              side="top"
+              aria-label="Limpar seleção"
+              onClick={() => selectOnly([])}
+              className="btn-icon hover:bg-white"
+            >
+              <X size={16} />
+            </TooltipButton>
+          </motion.footer>
+        )}
+      </AnimatePresence>
 
       {/* Menu de contexto da atividade (botão direito), aberto no ponto do clique. */}
       {activityMenu && (
@@ -1290,56 +1349,6 @@ export default function App() {
           enquanto o novo entra). Com "reduzir movimento" no sistema, só o fade.
        */}
       <MotionConfig reducedMotion="user">
-        {/*
-          Barra flutuante embaixo, no meio, enquanto houver mais de uma atividade selecionada (e nenhum popover aberto):
-          quantas são e as principais ações (recortar, copiar, excluir) e limpar a seleção.
-        */}
-        <AnimatePresence>
-          {selectionBarShown && (
-            <motion.div
-              key="selection-bar"
-              role="toolbar"
-              aria-label="Ações das atividades selecionadas"
-              initial={{ opacity: 0, y: 16, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15, ease: 'easeIn' } }}
-              transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
-              // Mesmo visual do popover da atividade (fundo branco, borda suave, sombra), em formato de pílula.
-              className="theme-neutral fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white py-1.5 pr-1.5 pl-5 text-sm whitespace-nowrap text-(--theme-text-700) shadow-xl ring-1 ring-slate-200 print:hidden"
-            >
-              <span className="mr-2 font-semibold text-(--theme-text-900)">{selectedActivities.length} selecionadas</span>
-              <SelectionBarButton
-                label="Recortar"
-                hint={IS_MAC ? '⌘X' : 'Ctrl+X'}
-                icon={<Scissors size={15} />}
-                onClick={() => cutActivities(selectedActivities.map((a) => a.id))}
-              />
-              <SelectionBarButton
-                label="Copiar"
-                hint={IS_MAC ? '⌘C' : 'Ctrl+C'}
-                icon={<Copy size={15} />}
-                onClick={() => copyActivities(selectedActivities.map((a) => a.id))}
-              />
-              <SelectionBarButton
-                label="Excluir"
-                hint="Delete"
-                icon={<Trash2 size={15} />}
-                danger
-                onClick={() => deleteActivities(selectedActivities.map((a) => a.id))}
-              />
-              <span aria-hidden className="mx-1 h-5 w-px bg-slate-200" />
-              <TooltipButton
-                content="Limpar seleção (Esc)"
-                side="top"
-                aria-label="Limpar seleção"
-                onClick={() => selectOnly([])}
-                className="btn-icon"
-              >
-                <X size={16} />
-              </TooltipButton>
-            </motion.div>
-          )}
-        </AnimatePresence>
         <AnimatePresence>
           {toast && (
             <motion.div
@@ -1351,7 +1360,7 @@ export default function App() {
               transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
               className={cn(
                 'fixed left-1/2 z-60 -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm font-medium shadow-lg print:hidden',
-                // Com a barra de ações da seleção embaixo, o toast sobe para não ficar por cima dela.
+                // Com o rodapé da seleção à mostra, o toast sobe para não ficar por cima dele.
                 selectionBarShown ? 'bottom-18' : 'bottom-4',
                 toast.tone === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white',
               )}
@@ -1365,7 +1374,7 @@ export default function App() {
   )
 }
 
-/** Botão da barra flutuante da seleção: ícone e rótulo; o atalho aparece no tooltip. */
+/** Botão do rodapé da seleção: ícone e rótulo; o atalho aparece no tooltip. */
 function SelectionBarButton({
   label,
   hint,
@@ -1386,7 +1395,7 @@ function SelectionBarButton({
       onClick={onClick}
       className={cn(
         'flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
-        danger ? 'text-red-600 hover:bg-red-50' : 'hover:bg-slate-100 hover:text-(--theme-text-900)',
+        danger ? 'text-red-600 hover:bg-red-50' : 'hover:bg-white hover:text-(--theme-text-900)',
       )}
     >
       {icon}
