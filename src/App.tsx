@@ -316,7 +316,7 @@ export default function App() {
     [apply, selectOnly, confirmOverwrite],
   )
 
-  /** Ctrl/Alt + arrastar: cola uma cópia da atividade onde foi solta (a original fica no lugar). */
+  /** Alt + arrastar: cola uma cópia da atividade onde foi solta (a original fica no lugar). */
   const handleCopyDrop = useCallback(
     async (activity: Activity, range: TimeRange) => {
       // (a cópia pode sobrepor até a própria original, que então é ajustada)
@@ -342,7 +342,7 @@ export default function App() {
     [apply, selectOnly, confirmOverwrite],
   )
 
-  /** Várias selecionadas arrastadas juntas com Ctrl/Alt: uma cópia de cada (as originais ficam no lugar). */
+  /** Várias selecionadas arrastadas juntas com Alt: uma cópia de cada (as originais ficam no lugar). */
   const handleCopyGroup = useCallback(
     async (items: { activity: Activity; range: TimeRange }[]) => {
       const ranges = items.map((i) => i.range)

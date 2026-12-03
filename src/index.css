@@ -214,7 +214,7 @@
     cursor: grabbing !important;
     user-select: none !important;
   }
-  /* Arrastando com Ctrl/Alt: solta uma cópia. */
+  /* Arrastando com Alt: solta uma cópia. */
   body.is-copying,
   body.is-copying * {
     cursor: copy !important;

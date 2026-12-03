@@ -24,11 +24,11 @@ type Props = {
   /** Área escolhida (clique ou arraste); `days`: todos os dias da seleção (arrastando na horizontal). */
   onCreate: (range: TimeRange, clicked: boolean, days: DayIndex[]) => void
   onCommit: (activityId: string, range: TimeRange) => void
-  /** Arraste com Ctrl/Alt: cópia da atividade no lugar em que foi solta. */
+  /** Arraste com Alt: cópia da atividade no lugar em que foi solta. */
   onCopy: (activity: Activity, range: TimeRange) => void
   /** Várias selecionadas movidas juntas (arrastando uma delas). */
   onCommitGroup: (moves: { id: string; range: TimeRange }[]) => void
-  /** Várias selecionadas arrastadas juntas com Ctrl/Alt: cópias. */
+  /** Várias selecionadas arrastadas juntas com Alt: cópias. */
   onCopyGroup: (items: { activity: Activity; range: TimeRange }[]) => void
   /** Clique com o botão direito numa atividade: menu de ações no ponto (x, y). */
   onActivityContextMenu?: (activity: Activity, x: number, y: number) => void
@@ -234,7 +234,15 @@ export function ScheduleGrid({
           roundedBottom && 'rounded-bl-xl',
         )}
       >
-        <div ref={contentRef} className="relative min-w-full md:min-w-190">
+        <div
+          ref={contentRef}
+          // Ctrl/⌘ ou Shift + arrastar começando no cabeçalho dos dias, no rodapé ou na coluna dos horários também
+          // faz a seleção por área (colunas e atividades tratam o próprio toque antes e não chegam aqui).
+          onPointerDown={(e) => {
+            if (onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)) startMarquee(e)
+          }}
+          className="relative min-w-full md:min-w-190"
+        >
           {/* Cabeçalho fixo com os dias */}
           <div
             ref={headerRef}
@@ -384,7 +392,13 @@ export function ScheduleGrid({
                         (preview.activityId === activity.id ||
                           !!preview.group?.some((g) => g.activityId === activity.id))
                       }
-                      onPointerDown={(e, mode) => startActivityDrag(e, activity, mode)}
+                      onPointerDown={(e, mode) =>
+                        // Ctrl/⌘ ou Shift: seleção por área começando em cima da atividade (só o clique, sem
+                        // arrastar, acrescenta ou tira ela da seleção). Senão, mover/esticar (Alt: copiar).
+                        onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)
+                          ? startMarquee(e, () => onActivityClick(activity, true))
+                          : startActivityDrag(e, activity, mode)
+                      }
                       onEdit={() => onActivityEdit(activity)}
                       onContextMenu={(x, y) => onActivityContextMenu?.(activity, x, y)}
                     />

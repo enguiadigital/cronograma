@@ -16,8 +16,9 @@ type Options = {
 const THRESHOLD_PX = 4
 
 /**
- * Seleção por área: Ctrl/⌘ + clicar e arrastar num espaço vazio da grade desenha um retângulo, e as atividades
- * que ele toca (em qualquer dia) entram na seleção. Esc cancela e volta à seleção de antes.
+ * Seleção por área: Ctrl/⌘ ou Shift + clicar e arrastar em qualquer ponto da grade (inclusive em cima de uma
+ * atividade) desenha um retângulo, e as atividades que ele toca (em qualquer dia) entram na seleção. Esc cancela e
+ * volta à seleção de antes. Sem arrastar (só o clique), chama `onClick`, se houver.
  */
 export function useMarqueeSelect(options: Options) {
   const optionsRef = useRef(options)
@@ -28,7 +29,7 @@ export function useMarqueeSelect(options: Options) {
   const cleanupRef = useRef<(() => void) | null>(null)
   useEffect(() => () => cleanupRef.current?.(), [])
 
-  const start = useCallback((e: ReactPointerEvent) => {
+  const start = useCallback((e: ReactPointerEvent, onClick?: () => void) => {
     const content = optionsRef.current.contentRef.current
     if (e.button !== 0 || !content || cleanupRef.current) return
     e.preventDefault()
@@ -83,7 +84,19 @@ export function useMarqueeSelect(options: Options) {
       setRect(null)
     }
     const onUp = (ev: PointerEvent) => {
-      if (ev.pointerId === pointerId) finish()
+      if (ev.pointerId !== pointerId) return
+      finish()
+      if (!moved && ev.type === 'pointerup') onClick?.()
+      // Depois de arrastar, o "click" que o navegador dispara ao soltar (ex.: em cima de um cabeçalho de dia) não
+      // conta como clique.
+      if (moved) {
+        const swallow = (c: MouseEvent) => {
+          c.stopPropagation()
+          c.preventDefault()
+        }
+        window.addEventListener('click', swallow, { capture: true, once: true })
+        setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0)
+      }
     }
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape') return

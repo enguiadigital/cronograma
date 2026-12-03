@@ -12,7 +12,7 @@ type DragPreview = TimeRange & {
   activityId?: string
   categoryId?: string
   valid: boolean
-  /** Mover com Ctrl (ou Alt/⌥) pressionado: solta uma cópia e mantém a original no lugar. */
+  /** Mover com Alt/⌥ pressionado: solta uma cópia e mantém a original no lugar. */
   copy?: boolean
   /** Movendo várias selecionadas juntas: a nova posição de cada uma das outras (a arrastada é a prévia principal). */
   group?: GroupItem[]
@@ -38,7 +38,7 @@ type Session = {
   /** Outras atividades selecionadas, movidas junto com `activity` (mesmo deslocamento de dia e de horário). */
   group?: Activity[]
   last?: DragPreview
-  /** Modo cópia (só ao mover): Ctrl/Alt pressionado, atualizado durante o arraste. */
+  /** Modo cópia (só ao mover): Alt pressionado, atualizado durante o arraste. */
   copy: boolean
   lastX: number
   lastY: number
@@ -62,11 +62,11 @@ type Options = {
    */
   onCreate: (range: TimeRange, clicked: boolean, days: DayIndex[]) => void
   onCommit: (activityId: string, range: TimeRange) => void
-  /** Arraste com Ctrl/Alt pressionado: cria uma cópia da atividade no lugar em que foi solta. */
+  /** Arraste com Alt pressionado: cria uma cópia da atividade no lugar em que foi solta. */
   onCopy: (activity: Activity, range: TimeRange) => void
   /** Várias selecionadas movidas juntas: a nova posição de cada uma (a arrastada inclusive). */
   onCommitGroup: (moves: { id: string; range: TimeRange }[]) => void
-  /** Várias selecionadas arrastadas com Ctrl/Alt: uma cópia de cada na nova posição. */
+  /** Várias selecionadas arrastadas com Alt: uma cópia de cada na nova posição. */
   onCopyGroup: (items: { activity: Activity; range: TimeRange }[]) => void
   /** Clique sem arraste numa atividade. `additive` = Ctrl/⌘ ou Shift pressionado (seleção múltipla). */
   onActivityClick: (activity: Activity, additive: boolean) => void
@@ -83,8 +83,8 @@ const LONG_PRESS_MS = 350
 /** Quanto o dedo pode tremer (px) enquanto segura, antes de virar rolagem. */
 const LONG_PRESS_SLOP_PX = 8
 
-/** Tecla de cópia ao arrastar: Ctrl (ou Alt/⌥, o padrão do macOS). */
-const isCopyKey = (ev: { ctrlKey: boolean; altKey: boolean }) => ev.ctrlKey || ev.altKey
+/** Tecla de cópia ao arrastar: Alt/⌥ (Ctrl/⌘ e Shift ficam para a seleção por área). */
+const isCopyKey = (ev: { altKey: boolean }) => ev.altKey
 const AUTOSCROLL_EDGE_PX = 48
 const AUTOSCROLL_SPEED_PX = 14
 
@@ -259,8 +259,8 @@ export function useGridDrag(options: Options) {
       }
       sessionRef.current = s
 
-      /** Liga/desliga o modo cópia (Ctrl/Alt pressionado ou solto a qualquer momento do arraste). */
-      const syncCopy = (ev: { ctrlKey: boolean; altKey: boolean }) => {
+      /** Liga/desliga o modo cópia (Alt pressionado ou solto a qualquer momento do arraste). */
+      const syncCopy = (ev: { altKey: boolean }) => {
         const copy = s.mode === 'move' && isCopyKey(ev)
         if (copy === s.copy) return
         s.copy = copy
