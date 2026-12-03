@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { ArrowDirection } from '../lib/navigation'
 
 type Handlers = {
   enabled: boolean
@@ -9,6 +10,16 @@ type Handlers = {
   onCopy: () => void
   onCut: () => void
   onPaste: () => void
+  /** Setas: navegar entre as atividades (Shift soma à seleção). */
+  /** Retorna true se navegou (senão a seta mantém o comportamento normal, como rolar a página). */
+  onArrow: (direction: ArrowDirection, extend: boolean) => boolean
+}
+
+const ARROWS: Record<string, ArrowDirection> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -22,7 +33,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 /**
  * Ctrl/Cmd+Z desfaz, Ctrl/Cmd+Y ou Ctrl/Cmd+Shift+Z refaz, Ctrl/Cmd+C copia, Ctrl/Cmd+X recorta e Ctrl/Cmd+V cola atividades,
- * Delete/Backspace exclui a atividade selecionada. Em campos de texto as teclas mantêm o comportamento normal.
+ * Delete/Backspace exclui a atividade selecionada, as setas navegam entre as atividades. Em campos de texto as teclas mantêm o comportamento normal.
  */
 export function useKeyboardShortcuts(handlers: Handlers) {
   const ref = useRef(handlers)
@@ -65,6 +76,10 @@ export function useKeyboardShortcuts(handlers: Handlers) {
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
         h.onDelete()
+      } else if (ARROWS[e.key] && !mod && !e.altKey) {
+        // Dentro de menus/listas (role="menu", listbox…) as setas são deles.
+        if (e.target instanceof HTMLElement && e.target.closest('[role="menu"],[role="listbox"],[role="radiogroup"]')) return
+        if (h.onArrow(ARROWS[e.key], e.shiftKey)) e.preventDefault()
       } else if (e.key === 'Escape') {
         h.onEscape()
       }

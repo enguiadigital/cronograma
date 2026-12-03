@@ -36,6 +36,8 @@ import { useMediaQuery } from './hooks/useMediaQuery'
 import { usePresence } from './hooks/usePresence'
 import { useScheduleStore } from './hooks/useScheduleStore'
 import { findConflicts, validateActivity } from './lib/conflict'
+import { moveDraft, neighborActivity } from './lib/navigation'
+import type { ArrowDirection } from './lib/navigation'
 import { cn, createId } from './lib/misc'
 import * as ops from './lib/operations'
 import { nextCategoryColor } from './lib/palette'
@@ -923,6 +925,53 @@ export default function App() {
     )
   }
 
+  /**
+   * Setas: vai para a atividade vizinha (↑/↓ no mesmo dia, ←/→ no dia ao lado), seleciona e foca o bloco (Enter
+   * edita). Parte da atividade focada (ou da última selecionada); sem nenhuma, começa pela primeira. Shift soma à
+   * seleção. Com o popover de edição aberto, as setas não navegam.
+   */
+  const navigateActivities = (direction: ArrowDirection, extend: boolean): boolean => {
+    if (mobile) return false
+    // Área de nova atividade (popover de criação aberto, ou área marcada pelo botão direito): as setas a movem
+    // (Shift + ↑/↓ muda o fim). O popover acompanha, como ao arrastar o bloco provisório.
+    if (editor?.mode === 'create') {
+      const moved = moveDraft(editor.range, editor.days ?? [editor.range.day], grid, direction, extend)
+      if (!moved) return true
+      setEditor({
+        ...editor,
+        range: moved.range,
+        days: moved.days.length > 1 ? moved.days : undefined,
+        picked: { ...moved.range, days: moved.days },
+      })
+      return true
+    }
+    if (editor) return false
+    if (cellSelection) {
+      const moved = moveDraft(cellSelection, [cellSelection.day], grid, direction, extend)
+      if (moved) setCellSelection(moved.range)
+      return true
+    }
+    const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-activity-id]')
+    const focusedId = focused?.dataset.activityId
+    const currentId = focusedId && selectedIds.has(focusedId) ? focusedId : ([...selectedIds].at(-1) ?? null)
+    const next = neighborActivity(scheduleActivities, grid.days, currentId, direction)
+    if (!next) return false
+    if (extend) {
+      setSelectedIds((prev) => {
+        const ids = new Set(prev)
+        ids.delete(next.id) // reinsere no fim: passa a ser a "última" (ponto de partida da próxima seta)
+        ids.add(next.id)
+        return ids
+      })
+    } else selectOnly([next.id])
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-activity-id="${CSS.escape(next.id)}"]`)
+      el?.focus({ preventScroll: true })
+      el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    })
+    return true
+  }
+
   // Os atalhos ficam ativos com o popover de atividade aberto (ele não é modal);
   // só os modais (grade, tela de novo cronograma aberta pelo +) os desligam. Com a tela obrigatória (nenhum
   // cronograma), continuam ativos: o Ctrl+Z desfaz a exclusão do último.
@@ -945,6 +994,7 @@ export default function App() {
     onCopy: () => copyActivities(),
     onCut: () => cutActivities(),
     onPaste: () => pasteActivities(),
+    onArrow: navigateActivities,
   })
 
   /* ---------- Menu de contexto da atividade ---------- */
