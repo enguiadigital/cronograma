@@ -141,8 +141,12 @@ export function ActivityBlock({
       {compact ? (
         <div className={cn('flex h-full items-center gap-1.5 truncate text-sm leading-none', showEdit && 'pr-7')}>
           <span className="truncate font-semibold">{typeName}</span>
-          <span className="shrink-0 text-xs opacity-80">{time}</span>
-          {activity.description && <span className="truncate opacity-90">· {activity.description}</span>}
+          {/* Bloco de 30 min com descrição: sem o horário, para a descrição caber (o horário fica no tooltip). */}
+          {activity.description ? (
+            <span className="truncate opacity-90">· {activity.description}</span>
+          ) : (
+            <span className="shrink-0 text-xs opacity-80">{time}</span>
+          )}
         </div>
       ) : (
         <div className={cn('flex h-full flex-col py-1 text-sm leading-tight', showEdit && 'pr-7')}>

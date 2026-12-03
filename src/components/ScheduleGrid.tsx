@@ -5,7 +5,7 @@ import { useMarqueeSelect } from '../hooks/useMarqueeSelect'
 import { validateActivity } from '../lib/conflict'
 import { cn } from '../lib/misc'
 import { lastPointerWasTouch } from '../lib/pointer'
-import { DAYS, DAY_SHORT, ROW_HEIGHT, STEP, cellAtOffset, formatMinutes, rowCount, todayIndex } from '../lib/time'
+import { DAYS, DAY_SHORT, ROW_HEIGHT, STEP, cellAtOffset, formatDuration, formatMinutes, rowCount, todayIndex } from '../lib/time'
 import type { CSSProperties } from 'react'
 import type { DayIndex, GridSettings, Activity, Category, TimeRange } from '../types'
 import { Plus } from 'lucide-react'
@@ -450,10 +450,9 @@ export function ScheduleGrid({
               </div>
             ))}
           </div>
-          {/* Rodapé da grade (no fim, rola junto): mesma altura e divisórias do cabeçalho dos dias. */}
+          {/* Rodapé da grade (no fim, rola junto): a quantidade de atividades e o total de horas de cada dia, com a altura e as divisórias do cabeçalho. */}
           <div
             ref={footerRef}
-            aria-hidden
             className="flex border-t border-(--theme-border-strong) bg-(--theme-bg) select-none print:hidden"
           >
             <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
@@ -461,13 +460,23 @@ export function ScheduleGrid({
               <div
                 key={day}
                 className={cn(
-                  'min-w-0 flex-1 border-r border-(--theme-border) py-2 text-sm transition-colors last:border-r-0',
+                  'min-w-0 flex-1 truncate border-r border-(--theme-border) py-2 pr-2 pl-3 text-center text-sm tabular-nums transition-colors last:border-r-0',
                   // Dia em foco (cabeçalho clicado): o rodapé da coluna também fica na cor de destaque.
-                  focusedDays.has(day) && 'bg-(--theme-accent)',
+                  focusedDays.has(day) ? 'bg-(--theme-accent) text-white' : 'text-(--theme-text-500)',
                   visibility(day),
                 )}
               >
-                &nbsp;
+                {(() => {
+                  const own = activities.filter((a) => a.day === day)
+                  const minutes = own.reduce((sum, a) => sum + a.endMinutes - a.startMinutes, 0)
+                  if (own.length === 0) return <span aria-label={`${DAYS[day]}: nenhuma atividade`}>—</span>
+                  const count = `${own.length} ${own.length === 1 ? 'atividade' : 'atividades'}`
+                  return (
+                    <span aria-label={`${DAYS[day]}: ${count}, ${formatDuration(minutes)}`}>
+                      {count} · {formatDuration(minutes)}
+                    </span>
+                  )
+                })()}
               </div>
             ))}
           </div>
