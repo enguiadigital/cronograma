@@ -1,4 +1,4 @@
-import { CalendarCog, ChevronLeft, ClipboardPaste, Clock, Copy, Pencil, Plus, Printer, Scissors, Trash2 } from 'lucide-react'
+import { CalendarCog, ChevronLeft, ClipboardPaste, Clock, Copy, MousePointer2, Pencil, Plus, Printer, Scissors, Trash2 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { TooltipButton } from './components/Tooltip'
 import { ActionMenu } from './components/ActionMenu'
@@ -102,6 +102,11 @@ export default function App() {
     setCellSelection(null)
   }, [])
   const [editor, setEditor] = useState<EditorState>(null)
+  /**
+   * Modo de seleção (botão do cursor no fim da barra lateral): age como se o Ctrl/⌘ estivesse pressionado — arrastar
+   * num espaço vazio seleciona por área e clicar em atividades ou cabeçalhos de dia acumula na seleção.
+   */
+  const [selectionMode, setSelectionMode] = useState(false)
   /** Último popover de atividade aberto: continua montado (fechando) até a animação de saída terminar. */
   const [closingPopover, setClosingPopover] = useState<{
     key: string
@@ -327,8 +332,8 @@ export default function App() {
   )
 
   const handleActivityClick = useCallback(
-    (activity: Activity, additive: boolean) => {
-      if (additive) {
+    (activity: Activity, ctrl: boolean) => {
+      if (ctrl || selectionMode) {
         setCellSelection(null)
         // (o foco dos dias é mantido durante a seleção com Ctrl/⌘)
         // Ctrl/⌘+clique: adiciona ou remove da seleção, sem abrir o popover.
@@ -352,16 +357,17 @@ export default function App() {
       selectOnly([activity.id])
       setEditor((e) => (e?.mode === 'edit' && e.activityId === activity.id ? e : null))
     },
-    [selectOnly, selectedIds, mobile],
+    [selectOnly, selectedIds, mobile, selectionMode],
   )
 
   /** Abre o popover de edição da atividade (e a deixa como única selecionada). */
   const handleActivityEdit = useCallback(
     (activity: Activity) => {
+      if (selectionMode) return // (como Ctrl + clique duplo: no modo de seleção não abre a edição)
       selectOnly([activity.id])
       setEditor({ mode: 'edit', activityId: activity.id })
     },
-    [selectOnly],
+    [selectOnly, selectionMode],
   )
 
   /**
@@ -413,7 +419,8 @@ export default function App() {
    * em foco desfaz o foco e a seleção. Sem o mouse na grade, o Ctrl+V cola nos dias em foco.
    */
   const handleDayHeaderClick = useCallback(
-    (day: DayIndex, additive: boolean) => {
+    (day: DayIndex, ctrl: boolean) => {
+      const additive = ctrl || selectionMode
       setEditor(null)
       setCellSelection(null)
       const ids = scheduleActivities.filter((a) => a.day === day).map((a) => a.id)
@@ -440,7 +447,7 @@ export default function App() {
       setFocusedDays(new Set([day]))
       setSelectedIds(new Set(ids))
     },
-    [scheduleActivities, focusedDays, selectedIds],
+    [scheduleActivities, focusedDays, selectedIds, selectionMode],
   )
 
   /** Seleção por área (Ctrl/⌘ + arrastar na grade). */
@@ -908,6 +915,7 @@ export default function App() {
     // Com o popover aberto, Esc só o fecha (a seleção continua).
     onEscape: () => {
       if (!editor) selectOnly([])
+      setSelectionMode(false)
     },
     onCopy: () => copyActivities(),
     onCut: () => cutActivities(),
@@ -1015,6 +1023,11 @@ export default function App() {
                 menuFinalFocus={scheduleMenuFinalFocus}
                 onReorder={reorderSchedules}
                 themeMenu={themeMenu}
+                selectionMode={selectionMode}
+                onToggleSelectionMode={() => {
+                  setEditor(null)
+                  setSelectionMode((on) => !on)
+                }}
               />
             )}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
@@ -1085,6 +1098,7 @@ export default function App() {
                         focusedDays={focusedDays}
                         sidePanelOpen={summaryOpen && !compactSummary}
                         onMarqueeSelect={handleMarqueeSelect}
+                        selectionMode={selectionMode}
                       />
                       {/* Painel "Resumo" à direita da grade (em telas menores, o drawer abaixo) */}
                       {/*
@@ -1253,6 +1267,38 @@ export default function App() {
           enquanto o novo entra). Com "reduzir movimento" no sistema, só o fade.
        */}
       <MotionConfig reducedMotion="user">
+        {/* Modo de seleção ligado: aviso flutuante embaixo, no meio, com quantas estão selecionadas e "Sair". */}
+        <AnimatePresence>
+          {selectionMode && !mobile && (
+            <motion.div
+              key="selection-mode"
+              role="status"
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15, ease: 'easeIn' } }}
+              transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
+              className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-(--theme-accent) py-1.5 pr-1.5 pl-4 text-sm font-medium whitespace-nowrap text-white shadow-lg print:hidden"
+            >
+              <MousePointer2 size={16} aria-hidden />
+              <span>
+                Modo de seleção
+                {selectedIds.size > 0 && (
+                  <span className="font-normal opacity-80">
+                    {' '}
+                    · {selectedIds.size} {selectedIds.size === 1 ? 'selecionada' : 'selecionadas'}
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectionMode(false)}
+                className="cursor-pointer rounded-full bg-white/20 px-3 py-1 outline-none hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white"
+              >
+                Sair
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <AnimatePresence>
           {toast && (
             <motion.div
@@ -1263,7 +1309,9 @@ export default function App() {
               exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15, ease: 'easeIn' } }}
               transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
               className={cn(
-                'fixed bottom-4 left-1/2 z-60 -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm font-medium shadow-lg print:hidden',
+                'fixed left-1/2 z-60 -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm font-medium shadow-lg print:hidden',
+                // Com o aviso do modo de seleção embaixo, o toast sobe para não ficar por cima dele.
+                selectionMode && !mobile ? 'bottom-18' : 'bottom-4',
                 toast.tone === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white',
               )}
             >

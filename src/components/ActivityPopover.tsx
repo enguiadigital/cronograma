@@ -533,7 +533,8 @@ export function ActivityPopover({
     <button
       type="button"
       onClick={() => (organizing ? finishOrganizing() : startOrganizing())}
-      className="rounded-lg px-2 py-1 text-sm font-medium text-(--theme-accent) outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
+      // Mesmo padrão dos botões do rodapé (btn-sm): Editar secundário, Concluir principal.
+      className={cn('btn btn-sm', organizing ? 'btn-primary' : 'btn-secondary')}
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.span

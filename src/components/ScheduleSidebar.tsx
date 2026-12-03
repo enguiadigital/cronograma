@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
-import { MoreHorizontal, Plus } from 'lucide-react'
+import { MoreHorizontal, MousePointer2, Plus } from 'lucide-react'
 import { Reorder } from 'motion/react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -23,6 +23,9 @@ type Props = {
   onReorder: (ids: string[]) => void
   /** Botão do tema (quadrado "CR"), no topo da barra (canto superior esquerdo da tela). */
   themeMenu: ReactNode
+  /** Modo de seleção (botão do cursor no fim da barra): como segurar Ctrl/⌘ na grade. */
+  selectionMode: boolean
+  onToggleSelectionMode: () => void
 }
 
 /**
@@ -41,6 +44,8 @@ export function ScheduleSidebar({
   menuFinalFocus,
   onReorder,
   themeMenu,
+  selectionMode,
+  onToggleSelectionMode,
 }: Props) {
   /** Cronograma cujo menu de ações está aberto. */
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -166,6 +171,19 @@ export function ScheduleSidebar({
           className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-dashed border-(--theme-border-strong) text-(--theme-text-500) outline-none hover:border-(--theme-icon)/60 hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
         >
           <Plus size={16} />
+        </TooltipButton>
+        {/* No fim da barra: liga/desliga o modo de seleção (ativo: fundo branco e o ícone na cor do tema). */}
+        <TooltipButton
+          content={selectionMode ? 'Sair do modo de seleção (Esc)' : 'Modo de seleção (ou segure Ctrl)'}
+          aria-label="Modo de seleção"
+          aria-pressed={selectionMode}
+          onClick={onToggleSelectionMode}
+          className={cn(
+            'mt-auto grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
+            selectionMode ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
+          )}
+        >
+          <MousePointer2 size={18} />
         </TooltipButton>
       </nav>
     </TooltipProvider>
