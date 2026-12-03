@@ -6,8 +6,6 @@ import type { DayIndex, GridSettings, Activity, TimeRange } from '../types'
 
 type DragMode = 'create' | 'move' | 'resize-start' | 'resize-end'
 
-/** Id da prévia ao arrastar o bloco provisório (área selecionada ou atividade sendo criada). */
-
 /** Prévia (ghost) da posição final durante o arraste. */
 type DragPreview = TimeRange & {
   mode: DragMode
@@ -16,7 +14,12 @@ type DragPreview = TimeRange & {
   valid: boolean
   /** Mover com Ctrl (ou Alt/⌥) pressionado: solta uma cópia e mantém a original no lugar. */
   copy?: boolean
+  /** Movendo várias selecionadas juntas: a nova posição de cada uma das outras (a arrastada é a prévia principal). */
+  group?: GroupItem[]
 }
+
+/** Uma atividade do grupo arrastado e a nova posição dela. */
+export type GroupItem = TimeRange & { activityId: string; categoryId: string }
 
 type Session = {
   mode: DragMode
@@ -30,6 +33,8 @@ type Session = {
   /** Célula âncora (somente no modo "create"). */
   anchor: number
   activity?: Activity
+  /** Outras atividades selecionadas, movidas junto com `activity` (mesmo deslocamento de dia e de horário). */
+  group?: Activity[]
   last?: DragPreview
   /** Modo cópia (só ao mover): Ctrl/Alt pressionado, atualizado durante o arraste. */
   copy: boolean
@@ -45,6 +50,8 @@ type Options = {
   grid: GridSettings
   /** Atividades do cronograma atual (usadas para validar sobreposição). */
   activities: readonly Activity[]
+  /** Selecionadas: arrastar (mover) uma delas leva todas juntas. */
+  selectedIds: ReadonlySet<string>
   getColumn: (day: DayIndex) => HTMLElement | null
   scrollContainer: RefObject<HTMLElement | null>
   /** Área escolhida na grade: por arraste ou por um clique (`clicked`, uma célula de 30 min). */
@@ -52,7 +59,11 @@ type Options = {
   onCommit: (activityId: string, range: TimeRange) => void
   /** Arraste com Ctrl/Alt pressionado: cria uma cópia da atividade no lugar em que foi solta. */
   onCopy: (activity: Activity, range: TimeRange) => void
-  /** Clique sem arraste numa atividade. `additive` = Ctrl/⌘ pressionado (seleção múltipla). */
+  /** Várias selecionadas movidas juntas: a nova posição de cada uma (a arrastada inclusive). */
+  onCommitGroup: (moves: { id: string; range: TimeRange }[]) => void
+  /** Várias selecionadas arrastadas com Ctrl/Alt: uma cópia de cada na nova posição. */
+  onCopyGroup: (items: { activity: Activity; range: TimeRange }[]) => void
+  /** Clique sem arraste numa atividade. `additive` = Ctrl/⌘ ou Shift pressionado (seleção múltipla). */
   onActivityClick: (activity: Activity, additive: boolean) => void
   /** O arraste começou de fato (o ponteiro se moveu além do limiar): ex., fechar um popover aberto. */
   onDragStart?: () => void
@@ -119,6 +130,9 @@ export function useGridDrag(options: Options) {
       }
     } else {
       const delta = pixelDeltaToMinutes(offset - session.originOffset, rowHeight)
+      if (mode === 'move' && session.group) {
+        return computeGroupPreview(session, clientX, delta)
+      }
       if (mode === 'move') {
         const duration = activity.endMinutes - activity.startMinutes
         const day = dayAtX(clientX) ?? session.last?.day ?? activity.day
@@ -153,6 +167,42 @@ export function useGridDrag(options: Options) {
       categoryId: activity?.categoryId,
       valid,
       copy,
+    }
+  }
+
+  /**
+   * Movendo várias juntas: o mesmo deslocamento de dia e de horário para todas, limitado para o grupo inteiro caber no
+   * período; um dia de destino fora da grade mantém o último deslocamento de dia válido.
+   */
+  const computeGroupPreview = (session: Session, clientX: number, rawDelta: number): DragPreview => {
+    const activity = session.activity!
+    const all = [activity, ...session.group!]
+    const { grid, activities, scheduleId } = optionsRef.current
+    const minStart = Math.min(...all.map((a) => a.startMinutes))
+    const maxEnd = Math.max(...all.map((a) => a.endMinutes))
+    const delta = clamp(rawDelta, grid.startMinutes - minStart, grid.endMinutes - maxEnd)
+    const lastDayDelta = session.last ? session.last.day - activity.day : 0
+    const pointerDay = dayAtX(clientX)
+    let dayDelta = pointerDay === null ? lastDayDelta : pointerDay - activity.day
+    if (!all.every((a) => grid.days.includes((a.day + dayDelta) as DayIndex))) dayDelta = lastDayDelta
+    const place = (a: Activity) => ({
+      day: (a.day + dayDelta) as DayIndex,
+      startMinutes: a.startMinutes + delta,
+      endMinutes: a.endMinutes + delta,
+    })
+    const copy = session.copy
+    // Movendo: as próprias atividades do grupo não contam como conflito (saem do lugar); copiando, contam.
+    const ids = new Set(all.map((a) => a.id))
+    const others = copy ? activities : activities.filter((a) => !ids.has(a.id))
+    const valid = all.every((a) => validateActivity(others, { ...place(a), scheduleId }, undefined, grid) === null)
+    return {
+      ...place(activity),
+      mode: 'move',
+      activityId: activity.id,
+      categoryId: activity.categoryId,
+      valid,
+      copy,
+      group: session.group!.map((a) => ({ ...place(a), activityId: a.id, categoryId: a.categoryId })),
     }
   }
 
@@ -257,7 +307,7 @@ export function useGridDrag(options: Options) {
           if (s.mode === 'create') {
             opts.onCreate({ day: s.day, startMinutes: s.anchor, endMinutes: s.anchor + STEP }, true)
           } else if (s.activity) {
-            opts.onActivityClick(s.activity, ev.ctrlKey || ev.metaKey)
+            opts.onActivityClick(s.activity, ev.ctrlKey || ev.metaKey || ev.shiftKey)
           }
           return
         }
@@ -269,6 +319,17 @@ export function useGridDrag(options: Options) {
         // Solta no mesmo lugar: nada muda (nem cópia, que ficaria por cima da original).
         if (s.mode !== 'create' && unchanged) return
         // Conflito com outras atividades não impede: quem recebe (o App) pergunta se aplica mesmo assim.
+        if (s.activity && s.group && result.group) {
+          const all = [s.activity, ...s.group]
+          const ranges = [result, ...result.group].map(({ day, startMinutes, endMinutes }) => ({
+            day,
+            startMinutes,
+            endMinutes,
+          }))
+          if (result.copy) opts.onCopyGroup(all.map((activity, i) => ({ activity, range: ranges[i] })))
+          else opts.onCommitGroup(all.map((a, i) => ({ id: a.id, range: ranges[i] })))
+          return
+        }
         const range = {
           day: result.day,
           startMinutes: result.startMinutes,
@@ -337,15 +398,24 @@ export function useGridDrag(options: Options) {
     [begin],
   )
 
-  /** Pointer down num atividade (corpo = mover; bordas = redimensionar). */
+  /**
+   * Pointer down num atividade (corpo = mover; bordas = redimensionar). Mover uma das várias selecionadas leva
+   * todas juntas.
+   */
   const startActivityDrag = useCallback(
     (e: ReactPointerEvent, activity: Activity, mode: Exclude<DragMode, 'create'>) => {
+      const { selectedIds, activities } = optionsRef.current
+      const group =
+        mode === 'move' && selectedIds.size > 1 && selectedIds.has(activity.id)
+          ? activities.filter((a) => a.id !== activity.id && selectedIds.has(a.id))
+          : []
       begin(e, {
         mode,
         day: activity.day,
         anchor: activity.startMinutes,
         originOffset: columnOffset(activity.day, e.clientY),
         activity,
+        ...(group.length > 0 ? { group } : {}),
       })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

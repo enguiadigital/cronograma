@@ -38,14 +38,14 @@ Os dados ficam na chave `cronograma:data`.
 | Ação | Como |
 | --- | --- |
 | Criar atividade | Clique numa célula vazia e arraste na vertical; ao soltar, um bloco provisório marca o lugar e um popover ao lado dele pede a categoria e a descrição. Um clique simples cria uma atividade de 30 min. |
-| Mover | Arraste a atividade para outro horário ou outro dia. |
+| Mover | Arraste a atividade para outro horário ou outro dia. Com várias selecionadas, arrastar uma delas move todas juntas (o mesmo deslocamento de dia e de horário, limitado para o grupo caber no período e nos dias da grade); com Ctrl/Alt, copia todas. |
 | Redimensionar | Puxe a borda superior ou inferior da atividade. |
 | Selecionar | Clique na atividade: ela fica em foco, com as alças de esticar o horário (em cima e embaixo) à mostra e o botão ✎. |
 | Editar | Clique de novo na atividade em foco, botão ✎, clique duplo nela ou Enter com ela em foco: abre um popover ao lado dela, que também permite trocar dia e horário. Clique fora ou Esc fecha sem salvar. |
 | Excluir | Ícone de lixeira no popover, ou tecla Delete/Backspace com a(s) atividade(s) selecionada(s) (com ou sem o popover aberto; dentro de campos de texto as teclas apagam o texto normalmente). |
 | Selecionar dias | Clique no cabeçalho do dia (ex.: "Segunda"): a coluna fica em foco e todas as atividades dela são selecionadas. Ctrl+clique em outros cabeçalhos acumula dias em foco (Ctrl+clique num dia já em foco o tira); Ctrl+clique em atividades mantém o foco. Clicar de novo no único dia em foco desfaz. Sem o mouse na grade, o Ctrl+V cola nos dias em foco mantendo os horários; atividades copiadas de um único dia são coladas em cada dia em foco (ex.: clique em "Segunda", Ctrl+C, clique em "Quinta", Ctrl+clique em "Sábado", Ctrl+V). |
-| Selecionar várias | Ctrl+clique (Cmd+clique no Mac) adiciona ou tira uma atividade da seleção, sem abrir o popover. Delete, Ctrl+C e Ctrl+V valem para todas as selecionadas. Esc limpa a seleção. |
-| Modo de seleção | Botão do cursor no fim da barra lateral (computador): liga um modo que age como se o Ctrl/Cmd estivesse pressionado — arrastar num espaço vazio seleciona por área, clicar em atividades ou cabeçalhos de dia acumula na seleção (sem abrir o popover). Clique de novo ou Esc para sair. |
+| Selecionar várias | Ctrl+clique (Cmd+clique no Mac) ou Shift+clique adiciona ou tira uma atividade da seleção, sem abrir o popover; Ctrl/Cmd ou Shift + arrastar num espaço vazio seleciona por área. Em todos os atalhos de seleção (inclusive nos cabeçalhos dos dias), Shift funciona como o Ctrl. Delete, Ctrl+C e Ctrl+V valem para todas as selecionadas. Esc limpa a seleção. |
+| Barra da seleção | Com mais de uma atividade selecionada (e nenhum popover aberto), uma barra flutuante embaixo, no meio, mostra quantas são e as ações: Recortar, Copiar, Excluir e × (limpar a seleção). No computador. |
 | Copiar / colar | Ctrl+C copia a atividade selecionada, as várias selecionadas ou a aberta no popover. Ctrl+V cola as cópias (mesma categoria, descrição e duração) mantendo as distâncias de dias e horários entre elas: o canto superior esquerdo do grupo vai para a célula sob o mouse. Sem o mouse na grade, cola na coluna em foco (se houver, mantendo os horários) ou logo depois das originais, nos mesmos dias. Dá para colar em outro cronograma. No Mac, Cmd. |
 | Desfazer / refazer | Ctrl+Z / Ctrl+Y (ou Ctrl+Shift+Z). No Mac, Cmd. |
 | Cancelar um arraste | Esc. |

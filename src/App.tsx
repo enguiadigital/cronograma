@@ -1,4 +1,4 @@
-import { CalendarCog, ChevronLeft, ClipboardPaste, Clock, Copy, MousePointer2, Pencil, Plus, Printer, Scissors, Trash2 } from 'lucide-react'
+import { CalendarCog, ChevronLeft, ClipboardPaste, Clock, Copy, Pencil, Plus, Printer, Scissors, Trash2, X } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { TooltipButton } from './components/Tooltip'
 import { ActionMenu } from './components/ActionMenu'
@@ -6,6 +6,7 @@ import { useConfirm } from './hooks/useConfirm'
 import type { MenuEntry } from './components/ActionMenu'
 import { EditableTitle } from './components/EditableTitle'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Summary } from './components/Summary'
 import { Legend } from './components/Legend'
 import { ScheduleGrid } from './components/ScheduleGrid'
@@ -77,9 +78,9 @@ export default function App() {
   const confirm = useConfirm()
   const { data, loaded, apply, undo, redo, canUndo } = useScheduleStore(scheduleRepository)
   const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(loadSelectedScheduleId)
-  /** Atividades selecionadas (Ctrl/⌘+clique adiciona ou remove da seleção). */
+  /** Atividades selecionadas (Ctrl/⌘ ou Shift + clique adiciona ou remove da seleção). */
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
-  /** Dias em foco: cabeçalhos clicados (Ctrl/⌘ acumula). Destino do Ctrl+V sem o mouse na grade. */
+  /** Dias em foco: cabeçalhos clicados (Ctrl/⌘ ou Shift acumula). Destino do Ctrl+V sem o mouse na grade. */
   const [focusedDays, setFocusedDays] = useState<ReadonlySet<DayIndex>>(() => new Set())
   /**
    * Área vazia marcada pelo botão direito (menu "Colar"/"Nova atividade"), ainda sem popover: o + abre o popover
@@ -102,11 +103,6 @@ export default function App() {
     setCellSelection(null)
   }, [])
   const [editor, setEditor] = useState<EditorState>(null)
-  /**
-   * Modo de seleção (botão do cursor no fim da barra lateral): age como se o Ctrl/⌘ estivesse pressionado — arrastar
-   * num espaço vazio seleciona por área e clicar em atividades ou cabeçalhos de dia acumula na seleção.
-   */
-  const [selectionMode, setSelectionMode] = useState(false)
   /** Último popover de atividade aberto: continua montado (fechando) até a animação de saída terminar. */
   const [closingPopover, setClosingPopover] = useState<{
     key: string
@@ -331,12 +327,41 @@ export default function App() {
     [apply, selectOnly, confirmOverwrite],
   )
 
+  /** Várias selecionadas movidas juntas (arrastando uma delas): um passo de desfazer. */
+  const handleCommitGroup = useCallback(
+    async (moves: { id: string; range: TimeRange }[]) => {
+      const keep = new Set(moves.map((m) => m.id))
+      const ranges = moves.map((m) => m.range)
+      if (!(await confirmOverwrite(ranges, keep))) return
+      apply((d) => moves.reduce((next, m) => ops.updateActivity(next, m.id, m.range), clearRanges(ranges, keep)(d)))
+      selectOnly(moves.map((m) => m.id))
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apply, selectOnly, confirmOverwrite],
+  )
+
+  /** Várias selecionadas arrastadas juntas com Ctrl/Alt: uma cópia de cada (as originais ficam no lugar). */
+  const handleCopyGroup = useCallback(
+    async (items: { activity: Activity; range: TimeRange }[]) => {
+      const ranges = items.map((i) => i.range)
+      if (!(await confirmOverwrite(ranges))) return
+      const copies = items.map(({ activity, range }) => ({ ...activity, ...range, id: createId() }))
+      apply((d) => {
+        const cleared = clearRanges(ranges)(d)
+        return { ...cleared, activities: [...cleared.activities, ...copies] }
+      })
+      selectOnly(copies.map((c) => c.id))
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apply, selectOnly, confirmOverwrite],
+  )
+
   const handleActivityClick = useCallback(
-    (activity: Activity, ctrl: boolean) => {
-      if (ctrl || selectionMode) {
+    (activity: Activity, additive: boolean) => {
+      if (additive) {
         setCellSelection(null)
         // (o foco dos dias é mantido durante a seleção com Ctrl/⌘)
-        // Ctrl/⌘+clique: adiciona ou remove da seleção, sem abrir o popover.
+        // Ctrl/⌘ ou Shift + clique: adiciona ou remove da seleção, sem abrir o popover.
         setSelectedIds((prev) => {
           const next = new Set(prev)
           if (next.has(activity.id)) next.delete(activity.id)
@@ -357,17 +382,16 @@ export default function App() {
       selectOnly([activity.id])
       setEditor((e) => (e?.mode === 'edit' && e.activityId === activity.id ? e : null))
     },
-    [selectOnly, selectedIds, mobile, selectionMode],
+    [selectOnly, selectedIds, mobile],
   )
 
   /** Abre o popover de edição da atividade (e a deixa como única selecionada). */
   const handleActivityEdit = useCallback(
     (activity: Activity) => {
-      if (selectionMode) return // (como Ctrl + clique duplo: no modo de seleção não abre a edição)
       selectOnly([activity.id])
       setEditor({ mode: 'edit', activityId: activity.id })
     },
-    [selectOnly, selectionMode],
+    [selectOnly],
   )
 
   /**
@@ -415,12 +439,11 @@ export default function App() {
 
   /**
    * Clique no cabeçalho de um dia: a coluna fica em foco e todas as atividades dela são selecionadas.
-   * Ctrl/⌘+clique acumula dias (ou tira o dia, se já estava em foco). Clicar de novo no único dia
+   * Ctrl/⌘ ou Shift + clique acumula dias (ou tira o dia, se já estava em foco). Clicar de novo no único dia
    * em foco desfaz o foco e a seleção. Sem o mouse na grade, o Ctrl+V cola nos dias em foco.
    */
   const handleDayHeaderClick = useCallback(
-    (day: DayIndex, ctrl: boolean) => {
-      const additive = ctrl || selectionMode
+    (day: DayIndex, additive: boolean) => {
       setEditor(null)
       setCellSelection(null)
       const ids = scheduleActivities.filter((a) => a.day === day).map((a) => a.id)
@@ -447,10 +470,10 @@ export default function App() {
       setFocusedDays(new Set([day]))
       setSelectedIds(new Set(ids))
     },
-    [scheduleActivities, focusedDays, selectedIds, selectionMode],
+    [scheduleActivities, focusedDays, selectedIds],
   )
 
-  /** Seleção por área (Ctrl/⌘ + arrastar na grade). */
+  /** Seleção por área (Ctrl/⌘ ou Shift + arrastar na grade). */
   const handleMarqueeSelect = useCallback((ids: ReadonlySet<string>) => {
     setSelectedIds(ids)
     setCellSelection(null)
@@ -915,7 +938,6 @@ export default function App() {
     // Com o popover aberto, Esc só o fecha (a seleção continua).
     onEscape: () => {
       if (!editor) selectOnly([])
-      setSelectionMode(false)
     },
     onCopy: () => copyActivities(),
     onCut: () => cutActivities(),
@@ -934,6 +956,11 @@ export default function App() {
   const shortcut = (key: string) => (
     <kbd className="font-sans text-xs text-(--theme-text-400)">{IS_MAC ? `⌘${key}` : `Ctrl+${key}`}</kbd>
   )
+  /** Atividades selecionadas no cronograma aberto (para a barra flutuante de ações). */
+  const selectedActivities = scheduleActivities.filter((a) => selectedIds.has(a.id))
+  // Só com mais de uma selecionada (com uma, as ações ficam na própria atividade: ✎, menu do botão direito).
+  const selectionBarShown = selectedActivities.length > 1 && !editor && !mobile
+
   const activityMenuItems: MenuEntry[] = menuActivity
     ? [
         ...(menuTargets.length === 1
@@ -1023,11 +1050,6 @@ export default function App() {
                 menuFinalFocus={scheduleMenuFinalFocus}
                 onReorder={reorderSchedules}
                 themeMenu={themeMenu}
-                selectionMode={selectionMode}
-                onToggleSelectionMode={() => {
-                  setEditor(null)
-                  setSelectionMode((on) => !on)
-                }}
               />
             )}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
@@ -1075,6 +1097,8 @@ export default function App() {
                         onCreate={handleCreate}
                         onCommit={handleCommit}
                         onCopy={handleCopyDrop}
+                        onCommitGroup={handleCommitGroup}
+                        onCopyGroup={handleCopyGroup}
                         onActivityClick={handleActivityClick}
                         onActivityEdit={handleActivityEdit}
                         onActivityContextMenu={handleActivityContextMenu}
@@ -1098,7 +1122,6 @@ export default function App() {
                         focusedDays={focusedDays}
                         sidePanelOpen={summaryOpen && !compactSummary}
                         onMarqueeSelect={handleMarqueeSelect}
-                        selectionMode={selectionMode}
                       />
                       {/* Painel "Resumo" à direita da grade (em telas menores, o drawer abaixo) */}
                       {/*
@@ -1267,35 +1290,53 @@ export default function App() {
           enquanto o novo entra). Com "reduzir movimento" no sistema, só o fade.
        */}
       <MotionConfig reducedMotion="user">
-        {/* Modo de seleção ligado: aviso flutuante embaixo, no meio, com quantas estão selecionadas e "Sair". */}
+        {/*
+          Barra flutuante embaixo, no meio, enquanto houver mais de uma atividade selecionada (e nenhum popover aberto):
+          quantas são e as principais ações (recortar, copiar, excluir) e limpar a seleção.
+        */}
         <AnimatePresence>
-          {selectionMode && !mobile && (
+          {selectionBarShown && (
             <motion.div
-              key="selection-mode"
-              role="status"
+              key="selection-bar"
+              role="toolbar"
+              aria-label="Ações das atividades selecionadas"
               initial={{ opacity: 0, y: 16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15, ease: 'easeIn' } }}
               transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
-              className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-(--theme-accent) py-1.5 pr-1.5 pl-4 text-sm font-medium whitespace-nowrap text-white shadow-lg print:hidden"
+              // Mesmo visual do popover da atividade (fundo branco, borda suave, sombra), em formato de pílula.
+              className="theme-neutral fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white py-1.5 pr-1.5 pl-5 text-sm whitespace-nowrap text-(--theme-text-700) shadow-xl ring-1 ring-slate-200 print:hidden"
             >
-              <MousePointer2 size={16} aria-hidden />
-              <span>
-                Modo de seleção
-                {selectedIds.size > 0 && (
-                  <span className="font-normal opacity-80">
-                    {' '}
-                    · {selectedIds.size} {selectedIds.size === 1 ? 'selecionada' : 'selecionadas'}
-                  </span>
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectionMode(false)}
-                className="cursor-pointer rounded-full bg-white/20 px-3 py-1 outline-none hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white"
+              <span className="mr-2 font-semibold text-(--theme-text-900)">{selectedActivities.length} selecionadas</span>
+              <SelectionBarButton
+                label="Recortar"
+                hint={IS_MAC ? '⌘X' : 'Ctrl+X'}
+                icon={<Scissors size={15} />}
+                onClick={() => cutActivities(selectedActivities.map((a) => a.id))}
+              />
+              <SelectionBarButton
+                label="Copiar"
+                hint={IS_MAC ? '⌘C' : 'Ctrl+C'}
+                icon={<Copy size={15} />}
+                onClick={() => copyActivities(selectedActivities.map((a) => a.id))}
+              />
+              <SelectionBarButton
+                label="Excluir"
+                hint="Delete"
+                icon={<Trash2 size={15} />}
+                danger
+                onClick={() => deleteActivities(selectedActivities.map((a) => a.id))}
+              />
+              <span aria-hidden className="mx-1 h-5 w-px bg-slate-200" />
+              <TooltipButton
+                content="Limpar seleção (Esc)"
+                side="top"
+                aria-label="Limpar seleção"
+                onClick={() => selectOnly([])}
+                className="btn-icon"
               >
-                Sair
-              </button>
+                <X size={16} />
+              </TooltipButton>
             </motion.div>
           )}
         </AnimatePresence>
@@ -1310,8 +1351,8 @@ export default function App() {
               transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
               className={cn(
                 'fixed left-1/2 z-60 -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm font-medium shadow-lg print:hidden',
-                // Com o aviso do modo de seleção embaixo, o toast sobe para não ficar por cima dele.
-                selectionMode && !mobile ? 'bottom-18' : 'bottom-4',
+                // Com a barra de ações da seleção embaixo, o toast sobe para não ficar por cima dela.
+                selectionBarShown ? 'bottom-18' : 'bottom-4',
                 toast.tone === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white',
               )}
             >
@@ -1321,5 +1362,35 @@ export default function App() {
         </AnimatePresence>
       </MotionConfig>
     </div>
+  )
+}
+
+/** Botão da barra flutuante da seleção: ícone e rótulo; o atalho aparece no tooltip. */
+function SelectionBarButton({
+  label,
+  hint,
+  icon,
+  danger,
+  onClick,
+}: {
+  label: string
+  hint: string
+  icon: ReactNode
+  danger?: boolean
+  onClick: () => void
+}) {
+  return (
+    <TooltipButton
+      content={`${label} (${hint})`}
+      side="top"
+      onClick={onClick}
+      className={cn(
+        'flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
+        danger ? 'text-red-600 hover:bg-red-50' : 'hover:bg-slate-100 hover:text-(--theme-text-900)',
+      )}
+    >
+      {icon}
+      {label}
+    </TooltipButton>
   )
 }

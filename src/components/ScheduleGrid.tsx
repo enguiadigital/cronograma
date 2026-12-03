@@ -25,6 +25,10 @@ type Props = {
   onCommit: (activityId: string, range: TimeRange) => void
   /** Arraste com Ctrl/Alt: cópia da atividade no lugar em que foi solta. */
   onCopy: (activity: Activity, range: TimeRange) => void
+  /** Várias selecionadas movidas juntas (arrastando uma delas). */
+  onCommitGroup: (moves: { id: string; range: TimeRange }[]) => void
+  /** Várias selecionadas arrastadas juntas com Ctrl/Alt: cópias. */
+  onCopyGroup: (items: { activity: Activity; range: TimeRange }[]) => void
   /** Clique com o botão direito numa atividade: menu de ações no ponto (x, y). */
   onActivityContextMenu?: (activity: Activity, x: number, y: number) => void
   /** Clique com o botão direito numa área vazia: célula clicada e ponto (x, y) da tela. */
@@ -52,8 +56,6 @@ type Props = {
   focusedDays?: ReadonlySet<DayIndex>
   /** Seleção por área (Ctrl/⌘ + arrastar num espaço vazio): nova seleção de atividades. */
   onMarqueeSelect?: (ids: ReadonlySet<string>) => void
-  /** Modo de seleção ligado: arrastar num espaço vazio seleciona por área (como com Ctrl/⌘). */
-  selectionMode?: boolean
   /** Painel à direita aberto ("Resumo"): o card também arredonda o canto superior direito. */
   sidePanelOpen?: boolean
 }
@@ -79,6 +81,8 @@ export function ScheduleGrid({
   onCreate,
   onCommit,
   onCopy,
+  onCommitGroup,
+  onCopyGroup,
   onActivityContextMenu,
   onCellContextMenu,
   onActivityClick,
@@ -94,7 +98,6 @@ export function ScheduleGrid({
   focusedDays = NO_DAYS,
   sidePanelOpen = false,
   onMarqueeSelect,
-  selectionMode,
 }: Props) {
   const { days, startMinutes } = grid
   const rows = rowCount(grid)
@@ -158,11 +161,14 @@ export function ScheduleGrid({
     rowHeight,
     grid,
     activities,
+    selectedIds,
     getColumn,
     scrollContainer: scrollRef,
     onCreate,
     onCommit,
     onCopy,
+    onCommitGroup,
+    onCopyGroup,
     onActivityClick,
     onDragStart,
   })
@@ -219,8 +225,6 @@ export function ScheduleGrid({
           'schedule-scroll theme-neutral relative [-webkit-touch-callout:none] min-h-0 flex-1 overflow-auto overscroll-contain rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
           // No desktop o painel fica ao lado (no celular ele vai para baixo da grade).
           sidePanelOpen && 'lg:rounded-tr-xl',
-          // Modo de seleção: seta padrão em toda a grade (células, atividades e alças).
-          selectionMode && 'selection-mode',
         )}
       >
         <div ref={contentRef} className="relative min-w-full md:min-w-190">
@@ -233,9 +237,11 @@ export function ScheduleGrid({
             {days.map((day) => (
               <TooltipButton
                 key={day}
-                content={`Selecionar as atividades de ${DAYS[day].toLowerCase()} (Ctrl+clique adiciona à seleção)`}
+                content={`Selecionar as atividades de ${DAYS[day].toLowerCase()} (Ctrl ou Shift + clique adiciona à seleção)`}
                 side="bottom"
-                onClick={(e) => onDayHeaderClick?.(day, e.ctrlKey || e.metaKey)}
+                onClick={(e) => onDayHeaderClick?.(day, e.ctrlKey || e.metaKey || e.shiftKey)}
+                // Shift+clique: sem selecionar o texto da página.
+                onMouseDown={(e) => e.shiftKey && e.preventDefault()}
                 // No macOS, Ctrl+clique vira clique direito (sem evento "click"): trata como seleção aditiva.
                 onContextMenu={(e) => {
                   if (!e.ctrlKey) return
@@ -287,9 +293,9 @@ export function ScheduleGrid({
                 }}
                 data-day={day}
                 aria-label={`${DAYS[day]}: clique e arraste para criar uma atividade`}
-                // Ctrl/⌘ + arrastar num espaço vazio: seleção por área (em vez de escolher um período).
+                // Ctrl/⌘ ou Shift + arrastar num espaço vazio: seleção por área (em vez de escolher um período).
                 onPointerDown={(e) =>
-                  onMarqueeSelect && (selectionMode || e.ctrlKey || e.metaKey) ? startMarquee(e) : startCreate(e, day)
+                  onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey) ? startMarquee(e) : startCreate(e, day)
                 }
                 onPointerMove={(e) => {
                   // Só com mouse e fora de atividades, botões e arrastes; células ocupadas não ficam realçadas.
@@ -312,7 +318,6 @@ export function ScheduleGrid({
                   // (o botão direito numa atividade é tratado por ela)
                   if ((e.target as Element).closest('[data-activity]')) return
                   e.preventDefault()
-                  if (selectionMode) return // modo de seleção: sem o menu (colar / nova atividade)
                   if (e.ctrlKey) return // Ctrl+clique no macOS: não é botão direito
                   if (lastPointerWasTouch()) return // celular: segurar o dedo é para escolher um período
                   const offset = e.clientY - e.currentTarget.getBoundingClientRect().top
@@ -341,7 +346,7 @@ export function ScheduleGrid({
                 ))}
 
                 {/* Hover numa célula vazia: realce com um + (clique ou arraste ali para adicionar). */}
-                {hoverCell?.day === day && !preview && !selectionMode && (
+                {hoverCell?.day === day && !preview && (
                   <div
                     aria-hidden
                     className="pointer-events-none absolute inset-x-1 grid place-items-center rounded-md bg-slate-900/5 text-(--theme-text-400) print:hidden"
@@ -363,19 +368,18 @@ export function ScheduleGrid({
                       category={categories.get(activity.categoryId)}
                       dayStart={startMinutes}
                       selected={selectedIds.has(activity.id)}
-                      controls={!selectionMode && selectedIds.size === 1 && selectedIds.has(activity.id)}
+                      controls={selectedIds.size === 1 && selectedIds.has(activity.id)}
                       editing={editingId === activity.id}
-                      dimmed={preview?.activityId === activity.id && !preview.copy}
-                      onPointerDown={(e, mode) => {
-                        // Modo de seleção: só seleciona (sem mover, esticar nem copiar). As alças deixam o toque
-                        // seguir para o bloco, que acrescenta ou tira a atividade da seleção.
-                        if (!selectionMode) return startActivityDrag(e, activity, mode)
-                        if (mode !== 'move' || e.button !== 0) return
-                        e.stopPropagation()
-                        onActivityClick(activity, true)
-                      }}
+                      // Movendo (não copiando), a original fica esmaecida no lugar — inclusive as do grupo.
+                      dimmed={
+                        !!preview &&
+                        !preview.copy &&
+                        (preview.activityId === activity.id ||
+                          !!preview.group?.some((g) => g.activityId === activity.id))
+                      }
+                      onPointerDown={(e, mode) => startActivityDrag(e, activity, mode)}
                       onEdit={() => onActivityEdit(activity)}
-                      onContextMenu={selectionMode ? undefined : (x, y) => onActivityContextMenu?.(activity, x, y)}
+                      onContextMenu={(x, y) => onActivityContextMenu?.(activity, x, y)}
                     />
                   ))}
 
@@ -425,6 +429,18 @@ export function ScheduleGrid({
                     color={preview.categoryId ? categories.get(preview.categoryId)?.color : undefined}
                   />
                 )}
+                {/* Movendo várias juntas: a prévia de cada uma das outras. */}
+                {preview?.group
+                  ?.filter((g) => g.day === day)
+                  .map((g) => (
+                    <ActivityGhost
+                      key={g.activityId}
+                      range={g}
+                      valid={preview.valid}
+                      dayStart={startMinutes}
+                      color={categories.get(g.categoryId)?.color}
+                    />
+                  ))}
               </div>
             ))}
           </div>

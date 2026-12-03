@@ -115,7 +115,7 @@ export function ActivityBlock({
         onPointerDown(e, 'move')
       }}
       onDoubleClick={(e) => {
-        if (!e.ctrlKey && !e.metaKey) onEdit()
+        if (!e.ctrlKey && !e.metaKey && !e.shiftKey) onEdit()
       }}
       // Botão direito: menu de ações da atividade. Ctrl+clique no macOS (seleção múltipla) também gera
       // "contextmenu": aí não abre nada (nem o menu do navegador).
