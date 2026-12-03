@@ -8,8 +8,11 @@ export const DAY_END = 21 * 60
 export const MIDNIGHT = 24 * 60
 /** Tamanho de cada célula da grade, em minutos. */
 export const STEP = 30
-/** Altura mínima de uma linha de 30 minutos, em pixels (ela estica para a grade ocupar a tela). */
-export const ROW_HEIGHT = 36
+/**
+ * Altura mínima de uma linha de 30 minutos, em pixels (ela estica para a grade ocupar a tela). 39px = bloco de
+ * atividade de 30 min com 36px + os 3px de espaço (ver `geometry` em ActivityBlock).
+ */
+export const ROW_HEIGHT = 39
 
 export const DAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'] as const
 export const DAY_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] as const

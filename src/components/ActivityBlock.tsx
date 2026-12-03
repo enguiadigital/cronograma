@@ -50,8 +50,11 @@ function geometry(range: Pick<TimeRange, 'startMinutes' | 'endMinutes'>, dayStar
   const rowsFromTop = (range.startMinutes - dayStart) / STEP
   const rows = (range.endMinutes - range.startMinutes) / STEP
   return {
-    top: `calc(var(--row-h) * ${rowsFromTop} + 1px)`,
-    height: `calc(var(--row-h) * ${rows} - 2px)`,
+    // Mesmo espaço (1px) entre o bloco e as linhas da grade em cima/embaixo e nas laterais: entre dois blocos vizinhos
+    // fica sempre 1px + a linha de 1px + 1px, na vertical e na horizontal. A linha de cima de cada linha da grade ocupa
+    // o 1º px, por isso o +2px.
+    top: `calc(var(--row-h) * ${rowsFromTop} + 2px)`,
+    height: `calc(var(--row-h) * ${rows} - 3px)`,
   }
 }
 
@@ -131,7 +134,7 @@ export function ActivityBlock({
         }
       }}
       className={cn(
-        'group absolute inset-x-1 z-10 cursor-grab touch-pan-y overflow-hidden rounded-md px-1.5 shadow-sm outline-none',
+        'group absolute inset-x-px z-10 cursor-grab touch-pan-y overflow-hidden rounded-md px-1.5 shadow-sm outline-none',
         'transition-[box-shadow,opacity] active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-1',
         selected && 'ring-2 ring-(--theme-accent) ring-offset-1',
         dimmed && 'opacity-35',
@@ -211,7 +214,7 @@ export function ActivityGhost({ range, color, valid, dayStart, draft, onAdd }: G
       aria-hidden={!onAdd || undefined}
       data-activity-draft={draft || undefined}
       className={cn(
-        'absolute inset-x-1 z-20 flex items-start rounded-md border-2 border-dashed px-1.5 py-0.5 text-sm font-semibold',
+        'absolute inset-x-px z-20 flex items-start rounded-md border-2 border-dashed px-1.5 py-0.5 text-sm font-semibold',
         // Não captura o ponteiro: clicar ou arrastar por cima dele faz uma nova seleção na grade (só o + é clicável).
         'pointer-events-none',
         !valid && 'border-red-600 bg-red-50/95 text-red-700',

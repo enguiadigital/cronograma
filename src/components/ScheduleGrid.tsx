@@ -364,10 +364,11 @@ export function ScheduleGrid({
                 {hoverCell?.day === day && !preview && (
                   <div
                     aria-hidden
-                    className="pointer-events-none absolute inset-x-1 grid place-items-center rounded-md bg-slate-900/5 text-(--theme-text-400) print:hidden"
+                    className="pointer-events-none absolute inset-x-px grid place-items-center rounded-md bg-slate-900/5 text-(--theme-text-400) print:hidden"
                     style={{
-                      top: `calc(var(--row-h) * ${(hoverCell.startMinutes - startMinutes) / STEP} + 1px)`,
-                      height: 'calc(var(--row-h) - 2px)',
+                      // (mesmo espaço dos blocos de atividade: ver `geometry` em ActivityBlock)
+                      top: `calc(var(--row-h) * ${(hoverCell.startMinutes - startMinutes) / STEP} + 2px)`,
+                      height: 'calc(var(--row-h) - 3px)',
                     }}
                   >
                     <Plus size={14} className="opacity-70" />
