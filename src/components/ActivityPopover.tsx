@@ -157,6 +157,10 @@ export function ActivityPopover({
   const [shownView, setShownView] = useState<'form' | 'categories'>('form')
   const [organizing, setOrganizing] = useState(false)
   const [query, setQuery] = useState('')
+  /** Nome digitado na tela "Primeira categoria" (quando ainda não há nenhuma). */
+  const [firstName, setFirstName] = useState('')
+  /** Nome digitado no campo "Nova categoria" do rodapé do modo Editar. */
+  const [newName, setNewName] = useState('')
   /** Resultado destacado pelas setas na busca (-1 = nenhum; Enter então escolhe o primeiro). */
   const [activeIndex, setActiveIndex] = useState(-1)
   const [categoriesDraft, setCategoriesDraft] = useState<Category[]>([])
@@ -175,13 +179,13 @@ export function ActivityPopover({
     setFooterHeight(footer instanceof HTMLElement ? footer.offsetHeight : 0)
     setQuery('')
     setActiveIndex(-1)
-    // Sem nenhuma categoria, não há o que buscar: abre direto no modo Editar.
-    if (categories.length === 0) startOrganizing()
-    else setOrganizing(false)
+    setFirstName('')
+    setOrganizing(false)
     setView('categories')
   }
   /** Entra no modo Editar (rascunho da lista atual). */
   function startOrganizing() {
+    setNewName('')
     setCategoriesDraft(categories.map((c) => ({ ...c })))
     setSavedCategoryIds(new Set(categories.map((c) => c.id)))
     setOrganizing(true)
@@ -219,6 +223,12 @@ export function ActivityPopover({
   const showCreate = search !== '' && !exactMatch
   const createFromSearch = () => {
     onCreateCategory(query.trim())
+    setView('form')
+  }
+  const noCategories = categories.length === 0
+  const createFirst = () => {
+    if (!firstName.trim()) return
+    onCreateCategory(firstName.trim())
     setView('form')
   }
 
@@ -487,17 +497,63 @@ export function ActivityPopover({
           <span className="min-w-0 flex-1 truncate">Criar categoria “{query.trim()}”</span>
         </button>
       )}
-      {categories.length === 0 && (
-        <p className="py-6 text-center text-sm text-(--theme-text-500)">Nenhuma categoria ainda. Clique em Editar para adicionar.</p>
-      )}
     </>
   )
 
+  // Sem nenhuma categoria: tela para criar a primeira (nome + Criar; a cor vem da paleta).
+  const firstCategory = (
+    <div className="flex h-full flex-col items-center justify-center gap-4 py-4 text-center">
+      <h3 className="text-sm font-semibold text-(--theme-text-900)">Crie sua primeira categoria</h3>
+      <div className="flex w-full items-center gap-2">
+        <input
+          className="input min-w-0 flex-1"
+          value={firstName}
+          onChange={(e) => setFirstName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            e.preventDefault()
+            createFirst()
+          }}
+          autoFocus
+          data-autofocus
+          maxLength={60}
+          placeholder="Ex.: Trabalho, Estudo…"
+          aria-label="Nome da categoria"
+        />
+        <button type="button" onClick={createFirst} disabled={!firstName.trim()} className="btn btn-primary btn-sm">
+          Criar
+        </button>
+      </div>
+    </div>
+  )
+
   // Rodapé das categorias, só no modo Editar: "Nova categoria" (fixo, fora da rolagem da lista).
+  // Mesmo estilo da tela da primeira categoria: campo + Adicionar (Enter também adiciona).
+  const addFromFooter = () => {
+    const name = newName.trim()
+    if (!name) return
+    setCategoriesDraft((list) => addBlankCategory(list, name))
+    setNewName('')
+  }
   const categoriesFooter = (
-    <button type="button" onClick={() => setCategoriesDraft(addBlankCategory)} className="btn btn-secondary btn-sm">
-      <Plus size={16} /> Nova categoria
-    </button>
+    <>
+      <input
+        className="input min-w-0 flex-1"
+        value={newName}
+        onChange={(e) => setNewName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          addFromFooter()
+        }}
+        maxLength={60}
+        placeholder="Nova categoria"
+        aria-label="Nome da nova categoria"
+      />
+      <button type="button" onClick={addFromFooter} disabled={!newName.trim()} className="btn btn-primary btn-sm">
+        Adicionar
+      </button>
+    </>
   )
 
   const categoriesContent = (
@@ -511,6 +567,7 @@ export function ActivityPopover({
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={organizing ? 'edit' : 'pick'}
+          className={!organizing && noCategories ? 'h-full' : undefined}
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
@@ -523,6 +580,8 @@ export function ActivityPopover({
               isNew={isNewCategory}
               activities={activities}
             />
+          ) : noCategories ? (
+            firstCategory
           ) : (
             categoryList
           )}
@@ -569,7 +628,7 @@ export function ActivityPopover({
           ? organizing
             ? // Editando: sem o ‹ (sai por Concluir; Esc também conclui, voltando para a lista).
               { title: 'Editar categorias', onBack: finishOrganizing, action: organizeButton, hideButton: true }
-            : { title: 'Categorias', onBack: leaveCategories, action: organizeButton }
+            : { title: 'Categorias', onBack: leaveCategories, action: noCategories ? undefined : organizeButton }
           : undefined
       }
       actions={

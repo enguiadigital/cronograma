@@ -58,7 +58,7 @@ export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) 
   return (
     <>
       {draft.length === 0 && (
-        <p className="py-6 text-center text-sm text-(--theme-text-500)">Nenhuma categoria. Clique em “Nova categoria”.</p>
+        <p className="py-6 text-center text-sm text-(--theme-text-500)">Nenhuma categoria. Digite um nome abaixo para adicionar.</p>
       )}
       <Reorder.Group axis="y" values={draft} onReorder={setDraft} className="space-y-2">
         {draft.map((c) => (
@@ -93,11 +93,16 @@ function CategoryRow({
   const controls = useDragControls()
   const [dragging, setDragging] = useState(false)
   const blank = c.name.trim() === ''
-  // Categoria nova (criada ao digitar em "Adicionar categoria"): o foco vem para cá, com o cursor depois do texto.
+  // Categoria nova em branco: o foco vem para cá, com o cursor depois do texto. Já com nome (criada pelo campo do
+  // rodapé): só rola até ela, e o foco fica no campo para adicionar outra.
   const inputRef = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
     const input = inputRef.current
     if (!isNew || !input) return
+    if (!blank) {
+      input.scrollIntoView({ block: 'nearest' })
+      return
+    }
     input.focus()
     input.setSelectionRange(input.value.length, input.value.length)
     // eslint-disable-next-line react-hooks/exhaustive-deps

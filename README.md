@@ -96,9 +96,9 @@ No canto superior esquerdo (topo da barra lateral; no celular, antes do título 
   lado), com uma barra de busca no topo (sem diferenciar maiúsculas nem acentos) e a lista (✓ na atual). Clique numa
   categoria para escolhê-la e voltar ao formulário; Enter escolhe o primeiro resultado. Se nada for encontrado, "Criar
   categoria …" (ou Enter) cria na hora uma categoria com o texto buscado (com a próxima cor livre da paleta) e já a escolhe.
-  ‹ ou Esc voltam sem mudar. Sem nenhuma categoria, a tela não tem busca e já abre no modo Editar.
+  ‹ ou Esc voltam sem mudar. Sem nenhuma categoria, a tela mostra “Crie sua primeira categoria”: digite o nome e clique em **Criar** (ou Enter); ela já fica escolhida na atividade.
 - **Organizar categorias** (Reunião, Intervalo/Almoço…): o botão **Editar**, no lugar do × na tela Categorias. Crie
-  (**Nova categoria**, fixo no rodapé, que só aparece no modo Editar), renomeie, troque a cor (clique no quadrado de cor para abrir a paleta com os tons 300 do
+  (campo “Nova categoria” + **Adicionar**, fixo no rodapé do modo Editar; Enter também adiciona), renomeie, troque a cor (clique no quadrado de cor para abrir a paleta com os tons 300 do
   Tailwind), exclua ou reordene as categorias (arraste pela alça ⋮⋮, ou foque a alça e use ↑/↓). A ordem é a usada na
   escolha da categoria e na legenda. Não há Cancelar nem Salvar: as mudanças são salvas em **Concluir** (no lugar do Editar) ou ao sair da tela
   (‹, Esc ou fechando o popover), num passo de desfazer. Uma categoria que já existia deixada sem nome mantém o nome
