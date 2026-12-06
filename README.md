@@ -5,6 +5,11 @@ com a própria grade (dias e período), e **categorias** compartilhadas por todo
 30 minutos (por padrão de segunda a sábado, das 08:00 às 21:00; configurável por cronograma), com criação,
 movimentação e redimensionamento de atividades por clique e arraste.
 
+**Landing page:** sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app mostra uma landing page
+(`src/landing/Landing.tsx`: hero, prévia da grade, recursos e chamada final). "Criar cronograma" abre a tela de novo
+cronograma (Cancelar volta para a landing); com o primeiro cronograma criado, aparece o app. O Ctrl+Z continua
+valendo na landing (desfaz a exclusão do último cronograma).
+
 **Stack:** React 19 + TypeScript + Vite, Tailwind CSS v4, Base UI (`@base-ui/react`: Combobox, Dialog, Menu, Popover, Tooltip), Motion (animação ao reordenar as
 categorias), Vitest. O arraste usa pointer events
 próprios (sem biblioteca), o que funciona com mouse, caneta e toque.

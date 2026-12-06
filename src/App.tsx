@@ -15,6 +15,7 @@ import { ActivityPopover } from './components/ActivityPopover'
 import type { ActivityFormValues } from './components/ActivityPopover'
 import { SummaryDrawer } from './components/SummaryDrawer'
 import { MobileHome } from './components/MobileHome'
+import { Landing } from './landing/Landing'
 import { NewSchedulePage } from './components/NewSchedulePage'
 import { SMALL_SCREEN } from './components/drawerStyles'
 import { ScheduleGridDialog } from './components/ScheduleGridDialog'
@@ -78,7 +79,7 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 export default function App() {
   /** Confirmações com o diálogo do app (no lugar do `confirm()` nativo). */
   const confirm = useConfirm()
-  const { data, loaded, apply, undo, redo, canUndo } = useScheduleStore(scheduleRepository)
+  const { data, loaded, apply, undo, redo } = useScheduleStore(scheduleRepository)
   const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(loadSelectedScheduleId)
   /** Atividades selecionadas (Ctrl/⌘ ou Shift + clique adiciona ou remove da seleção). */
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -973,8 +974,8 @@ export default function App() {
   }
 
   // Os atalhos ficam ativos com o popover de atividade aberto (ele não é modal);
-  // só os modais (grade, tela de novo cronograma aberta pelo +) os desligam. Com a tela obrigatória (nenhum
-  // cronograma), continuam ativos: o Ctrl+Z desfaz a exclusão do último.
+  // só os modais (grade, tela de novo cronograma) os desligam. Com a landing (nenhum cronograma), continuam ativos:
+  // o Ctrl+Z desfaz a exclusão do último.
   // Em campos de texto/seleção as teclas mantêm o comportamento normal (ver useKeyboardShortcuts).
   useKeyboardShortcuts({
     enabled: gridScheduleId === null && !newScheduleOpen,
@@ -1064,10 +1065,13 @@ export default function App() {
   // (se o cronograma deixar de existir com o modal aberto, ele fecha)
   const gridSchedule = data.schedules.find((a) => a.id === gridScheduleId) ?? null
   const gridPresence = usePresence(gridSchedule)
-  // Sem nenhum cronograma (primeiro acesso, ou todos excluídos): obrigatória, sem fechar.
-  const newSchedulePresence = usePresence<'required' | 'optional'>(
-    loaded && data.schedules.length === 0 ? 'required' : newScheduleOpen ? 'optional' : null,
-  )
+  // Sem nenhum cronograma, ela abre pelo "Criar cronograma" da landing (e o Cancelar volta para a landing).
+  const newSchedulePresence = usePresence(newScheduleOpen)
+  /**
+   * Sem nenhum cronograma (primeiro acesso, ou todos excluídos): a landing page no lugar do app. Os atalhos continuam
+   * valendo (o Ctrl+Z desfaz a exclusão do último cronograma e volta para o app).
+   */
+  const showLanding = loaded && data.schedules.length === 0
 
   if (!loaded) {
     return <div className="grid min-h-dvh place-items-center text-(--theme-text-500)">Carregando…</div>
@@ -1077,6 +1081,11 @@ export default function App() {
     <div
       className="flex h-dvh flex-col bg-(--theme-bg) transition-colors print:h-auto print:transition-none"
     >
+      {showLanding ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Landing onCreate={() => setNewScheduleOpen(true)} />
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1">
         {mobile && mobileView === 'home' ? (
           <MobileHome
@@ -1267,6 +1276,7 @@ export default function App() {
           </>
         )}
       </div>
+      )}
 
       {/*
         Rodapé da seleção: com mais de uma atividade selecionada (e nenhum popover aberto), a página ganha uma faixa
@@ -1405,12 +1415,10 @@ export default function App() {
       {/* Com algo para desfazer (acabou de excluir o último), o campo não recebe o foco, para o Ctrl+Z desfazer. */}
       {newSchedulePresence.shown && (
         <NewSchedulePage
-          key={newSchedulePresence.shown}
           open={newSchedulePresence.open}
           onClosed={newSchedulePresence.onClosed}
           onCreate={createSchedule}
-          onCancel={newSchedulePresence.shown === 'optional' ? () => setNewScheduleOpen(false) : undefined}
-          focusName={newSchedulePresence.shown === 'required' ? !canUndo : undefined}
+          onCancel={() => setNewScheduleOpen(false)}
         />
       )}
 
