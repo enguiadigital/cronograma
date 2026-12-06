@@ -1107,13 +1107,29 @@ export default function App() {
                 themeMenu={themeMenu}
               />
             )}
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
+            {/*
+              Desktop: a grade (e o Resumo) não encostam na direita nem embaixo — 12px de espaço, cantos arredondados.
+              Com o rodapé da seleção, ele ocupa o espaço de baixo (o padding anima junto).
+            */}
+            <div
+              className={cn(
+                'flex min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-out lg:flex-row print:p-0',
+                !mobile && 'pr-3',
+                !mobile && !selectionBarShown && 'pb-3',
+              )}
+            >
               {/* Grade */}
               <main className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {schedule ? (
                   <>
                     {/* Header: nome do cronograma no meio e, à direita, o resumo. */}
-                    <div className="grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:px-0">
+                    {/* (no desktop, -mr-3 desfaz o espaço da direita: o botão do Resumo fica alinhado à borda da grade) */}
+                    <div
+                      className={cn(
+                        'grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:mr-0 print:px-0',
+                        !mobile && '-mr-3',
+                      )}
+                    >
                       {mobile ? (
                         // Celular: volta para a lista de cronogramas.
                         <TooltipButton
@@ -1154,7 +1170,7 @@ export default function App() {
                         onCopy={handleCopyDrop}
                         onCommitGroup={handleCommitGroup}
                         onCopyGroup={handleCopyGroup}
-                        roundedBottom={selectionBarShown}
+                        roundedBottom={!mobile}
                         onActivityClick={handleActivityClick}
                         onActivityEdit={handleActivityEdit}
                         onActivityContextMenu={handleActivityContextMenu}
@@ -1197,8 +1213,8 @@ export default function App() {
                             transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
                           >
                             <aside
-                              // Com o rodapé da seleção, o painel não encosta mais embaixo: arredonda o canto inferior.
-                              className={cn(sidePanelClass, selectionBarShown && 'rounded-bl-xl')}
+                              // No desktop o painel não encosta na direita nem embaixo: todos os cantos arredondados.
+                              className={cn(sidePanelClass, !mobile && 'rounded-xl')}
                               aria-labelledby="summary-panel-title"
                             >
                               {/* Cabeçalho no mesmo padrão do dos dias da grade (altura, texto e linha de baixo). */}
@@ -1270,7 +1286,18 @@ export default function App() {
             transition={{ duration: 0.2, ease: 'easeOut' }}
             className="flex shrink-0 items-center justify-center gap-1 overflow-hidden px-3 text-sm whitespace-nowrap text-(--theme-text-700) print:hidden"
           >
-            <span className="mr-2 font-semibold text-(--theme-text-900)">{selectedActivities.length} selecionadas</span>
+            {/* "× N selecionadas": mostra quantas e, clicando, limpa a seleção. Depois, as ações. */}
+            <TooltipButton
+              content="Limpar seleção (Esc)"
+              side="top"
+              aria-label={`${selectedActivities.length} selecionadas — limpar seleção`}
+              onClick={() => selectOnly([])}
+              // Mesmo estilo dos botões de ação da barra (SelectionBarButton).
+              className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 font-medium outline-none hover:bg-white hover:text-(--theme-text-900) focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <X size={15} />
+              {selectedActivities.length} selecionadas
+            </TooltipButton>
             <SelectionBarButton
               label="Recortar"
               hint={IS_MAC ? '⌘X' : 'Ctrl+X'}
@@ -1290,16 +1317,6 @@ export default function App() {
               danger
               onClick={() => deleteActivities(selectedActivities.map((a) => a.id))}
             />
-            <span aria-hidden className="mx-1 h-5 w-px bg-(--theme-border-strong)" />
-            <TooltipButton
-              content="Limpar seleção (Esc)"
-              side="top"
-              aria-label="Limpar seleção"
-              onClick={() => selectOnly([])}
-              className="btn-icon hover:bg-white"
-            >
-              <X size={16} />
-            </TooltipButton>
           </motion.footer>
         )}
       </AnimatePresence>

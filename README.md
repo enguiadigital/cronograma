@@ -66,7 +66,7 @@ e não ficam sobrepostas no mesmo dia do mesmo cronograma (ver Conflitos acima; 
 
 **Layout:** à esquerda, uma barra lateral só com ícones: uma bolinha por cronograma (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
 direito em qualquer uma, para abrir o menu de ações dele: Renomear, Grade, Duplicar, Imprimir e Excluir;
-no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cronograma novo. Arrastar uma bolinha muda a ordem. A grade fica num card colado na barra lateral e nas bordas direita e de baixo da tela (canto superior esquerdo arredondado,
+no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cronograma novo. Arrastar uma bolinha muda a ordem. A grade fica num card ao lado da barra lateral, com 12px de espaço na direita e embaixo (cantos arredondados,
 sombra bem sutil, sem bordas), sem linhas separando a barra
 lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
 cronograma e, à direita, o botão de **Resumo** (liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
@@ -97,10 +97,10 @@ No canto superior esquerdo (topo da barra lateral; no celular, antes do título 
   lado), com uma barra de busca no topo (sem diferenciar maiúsculas nem acentos) e a lista (✓ na atual). Clique numa
   categoria para escolhê-la e voltar ao formulário; Enter escolhe o primeiro resultado. Se nada for encontrado, "Criar
   categoria …" (ou Enter) cria na hora uma categoria com o texto buscado (com a próxima cor livre da paleta) e já a escolhe.
-  ‹ ou Esc voltam sem mudar. Sem nenhuma categoria, a tela mostra “Crie sua primeira categoria”: digite o nome e clique em **Criar** (ou Enter); ela já fica escolhida na atividade.
+  ‹ ou Esc voltam sem mudar. Sem nenhuma categoria, a tela mostra o mesmo campo “Nova categoria” do modo Editar (com o botão **+**, ou Enter); a categoria criada já fica escolhida na atividade.
 - **Organizar categorias** (Reunião, Intervalo/Almoço…): o botão **Editar**, no lugar do × na tela Categorias. Crie
-  (campo “Nova categoria” + **Adicionar**, fixo no rodapé do modo Editar; Enter também adiciona), renomeie, troque a cor (clique no quadrado de cor para abrir a paleta com os tons 300 do
-  Tailwind), exclua ou reordene as categorias (arraste pela alça ⋮⋮, ou foque a alça e use ↑/↓). A ordem é a usada na
+  (campo “Nova categoria” + botão **+** no topo do modo Editar, como a busca; Enter também adiciona; o Editar vira **Concluir**, que salva e volta para a lista no lugar), renomeie, troque a cor (clique no quadrado de cor para abrir a paleta com os tons 300 do
+  Tailwind), exclua ou reordene as categorias (clique e arraste o quadrado da cor — só o clique abre a paleta —, ou foque o quadrado e use ↑/↓). A ordem é a usada na
   escolha da categoria e na legenda. Não há Cancelar nem Salvar: as mudanças são salvas em **Concluir** (no lugar do Editar) ou ao sair da tela
   (‹, Esc ou fechando o popover), num passo de desfazer. Uma categoria que já existia deixada sem nome mantém o nome
   anterior; a última categoria criada ali já fica escolhida na atividade. Excluir uma categoria em uso exclui também as

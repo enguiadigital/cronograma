@@ -29,9 +29,9 @@ type Props = {
   /**
    * Tela interna (ex.: categorias): o header mostra ‹ e este título à esquerda, e Esc volta (chama `onBack`) em vez
    * de fechar o popover. `action`, se houver, fica no lugar do × (ex.: o botão de editar). `hideButton` esconde o ‹
-   * (o Esc continua chamando `onBack`).
+   * (o Esc continua chamando `onBack`); `hideClose` esconde o ×.
    */
-  back?: { title: string; onBack: () => void; action?: ReactNode; hideButton?: boolean }
+  back?: { title: string; onBack: () => void; action?: ReactNode; hideButton?: boolean; hideClose?: boolean }
 }
 
 /**
@@ -149,7 +149,7 @@ export function AnchoredPopover({
         <h2 className="min-w-0 flex-1 truncate pl-2 text-sm font-semibold text-(--theme-text-900)">{label}</h2>
       )}
       {!back && actions}
-      {back?.action ?? close}
+      {back?.hideClose ? null : (back?.action ?? close)}
     </div>
   )
 

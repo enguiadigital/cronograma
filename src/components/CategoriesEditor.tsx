@@ -1,4 +1,4 @@
-import { GripVertical, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { Reorder, useDragControls } from 'motion/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, SetStateAction } from 'react'
@@ -30,7 +30,7 @@ function moveBy<T extends { id: string }>(list: T[], id: string, step: -1 | 1): 
 
 /**
  * Tela "Categorias" do popover da atividade: editar nome e cor, excluir e reordenar as categorias
- * (arrastando pela alça ⋮⋮ ou com ↑/↓ na alça). A reordenação é animada com o `Reorder` do Motion.
+ * (arrastando pelo quadrado da cor ou com ↑/↓ nele). A reordenação é animada com o `Reorder` do Motion.
  * Trabalha sobre um rascunho, salvo ao sair da tela.
  */
 export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) {
@@ -58,9 +58,9 @@ export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) 
   return (
     <>
       {draft.length === 0 && (
-        <p className="py-6 text-center text-sm text-(--theme-text-500)">Nenhuma categoria. Digite um nome abaixo para adicionar.</p>
+        <p className="py-6 text-center text-sm text-(--theme-text-500)">Nenhuma categoria. Digite um nome acima para adicionar.</p>
       )}
-      <Reorder.Group axis="y" values={draft} onReorder={setDraft} className="space-y-2">
+      <Reorder.Group axis="y" values={draft} onReorder={setDraft} className="space-y-3">
         {draft.map((c) => (
           <CategoryRow
             key={c.id}
@@ -76,7 +76,7 @@ export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) 
   )
 }
 
-/** Uma linha da lista: só a alça ⋮⋮ inicia o arraste (o resto da linha continua clicável e editável). */
+/** Uma linha da lista: só o quadrado da cor inicia o arraste (o resto da linha continua clicável e editável). */
 function CategoryRow({
   category: c,
   isNew,
@@ -92,6 +92,8 @@ function CategoryRow({
 }) {
   const controls = useDragControls()
   const [dragging, setDragging] = useState(false)
+  /** Arraste pelo quadrado da cor acabou de acontecer: o clique ao soltar não abre a paleta. */
+  const justDraggedRef = useRef(false)
   const blank = c.name.trim() === ''
   // Categoria nova em branco: o foco vem para cá, com o cursor depois do texto. Já com nome (criada pelo campo do
   // rodapé): só rola até ela, e o foco fica no campo para adicionar outra.
@@ -108,11 +110,11 @@ function CategoryRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /** Teclado: ↑/↓ na alça move a categoria uma posição (a mudança de lugar também é animada). */
-  const onHandleKey = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+  /** Teclado: ↑/↓ no quadrado da cor move a categoria uma posição (a mudança de lugar também é animada). */
+  const onHandleKey = (e: ReactKeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
-    const handle = e.currentTarget
+    const handle = e.target as HTMLElement
     onMove(e.key === 'ArrowUp' ? -1 : 1)
     requestAnimationFrame(() => handle.focus())
   }
@@ -122,7 +124,10 @@ function CategoryRow({
       value={c}
       dragListener={false}
       dragControls={controls}
-      onDragStart={() => setDragging(true)}
+      onDragStart={() => {
+        justDraggedRef.current = true
+        setDragging(true)
+      }}
       onDragEnd={() => setDragging(false)}
       // Durante o arraste a linha "levanta": sombra e um leve aumento.
       whileDrag={{ scale: 1.02, boxShadow: '0 10px 25px -5px rgb(15 23 42 / 0.15)' }}
@@ -130,33 +135,36 @@ function CategoryRow({
       className={cn('relative -mx-1 rounded-lg bg-white px-1 py-0.5', dragging && 'z-10 ring-1 ring-slate-200')}
     >
       <div className="flex items-center gap-2">
-        <TooltipButton
-          content="Arraste para reordenar"
-          side="top"
+        {/*
+          Quadrado da cor: clique abre a paleta; clicar e arrastar reordena a linha (↑/↓ com ele em foco também).
+          O clique que vem junto ao soltar um arraste não abre a paleta.
+        */}
+        <span
+          className={cn('flex shrink-0 touch-none', dragging ? 'cursor-grabbing' : 'cursor-grab')}
+          // (eventos da paleta, que fica num portal, também passam por aqui pelo React: só valem os do quadrado)
           onPointerDown={(e) => {
-            if (e.button !== 0) return
-            e.preventDefault()
+            if (e.button !== 0 || !e.currentTarget.contains(e.target as Node)) return
+            justDraggedRef.current = false
             controls.start(e)
           }}
-          onKeyDown={onHandleKey}
-          className={cn(
-            // Estreita e puxada para a esquerda: o ícone fica alinhado ao 🏷 do campo Categoria do formulário.
-            'btn-icon -ml-1.5 w-7 shrink-0 touch-none rounded-md text-(--theme-text-400)',
-            dragging ? 'cursor-grabbing' : 'cursor-grab',
-          )}
-          aria-label={`Reordenar ${c.name} (use as setas para cima e para baixo)`}
+          onClickCapture={(e) => {
+            if (!justDraggedRef.current) return
+            justDraggedRef.current = false
+            e.stopPropagation()
+            e.preventDefault()
+          }}
+          onKeyDown={(e) => e.currentTarget.contains(e.target as Node) && onHandleKey(e)}
         >
-          <GripVertical size={16} />
-        </TooltipButton>
-        <ColorPalettePicker
-          colors={CATEGORY_COLORS}
-          value={c.color}
-          onChange={(color) => color && onChange({ color })}
-          heading="Cor da categoria"
-          label={`Cor de ${c.name}`}
-          triggerClassName="size-9 shrink-0 cursor-pointer rounded-lg ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-slate-500 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-1"
-          trigger={<span className="block size-full rounded-lg" style={{ backgroundColor: c.color }} aria-hidden />}
-        />
+          <ColorPalettePicker
+            colors={CATEGORY_COLORS}
+            value={c.color}
+            onChange={(color) => color && onChange({ color })}
+            heading="Cor da categoria"
+            label={`Cor de ${c.name} (arraste para reordenar)`}
+            triggerClassName="size-9 shrink-0 cursor-[inherit] rounded-lg ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-slate-500 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-1"
+            trigger={<span className="block size-full rounded-lg" style={{ backgroundColor: c.color }} aria-hidden />}
+          />
+        </span>
         <input
           className="input flex-1"
           value={c.name}
@@ -171,8 +179,8 @@ function CategoryRow({
           onClick={onRemove}
           content="Excluir categoria"
           side="top"
-          // Mesmo tamanho do ✎ do campo Categoria (alinhados à direita).
-          className="btn-icon size-8 shrink-0 text-(--theme-text-400) hover:text-red-600"
+          // 36px, como o quadrado da cor e o campo.
+          className="btn-icon shrink-0 text-(--theme-text-400) hover:text-red-600"
           aria-label={`Excluir ${c.name}`}
         >
           <Trash2 size={16} />

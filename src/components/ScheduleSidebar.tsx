@@ -52,6 +52,8 @@ export function ScheduleSidebar({
   const dragOrderRef = useRef<Schedule[] | null>(null)
   /** Um arraste acabou de terminar: o clique que vem junto ao soltar não troca de cronograma nem abre o menu. */
   const justDraggedRef = useRef(false)
+  /** Menu da bolinha aberto no momento em que ela foi apertada (null = clique pelo teclado). */
+  const wasOpenRef = useRef<boolean | null>(null)
   const list = dragOrder ?? schedules
 
   return (
@@ -104,9 +106,9 @@ export function ScheduleSidebar({
                   items={scheduleActions(schedule)}
                   finalFocus={menuFinalFocus}
                   onOpenChange={(open, details) => {
-                    // O toque na bolinha é tratado no clique (abaixo): o Menu reagiria já ao apertar o botão do
-                    // mouse, antes de saber se é um clique ou o início de um arraste.
-                    if (open && details.reason === 'trigger-press') return
+                    // O toque na bolinha (abrir e fechar) é tratado no clique (abaixo): o Menu reagiria já ao apertar
+                    // o botão do mouse, antes de saber se é um clique ou o início de um arraste.
+                    if (details.reason === 'trigger-press') return
                     setMenuId(open ? schedule.id : null)
                   }}
                 >
@@ -116,12 +118,18 @@ export function ScheduleSidebar({
                     aria-label={schedule.name}
                     aria-current={active ? 'page' : undefined}
                     tooltipDisabled={menuOpen}
+                    // Se o menu já estava aberto ao apertar: o clique fecha (o Menu pode fechá-lo sozinho antes do
+                    // clique, que então o abriria de novo).
+                    onPointerDown={() => (wasOpenRef.current = menuOpen)}
                     onClick={() => {
                       // O clique que vem junto ao soltar um arraste não faz nada.
                       if (justDraggedRef.current) return
-                      // Outro cronograma: só troca. O aberto: abre (ou fecha) o menu de ações.
-                      if (!active) onSelect(schedule.id)
-                      else setMenuId(menuOpen ? null : schedule.id)
+                      const wasOpen = wasOpenRef.current ?? menuOpen
+                      wasOpenRef.current = null
+                      // Menu aberto: fecha. Outro cronograma: só troca. O aberto: abre o menu de ações.
+                      if (wasOpen) setMenuId(null)
+                      else if (!active) onSelect(schedule.id)
+                      else setMenuId(schedule.id)
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault()

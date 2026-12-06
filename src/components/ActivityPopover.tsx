@@ -169,7 +169,7 @@ export function ActivityPopover({
   // com muitas categorias, a lista rola por dentro.
   const formRef = useRef<HTMLFormElement>(null)
   const [formHeight, setFormHeight] = useState<number | undefined>()
-  /** Altura do rodapé do formulário: fora do modo Editar a tela de categorias não tem rodapé e ocupa o lugar dele. */
+  /** Altura do rodapé do formulário: a tela de categorias não tem rodapé e ocupa o lugar dele. */
   const [footerHeight, setFooterHeight] = useState(0)
   const isNewCategory = (c: Category) => !savedCategoryIds.has(c.id)
   function openCategories() {
@@ -500,86 +500,90 @@ export function ActivityPopover({
     </>
   )
 
-  // Sem nenhuma categoria: tela para criar a primeira (nome + Criar; a cor vem da paleta).
-  const firstCategory = (
-    <div className="flex h-full flex-col items-center justify-center gap-4 py-4 text-center">
-      <h3 className="text-sm font-semibold text-(--theme-text-900)">Crie sua primeira categoria</h3>
-      <div className="flex w-full items-center gap-2">
+  /** Campo "Nova categoria" (ícone de etiqueta + botão + principal): fixo no topo enquanto a lista rola. */
+  const categoryNameField = (value: string, setValue: (v: string) => void, submit: () => void) => (
+    <div className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-white px-1 pb-3">
+      <div className="relative min-w-0 flex-1">
+        <Tag
+          size={16}
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-0.5 -translate-y-1/2 text-(--theme-text-400)"
+        />
         <input
-          className="input min-w-0 flex-1"
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
+          className="input pl-7!"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return
             e.preventDefault()
-            createFirst()
+            submit()
           }}
           autoFocus
           data-autofocus
           maxLength={60}
-          placeholder="Ex.: Trabalho, Estudo…"
-          aria-label="Nome da categoria"
+          placeholder="Nova categoria"
+          aria-label="Nome da nova categoria"
         />
-        <button type="button" onClick={createFirst} disabled={!firstName.trim()} className="btn btn-primary btn-sm">
-          Criar
-        </button>
       </div>
+      {/* Botão principal redondo só com o + (mesma altura do campo). */}
+      <TooltipButton
+        onClick={submit}
+        disabled={!value.trim()}
+        content="Adicionar categoria (Enter)"
+        side="bottom"
+        aria-label="Adicionar categoria"
+        className="btn btn-primary size-9 shrink-0 px-0"
+      >
+        <Plus size={16} />
+      </TooltipButton>
     </div>
   )
 
-  // Rodapé das categorias, só no modo Editar: "Nova categoria" (fixo, fora da rolagem da lista).
-  // Mesmo estilo da tela da primeira categoria: campo + Adicionar (Enter também adiciona).
-  const addFromFooter = () => {
+  // Sem nenhuma categoria: o mesmo campo do modo Editar no topo e, abaixo, o aviso. Criar já escolhe a categoria e
+  // volta ao formulário.
+  const firstCategory = (
+    <>
+      {categoryNameField(firstName, setFirstName, createFirst)}
+      <p className="py-6 text-center text-sm text-(--theme-text-500)">
+        Nenhuma categoria ainda. Digite um nome acima para criar a primeira.
+      </p>
+    </>
+  )
+
+  // Modo Editar: "Nova categoria" no topo (como a busca), com o botão + (Enter também adiciona).
+  const addNewCategory = () => {
     const name = newName.trim()
     if (!name) return
     setCategoriesDraft((list) => addBlankCategory(list, name))
     setNewName('')
   }
-  const categoriesFooter = (
-    <>
-      <input
-        className="input min-w-0 flex-1"
-        value={newName}
-        onChange={(e) => setNewName(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter') return
-          e.preventDefault()
-          addFromFooter()
-        }}
-        maxLength={60}
-        placeholder="Nova categoria"
-        aria-label="Nome da nova categoria"
-      />
-      <button type="button" onClick={addFromFooter} disabled={!newName.trim()} className="btn btn-primary btn-sm">
-        Adicionar
-      </button>
-    </>
-  )
-
+  const newCategoryField = categoryNameField(newName, setNewName, addNewCategory)
   const categoriesContent = (
     // Alinhado ao formulário: mesmo início no topo e nas laterais. O -m-1/p-1 só dá espaço para o anel de foco não ser
     // cortado pela rolagem (os +8px na altura compensam a margem negativa, para não mudar o tamanho do popover).
     <div
       className="-m-1 overflow-y-auto p-1"
-      style={{ height: formHeight === undefined ? undefined : formHeight + 8 + (organizing ? 0 : footerHeight) }}
+      style={{ height: formHeight === undefined ? undefined : formHeight + 8 + footerHeight }}
     >
       {/* Troca entre escolher e editar (Editar / Concluir): um fade rápido. */}
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={organizing ? 'edit' : 'pick'}
-          className={!organizing && noCategories ? 'h-full' : undefined}
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.09, ease: 'easeOut' }}
         >
           {organizing ? (
-            <CategoriesEditor
-              draft={categoriesDraft}
-              setDraft={setCategoriesDraft}
-              isNew={isNewCategory}
-              activities={activities}
-            />
+            <>
+              {newCategoryField}
+              <CategoriesEditor
+                draft={categoriesDraft}
+                setDraft={setCategoriesDraft}
+                isNew={isNewCategory}
+                activities={activities}
+              />
+            </>
           ) : noCategories ? (
             firstCategory
           ) : (
@@ -589,13 +593,13 @@ export function ActivityPopover({
       </AnimatePresence>
     </div>
   )
-  // No lugar do ×: Editar / Concluir.
+  // No lugar do ×: Editar, que vira Concluir enquanto edita (o conteúdo troca no lugar, sem mudar de tela).
   const organizeButton = (
     <button
       type="button"
       onClick={() => (organizing ? finishOrganizing() : startOrganizing())}
-      // Mesmo tamanho dos botões do rodapé (btn-sm): Editar ghost (sem fundo), Concluir principal.
-      className={cn('btn btn-sm', organizing ? 'btn-primary' : 'btn-ghost')}
+      // Mesmo tamanho dos botões do rodapé (btn-sm); Editar e Concluir no estilo ghost (sem fundo).
+      className="btn btn-ghost btn-sm"
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
@@ -617,7 +621,7 @@ export function ActivityPopover({
     <AnchoredPopover
       open={open}
       onClosed={onClosed}
-      label={inCategories ? (organizing ? 'Editar categorias' : 'Categorias') : label}
+      label={inCategories ? 'Categorias' : label}
       onClose={() => {
         if (inCategories && organizing) commitCategories()
         onClose()
@@ -625,10 +629,14 @@ export function ActivityPopover({
       getAnchor={getAnchor}
       back={
         inCategories
-          ? organizing
-            ? // Editando: sem o ‹ (sai por Concluir; Esc também conclui, voltando para a lista).
-              { title: 'Editar categorias', onBack: finishOrganizing, action: organizeButton, hideButton: true }
-            : { title: 'Categorias', onBack: leaveCategories, action: noCategories ? undefined : organizeButton }
+          ? // Mesmo cabeçalho ao editar: ‹ (salva e volta ao formulário), título e Editar/Concluir.
+            {
+              title: 'Categorias',
+              onBack: leaveCategories,
+              action: noCategories ? undefined : organizeButton,
+              // Sem nenhuma categoria (só o campo para criar a primeira): sem o ×.
+              hideClose: noCategories,
+            }
           : undefined
       }
       actions={
@@ -645,11 +653,7 @@ export function ActivityPopover({
         )
       }
       footer={
-        (shownView === 'form' || organizing) && (
-          <div className="flex w-full flex-wrap items-center gap-2">
-            {shownView === 'categories' ? categoriesFooter : formFooter}
-          </div>
-        )
+        shownView === 'form' && <div className="flex w-full flex-wrap items-center gap-2">{formFooter}</div>
       }
     >
       <Slide view={view} onExitComplete={() => setShownView(view)}>
