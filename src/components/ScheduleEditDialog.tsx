@@ -10,20 +10,32 @@ type Props = {
   /** Aberto (false = animando a saída; ao terminar, `onClosed`). */
   open?: boolean
   onClosed?: () => void
-  scheduleName: string
+  name: string
   grid: GridSettings
   /** Atividades deste cronograma (para avisar quantas ficariam fora da grade nova). */
   activities: Activity[]
-  /** Salva a grade (um passo de desfazer); as atividades fora dela são excluídas. */
-  onSave: (grid: GridSettings) => void
+  /** Salva o nome e a grade (um passo de desfazer); as atividades fora da grade são excluídas. */
+  onSave: (name: string, grid: GridSettings) => void
   onClose: () => void
 }
 
-/** Grade de um cronograma: dias da semana exibidos e período. Fica em rascunho até "Salvar". */
-export function ScheduleGridDialog({ open = true, onClosed, scheduleName, grid: savedGrid, activities, onSave, onClose }: Props) {
+/**
+ * Editar um cronograma: nome, dias da semana exibidos e período. Fica em rascunho até "Salvar" (ou Enter no nome).
+ */
+export function ScheduleEditDialog({
+  open = true,
+  onClosed,
+  name: savedName,
+  grid: savedGrid,
+  activities,
+  onSave,
+  onClose,
+}: Props) {
+  const [name, setName] = useState(savedName)
   const [grid, setGrid] = useState<GridSettings>(savedGrid)
+  const trimmed = name.trim()
   const outside = activitiesOutsideGrid(activities, grid).length
-  const invalid = !gridSettingsValid(grid)
+  const invalid = !trimmed || !gridSettingsValid(grid)
 
   const confirm = useConfirm()
   const save = async () => {
@@ -39,14 +51,14 @@ export function ScheduleGridDialog({ open = true, onClosed, scheduleName, grid: 
     ) {
       return
     }
-    onSave(grid)
+    onSave(trimmed, grid)
   }
 
   return (
     <Modal
       open={open}
       onClosed={onClosed}
-      title={`Grade de “${scheduleName}”`}
+      title="Editar cronograma"
       onClose={onClose}
       footer={
         <>
@@ -60,6 +72,25 @@ export function ScheduleGridDialog({ open = true, onClosed, scheduleName, grid: 
       }
     >
       <div className="space-y-6">
+        <div>
+          <label htmlFor="edit-schedule-name" className="label">
+            Nome
+          </label>
+          <input
+            id="edit-schedule-name"
+            data-autofocus
+            className="input"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void save()
+              }
+            }}
+          />
+        </div>
         <GridSettingsEditor value={grid} onChange={setGrid} outside={outside} />
       </div>
     </Modal>

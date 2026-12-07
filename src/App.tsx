@@ -1,10 +1,9 @@
-import { CalendarCog, ChevronLeft, ClipboardPaste, Clock, Copy, Pencil, Plus, Printer, Scissors, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ClipboardPaste, Clock, Copy, Pencil, Plus, Printer, Scissors, Trash2, X } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { TooltipButton } from './components/Tooltip'
 import { ActionMenu } from './components/ActionMenu'
 import { useConfirm } from './hooks/useConfirm'
 import type { MenuEntry } from './components/ActionMenu'
-import { EditableTitle } from './components/EditableTitle'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Summary } from './components/Summary'
@@ -18,7 +17,7 @@ import { MobileHome } from './components/MobileHome'
 import { Landing } from './landing/Landing'
 import { NewSchedulePage } from './components/NewSchedulePage'
 import { SMALL_SCREEN } from './components/drawerStyles'
-import { ScheduleGridDialog } from './components/ScheduleGridDialog'
+import { ScheduleEditDialog } from './components/ScheduleEditDialog'
 import { ScheduleSidebar } from './components/ScheduleSidebar'
 import { ThemeMenu } from './components/ThemeMenu'
 import {
@@ -115,13 +114,11 @@ export default function App() {
   } | null>(null)
   /** Tela "Novo cronograma" aberta (pelo +). Sem nenhum cronograma, ela fica aberta de qualquer jeito. */
   const [newScheduleOpen, setNewScheduleOpen] = useState(false)
-  /** Cronograma cuja grade está sendo configurada (modal "Grade"). */
-  const [gridScheduleId, setGridScheduleId] = useState<string | null>(null)
+  /** Cronograma sendo editado (modal "Editar": nome e grade). */
+  const [editScheduleId, setEditScheduleId] = useState<string | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
-  /** Cronograma recém-criado cujo nome está sendo digitado. */
-  const [renamingId, setRenamingId] = useState<string | null>(null)
   /**
-   * Opção do menu do cronograma que leva o foco para outro lugar ("Renomear": o campo do nome; "Excluir":
+   * Opção do menu do cronograma que leva o foco para outro lugar ("Editar": o modal; "Excluir":
    * o diálogo de confirmação): ao fechar, o menu não devolve o foco ao gatilho.
    */
   const keepFocusFromMenuRef = useRef(false)
@@ -632,10 +629,6 @@ export default function App() {
     selectOnly([])
   }
 
-  const saveSchedule = (schedule: Schedule) => {
-    apply((d) => ops.upsertSchedule(d, schedule))
-  }
-
   /** Primeiro nome livre: `base`, depois `numbered(2)`, `numbered(3)`… */
   const uniqueName = (base: string, numbered = (n: number) => `${base} ${n}`) => {
     const names = new Set(data.schedules.map((a) => a.name))
@@ -699,23 +692,12 @@ export default function App() {
     const current = target.id === scheduleId
     return [
       {
-        label: 'Renomear',
+        // Nome e grade (dias e período), num modal.
+        label: 'Editar',
         icon: <Pencil size={15} />,
         onSelect: () => {
-          // O foco fica no campo do nome (o menu não o devolve à bolinha ao fechar).
-          keepFocusFromMenuRef.current = true
-          if (!current) selectSchedule(target.id)
-          setRenamingId(target.id)
-          // Celular, na lista: abre a página do cronograma, onde fica o campo do nome.
-          if (mobile) openMobileSchedule()
-        },
-      },
-      {
-        label: 'Grade',
-        icon: <CalendarCog size={15} />,
-        onSelect: () => {
-          keepFocusFromMenuRef.current = true // o foco vai para o modal da grade
-          setGridScheduleId(target.id)
+          keepFocusFromMenuRef.current = true // o foco vai para o modal
+          setEditScheduleId(target.id)
         },
       },
       {
@@ -978,7 +960,7 @@ export default function App() {
   // o Ctrl+Z desfaz a exclusão do último.
   // Em campos de texto/seleção as teclas mantêm o comportamento normal (ver useKeyboardShortcuts).
   useKeyboardShortcuts({
-    enabled: gridScheduleId === null && !newScheduleOpen,
+    enabled: editScheduleId === null && !newScheduleOpen,
     onUndo: undo,
     onRedo: redo,
     onDelete: () => {
@@ -1063,8 +1045,8 @@ export default function App() {
 
   // Modais que continuam montados enquanto animam a saída.
   // (se o cronograma deixar de existir com o modal aberto, ele fecha)
-  const gridSchedule = data.schedules.find((a) => a.id === gridScheduleId) ?? null
-  const gridPresence = usePresence(gridSchedule)
+  const editSchedule = data.schedules.find((a) => a.id === editScheduleId) ?? null
+  const editPresence = usePresence(editSchedule)
   // Sem nenhum cronograma, ela abre pelo "Criar cronograma" da landing (e o Cancelar volta para a landing).
   const newSchedulePresence = usePresence(newScheduleOpen)
   /**
@@ -1157,15 +1139,10 @@ export default function App() {
                         <div aria-hidden />
                       )}
                       <div className="flex min-w-0 items-center justify-center gap-0.5">
-                        <EditableTitle
-                          // A chave muda ao pedir para renomear: o título remonta já em modo de edição.
-                          key={`${schedule.id}:${renamingId === schedule.id}`}
-                          value={schedule.name}
-                          startEditing={renamingId === schedule.id}
-                          onEditEnd={() => setRenamingId(null)}
-                          label="Nome do cronograma"
-                          onSave={(name) => saveSchedule({ ...schedule, name })}
-                        />
+                        {/* Só o nome (para renomear: menu do cronograma → Editar). */}
+                        <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
+                          {schedule.name}
+                        </h2>
                       </div>
                       <div className="flex justify-end">{toolbar}</div>
                     </div>
@@ -1397,20 +1374,27 @@ export default function App() {
           )}
 
       {/* Modais */}
-      {gridPresence.shown && (
-        <ScheduleGridDialog
-          key={gridPresence.shown.id}
-          open={gridPresence.open}
-          onClosed={gridPresence.onClosed}
-          scheduleName={gridPresence.shown.name}
-          grid={gridPresence.shown.grid}
-          activities={data.activities.filter((a) => a.scheduleId === gridPresence.shown?.id)}
-          onClose={() => setGridScheduleId(null)}
-          onSave={(next) => {
-            const id = gridPresence.shown?.id
-            if (id) apply((d) => ops.applyScheduleGrid(d, id, next))
-            setGridScheduleId(null)
-            notify('Grade salva.')
+      {editPresence.shown && (
+        <ScheduleEditDialog
+          key={editPresence.shown.id}
+          open={editPresence.open}
+          onClosed={editPresence.onClosed}
+          name={editPresence.shown.name}
+          grid={editPresence.shown.grid}
+          activities={data.activities.filter((a) => a.scheduleId === editPresence.shown?.id)}
+          onClose={() => setEditScheduleId(null)}
+          onSave={(name, next) => {
+            const id = editPresence.shown?.id
+            if (id)
+              apply((d) =>
+                ops.applyScheduleGrid(
+                  { ...d, schedules: d.schedules.map((a) => (a.id === id ? { ...a, name } : a)) },
+                  id,
+                  next,
+                ),
+              )
+            setEditScheduleId(null)
+            notify('Cronograma salvo.')
           }}
         />
       )}

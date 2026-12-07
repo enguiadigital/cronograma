@@ -70,7 +70,7 @@ e não ficam sobrepostas no mesmo dia do mesmo cronograma (ver Conflitos acima; 
 08:00–09:00 e 09:00–10:00, são permitidas).
 
 **Layout:** à esquerda, uma barra lateral só com ícones: uma bolinha por cronograma (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
-direito em qualquer uma, para abrir o menu de ações dele: Renomear, Grade, Duplicar, Imprimir e Excluir;
+direito em qualquer uma, para abrir o menu de ações dele: Editar, Duplicar, Imprimir e Excluir;
 no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cronograma novo. Arrastar uma bolinha muda a ordem. A grade fica num card ao lado da barra lateral, com 12px de espaço na direita e embaixo (cantos arredondados,
 sombra bem sutil, sem bordas), sem linhas separando a barra
 lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
@@ -81,7 +81,7 @@ No canto superior esquerdo (topo da barra lateral; no celular, antes do título 
   com o nome e a grade (dias e período, começando na padrão). **Criar cronograma** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
   sem criar. Excluir o último cronograma é permitido: a tela aparece e fica aberta até um novo ser criado (o Ctrl+Z continua
   desfazendo a exclusão). O cronograma aberto é lembrado. **Duplicar** copia também a grade.
-- **Grade do cronograma** (menu do cronograma → Grade): escolhe os dias da semana exibidos (de segunda a domingo) e o período
+- **Editar cronograma** (menu do cronograma → Editar): um modal com o nome e a grade. A grade escolhe os dias da semana exibidos (de segunda a domingo) e o período
   (início e fim, de 00:00 a 24:00, de 30 em 30 minutos) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
   Se alguma atividade dele ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.
   Ao colar atividades em outro cronograma, vale a grade do cronograma de destino.
@@ -91,7 +91,7 @@ No canto superior esquerdo (topo da barra lateral; no celular, antes do título 
   bordas no 200 (linhas suaves no 100 e as das horas cheias no 300) e textos no 950 com opacidade (títulos 100%, rótulos 80%,
   secundários 60%, ícones e placeholders 45%). A grade, os menus suspensos, os popovers e os modais continuam com fundo branco
   (classe `theme-neutral`). Os temas ficam em `index.css` (`[data-theme]`). Na impressão o fundo fica branco.
-- **Renomear cronograma:** clique no nome dele acima da grade (ou Renomear no menu), digite e tecle Enter (ou clique fora). Esc cancela.
+- **Renomear cronograma:** menu do cronograma → Editar (o nome acima da grade não é editável).
 - **Resumo** (ícone de relógio à direita do nome): abre e fecha à direita o painel com o total de horas e de atividades da semana e as
   horas por categoria. A preferência é lembrada.
 - **Excluir** (menu do cronograma): exclui o cronograma e as atividades dele, após confirmação (um Ctrl+Z desfaz).
@@ -164,7 +164,7 @@ src/
 │   ├── ActivityBlock.tsx       # atividade e prévia (ghost) de arraste
 │   ├── ActivityPopover.tsx     # popover de criar/editar atividade
 │   ├── AnchoredPopover.tsx     # popover ancorado a um elemento (Popover do Base UI, animado ao abrir/fechar; painel embaixo no celular)
-│   ├── ScheduleGridDialog.tsx  # modal da grade de um cronograma (menu do cronograma → Grade)
+│   ├── ScheduleEditDialog.tsx  # modal "Editar" de um cronograma: nome e grade (menu do cronograma → Editar)
 │   ├── CategoriesEditor.tsx    # Organizar categorias (no popover da atividade): editar, cor, reordenar (animado com Motion), excluir
 │   ├── GridSettingsEditor.tsx  # campos da grade: dias da semana e período
 │   ├── ScheduleSidebar.tsx     # barra lateral de ícones: bolinhas dos cronogramas e + novo
@@ -172,7 +172,6 @@ src/
 │   ├── NewSchedulePage.tsx     # tela de novo cronograma (nome e grade)
 │   ├── ThemeMenu.tsx           # quadrado CR no canto superior esquerdo com o menu de temas (Padrão + cores do Tailwind)
 │   ├── Tooltip.tsx             # botão com tooltip (Base UI)
-│   ├── EditableTitle.tsx       # nome do cronograma editável com um clique
 │   ├── ColorPalettePicker.tsx  # paleta de cores (popover da cor da categoria)
 │   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades
 │   ├── Popover.tsx             # painel suspenso (Popover do Base UI; usado pela paleta de cores)
