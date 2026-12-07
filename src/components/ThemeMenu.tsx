@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
-import { Check } from 'lucide-react'
+import { Check, Palette } from 'lucide-react'
 import { useState } from 'react'
 import { THEME_COLORS, tailwindShade } from '../lib/palette'
 import { ActionMenu } from './ActionMenu'
@@ -9,13 +9,16 @@ import { TooltipButton } from './Tooltip'
 /**
  * Quadrado "CR" (Cronogramas) na cor do tema, no canto superior esquerdo. Clique (ou botão direito) abre o menu com os
  * temas: "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ no atual). O tema vale para o app todo.
+ * `variant="button"`: botão "Tema" com ícone (ex.: no header da landing page), menu abrindo abaixo.
  */
 export function ThemeMenu({
   value,
   onChange,
+  variant = 'square',
 }: {
   value: string | undefined
   onChange: (theme: string | undefined) => void
+  variant?: 'square' | 'button'
 }) {
   const [open, setOpen] = useState(false)
   const items: MenuEntry[] = [{ key: undefined, name: 'Padrão' }, ...THEME_COLORS].map((theme) => ({
@@ -30,6 +33,17 @@ export function ThemeMenu({
     trailing: value === theme.key ? <Check size={15} className="text-(--theme-text-900)" /> : undefined,
     onSelect: () => onChange(theme.key),
   }))
+
+  if (variant === 'button') {
+    return (
+      <ActionMenu open={open} onOpenChange={setOpen} heading="Tema" items={items} placement="below">
+        <Menu.Trigger className="btn btn-ghost print:hidden">
+          <Palette size={16} />
+          Tema
+        </Menu.Trigger>
+      </ActionMenu>
+    )
+  }
 
   return (
     <ActionMenu open={open} onOpenChange={setOpen} heading="Tema" items={items}>

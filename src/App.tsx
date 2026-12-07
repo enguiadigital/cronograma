@@ -1083,7 +1083,10 @@ export default function App() {
     >
       {showLanding ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          <Landing onCreate={() => setNewScheduleOpen(true)} />
+          <Landing
+            onCreate={() => setNewScheduleOpen(true)}
+            themeMenu={<ThemeMenu value={theme} onChange={setTheme} variant="button" />}
+          />
         </div>
       ) : (
       <div className="flex min-h-0 flex-1">

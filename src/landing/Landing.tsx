@@ -1,13 +1,19 @@
 import {
-  ArrowRight,
   CalendarRange,
   ChartPie,
+  Clock,
   Copy,
   MousePointerClick,
+  Plus,
   Printer,
   Tags,
 } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { contrastText } from '../lib/color'
+import { cn, initials } from '../lib/misc'
+import { DAYS, STEP, formatDuration, formatMinutes, formatRange } from '../lib/time'
 
 
 /**
@@ -20,11 +26,11 @@ type Props = {
   onCreate: () => void
 }
 
-export function Landing({ onCreate }: Props) {
+export function Landing({ onCreate, themeMenu }: Props & { themeMenu: ReactNode }) {
   return (
     // Rola por conta própria (o app ocupa a altura da tela, sem rolagem da página).
     <div className="min-h-0 flex-1 overflow-y-auto bg-(--theme-bg) text-(--theme-text-900)">
-      <Nav />
+      <Nav themeMenu={themeMenu} />
       <main>
         <Hero onCreate={onCreate} />
         <Features />
@@ -41,7 +47,7 @@ export function Landing({ onCreate }: Props) {
 function CreateButton({ className, onClick }: { className: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={`btn min-h-12 px-7 text-base ${className}`}>
-      Criar cronograma <ArrowRight size={18} />
+      Criar cronograma
     </button>
   )
 }
@@ -60,17 +66,19 @@ function Logo() {
   )
 }
 
-function Nav() {
+/** Header: logo à esquerda e o botão "Tema" (o mesmo menu de temas do app) à direita. */
+function Nav({ themeMenu }: { themeMenu: ReactNode }) {
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
       <Logo />
+      {themeMenu}
     </header>
   )
 }
 
 function Hero({ onCreate }: Props) {
   return (
-    <section className="mx-auto max-w-6xl px-6 pt-12 pb-20 text-center sm:pt-20">
+    <section className="mx-auto max-w-7xl px-6 pt-12 pb-20 text-center sm:pt-20">
       <h1 className="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-balance sm:text-5xl">
         Equipe organizada, horários bem distribuídos{' '}
         <span className="text-(--theme-text-500)">e uma semana que funciona de verdade.</span>
@@ -88,104 +96,338 @@ function Hero({ onCreate }: Props) {
   )
 }
 
-/* ---------- Prévia da grade (ilustração, no visual do app) ---------- */
+/* ---------- Prévia do app (ilustração interativa, no visual do app) ---------- */
 
-const PREVIEW_DAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta']
-const PREVIEW_HOURS = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00']
+const PREVIEW_DAYS = DAYS.slice(0, 5)
+/** Das 08:00 às 15:00. */
+const PREVIEW_START = 8 * 60
+const PREVIEW_END = 15 * 60
 /** Altura de uma linha de 30 min na prévia, em px. */
-const ROW = 30
+const ROW = 42
 
-type PreviewBlock = { day: number; start: number; end: number; name: string; color: string; time: string }
+type PreviewCategory = { name: string; color: string }
+/** `[início, fim, categoria]`, em linhas de 30 min a partir das 08:00. */
+type PreviewSlot = [start: number, end: number, category: string]
+type PreviewSchedule = {
+  name: string
+  categories: Record<string, PreviewCategory>
+  /** Um item por dia (segunda a sexta). */
+  days: PreviewSlot[][]
+}
 
-/** `start`/`end` em linhas de 30 min a partir das 08:00. */
-const PREVIEW_BLOCKS: PreviewBlock[] = [
-  { day: 0, start: 0, end: 2, name: 'Reunião', color: '#93c5fd', time: '08:00–09:00' },
-  { day: 0, start: 2, end: 7, name: 'Atendimento', color: '#86efac', time: '09:00–11:30' },
-  { day: 0, start: 8, end: 10, name: 'Almoço', color: '#fcd34d', time: '12:00–13:00' },
-  { day: 1, start: 0, end: 5, name: 'Projeto', color: '#c4b5fd', time: '08:00–10:30' },
-  { day: 1, start: 5, end: 6, name: 'Pausa', color: '#cbd5e1', time: '10:30–11:00' },
-  { day: 1, start: 6, end: 8, name: 'Estudo', color: '#fda4af', time: '11:00–12:00' },
-  { day: 1, start: 8, end: 10, name: 'Almoço', color: '#fcd34d', time: '12:00–13:00' },
-  { day: 2, start: 1, end: 3, name: 'Reunião', color: '#93c5fd', time: '08:30–09:30' },
-  { day: 2, start: 3, end: 8, name: 'Atendimento', color: '#86efac', time: '09:30–12:00' },
-  { day: 2, start: 8, end: 10, name: 'Almoço', color: '#fcd34d', time: '12:00–13:00' },
-  { day: 3, start: 0, end: 4, name: 'Projeto', color: '#c4b5fd', time: '08:00–10:00' },
-  { day: 3, start: 4, end: 8, name: 'Atendimento', color: '#86efac', time: '10:00–12:00' },
-  { day: 3, start: 8, end: 10, name: 'Almoço', color: '#fcd34d', time: '12:00–13:00' },
-  { day: 4, start: 0, end: 2, name: 'Reunião', color: '#93c5fd', time: '08:00–09:00' },
-  { day: 4, start: 2, end: 6, name: 'Estudo', color: '#fda4af', time: '09:00–11:00' },
-  { day: 4, start: 6, end: 8, name: 'Pausa', color: '#cbd5e1', time: '11:00–12:00' },
-  { day: 4, start: 8, end: 10, name: 'Almoço', color: '#fcd34d', time: '12:00–13:00' },
+/** As categorias padrão do app (data/defaults.ts). */
+const DEFAULT_PREVIEW_CATEGORIES: Record<string, PreviewCategory> = {
+  atendimento: { name: 'Atendimento', color: '#93c5fd' },
+  planejamento: { name: 'Planejamento', color: '#86efac' },
+  administrativo: { name: 'Administrativo', color: '#fdba74' },
+  reuniao: { name: 'Reunião', color: '#c4b5fd' },
+  estudo: { name: 'Estudo', color: '#fde047' },
+  intervalo: { name: 'Intervalo/Almoço', color: '#cbd5e1' },
+}
+
+const PREVIEW_SCHEDULES: PreviewSchedule[] = [
+  {
+    name: 'Equipe de atendimento',
+    categories: DEFAULT_PREVIEW_CATEGORIES,
+    days: [
+      [[0, 2, 'reuniao'], [2, 7, 'atendimento'], [7, 8, 'administrativo'], [8, 10, 'intervalo'], [10, 14, 'atendimento']],
+      [[0, 4, 'planejamento'], [4, 5, 'intervalo'], [5, 8, 'atendimento'], [8, 10, 'intervalo'], [10, 13, 'estudo']],
+      [[1, 3, 'reuniao'], [3, 8, 'atendimento'], [8, 10, 'intervalo'], [10, 12, 'administrativo'], [12, 14, 'atendimento']],
+      [[0, 4, 'atendimento'], [4, 6, 'estudo'], [6, 8, 'atendimento'], [8, 10, 'intervalo'], [10, 12, 'reuniao']],
+      [[0, 2, 'reuniao'], [2, 6, 'atendimento'], [6, 8, 'planejamento'], [8, 10, 'intervalo'], [10, 14, 'administrativo']],
+    ],
+  },
+  {
+    name: 'Time de produto',
+    categories: {
+      daily: { name: 'Daily', color: '#7dd3fc' },
+      desenvolvimento: { name: 'Desenvolvimento', color: '#a5b4fc' },
+      design: { name: 'Design', color: '#f9a8d4' },
+      revisao: { name: 'Revisão de código', color: '#5eead4' },
+      planejamento: { name: 'Planejamento', color: '#fdba74' },
+      almoco: { name: 'Almoço', color: '#cbd5e1' },
+    },
+    days: [
+      [[0, 1, 'daily'], [1, 4, 'planejamento'], [4, 8, 'desenvolvimento'], [8, 10, 'almoco'], [10, 14, 'desenvolvimento']],
+      [[0, 1, 'daily'], [1, 6, 'desenvolvimento'], [6, 8, 'revisao'], [8, 10, 'almoco'], [10, 13, 'design']],
+      [[0, 1, 'daily'], [1, 4, 'design'], [4, 8, 'desenvolvimento'], [8, 10, 'almoco'], [11, 14, 'desenvolvimento']],
+      [[0, 1, 'daily'], [1, 8, 'desenvolvimento'], [8, 10, 'almoco'], [10, 12, 'revisao'], [12, 14, 'design']],
+      [[0, 1, 'daily'], [1, 5, 'revisao'], [5, 8, 'desenvolvimento'], [8, 10, 'almoco'], [10, 13, 'planejamento']],
+    ],
+  },
+  {
+    name: 'Estágio',
+    categories: {
+      aula: { name: 'Aula', color: '#c4b5fd' },
+      pratica: { name: 'Prática', color: '#86efac' },
+      mentoria: { name: 'Mentoria', color: '#fda4af' },
+      leitura: { name: 'Leitura', color: '#93c5fd' },
+      almoco: { name: 'Almoço', color: '#cbd5e1' },
+    },
+    days: [
+      [[0, 4, 'aula'], [4, 8, 'pratica'], [8, 10, 'almoco'], [10, 12, 'leitura']],
+      [[2, 4, 'mentoria'], [4, 8, 'pratica'], [8, 10, 'almoco'], [10, 14, 'pratica']],
+      [[0, 4, 'aula'], [4, 6, 'leitura'], [8, 10, 'almoco'], [10, 14, 'pratica']],
+      [[0, 6, 'pratica'], [6, 8, 'mentoria'], [8, 10, 'almoco'], [10, 12, 'leitura']],
+      [[0, 4, 'aula'], [4, 8, 'pratica'], [8, 10, 'almoco']],
+    ],
+  },
 ]
 
+/** Linha de 30 min (a partir das 08:00) → minutos do dia. */
+const rowMinutes = (row: number) => PREVIEW_START + row * STEP
+/** Linhas da grade: o início de cada meia hora. */
+const PREVIEW_ROWS = Array.from({ length: (PREVIEW_END - PREVIEW_START) / STEP }, (_, i) => rowMinutes(i))
+
+/** Sombra dos painéis brancos do app (grade e Resumo). */
+const panelShadow = 'shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
+
+/**
+ * Prévia do app, com a mesma estrutura e o mesmo visual dele: barra lateral (quadrado CR do tema, uma bolinha por
+ * cronograma e o "+"), título do cronograma no meio com o botão do Resumo à direita, a grade (cabeçalho dos dias,
+ * horários, atividades e o rodapé com o total de cada dia) e o painel "Resumo". Clicar numa bolinha troca o cronograma;
+ * o botão do relógio abre e fecha o Resumo (começa fechado).
+ */
 function GridPreview() {
-  const rows = (PREVIEW_HOURS.length - 1) * 2
+  const [selected, setSelected] = useState(0)
+  const [summaryOpen, setSummaryOpen] = useState(false)
+  const reduceMotion = useReducedMotion()
+  const schedule = PREVIEW_SCHEDULES[selected]
+  const slots = schedule.days.flat()
+  const byCategory = Object.entries(schedule.categories)
+    .map(([key, category]) => ({
+      ...category,
+      minutes: slots.reduce((sum, [start, end, cat]) => (cat === key ? sum + (end - start) * STEP : sum), 0),
+    }))
+    .filter((c) => c.minutes > 0)
+    .sort((a, b) => b.minutes - a.minutes)
+  const total = byCategory.reduce((sum, c) => sum + c.minutes, 0)
+
   return (
-    <div
-      aria-hidden
-      className="theme-neutral mx-auto mt-16 max-w-5xl overflow-hidden rounded-2xl bg-white text-left shadow-[0_24px_60px_-20px_rgb(15_23_42/0.25)] ring-1 ring-slate-200"
-    >
-      {/* "Janela" do app */}
-      <div className="flex items-center gap-1.5 border-b border-slate-100 px-4 py-3">
+    <div className="mx-auto mt-16 overflow-hidden rounded-2xl text-left shadow-[0_24px_60px_-20px_rgb(15_23_42/0.25)] ring-1 ring-slate-200">
+      {/* "Janela" do navegador */}
+      <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-5 py-3.5">
         <span className="size-2.5 rounded-full bg-slate-200" />
         <span className="size-2.5 rounded-full bg-slate-200" />
         <span className="size-2.5 rounded-full bg-slate-200" />
-        <span className="ml-3 text-xs font-medium text-(--theme-text-500)">Equipe de atendimento</span>
       </div>
-      <div className="overflow-x-auto">
-        <div className="min-w-160">
-          <div className="flex border-b border-slate-300">
-            <div className="w-14 shrink-0 border-r border-slate-200" />
-            {PREVIEW_DAYS.map((d) => (
-              <div
-                key={d}
-                className="flex-1 border-r border-slate-200 py-2 text-center text-sm font-semibold text-(--theme-text-700) last:border-r-0"
+
+      {/* O app: fundo da página na cor do tema. */}
+      <div className="flex bg-(--theme-bg) transition-colors">
+        {/* Barra lateral */}
+        <div className="flex w-15 shrink-0 flex-col items-center gap-3 p-3">
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-lg bg-(--theme-icon) text-xs font-semibold text-white"
+          >
+            CR
+          </span>
+          {PREVIEW_SCHEDULES.map((s, i) => (
+            <button
+              key={s.name}
+              type="button"
+              title={s.name}
+              aria-label={`Ver o cronograma ${s.name}`}
+              aria-pressed={i === selected}
+              onClick={() => setSelected(i)}
+              className={cn(
+                'grid size-8 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong) transition outline-none hover:ring-(--theme-icon)/60 focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
+                i === selected &&
+                  'text-(--theme-text-900) ring-2 ring-(--theme-icon) ring-offset-2 ring-offset-(--theme-bg) hover:ring-(--theme-icon)',
+              )}
+            >
+              {initials(s.name)}
+            </button>
+          ))}
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-(--theme-border-strong) text-(--theme-text-500)"
+          >
+            <Plus size={16} />
+          </span>
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col pr-3 pb-3">
+          {/* Header: nome do cronograma no meio e, à direita, o botão do Resumo. */}
+          <div className="-mr-3 grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
+            <div />
+            <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg">
+              {schedule.name}
+            </h2>
+            <div className="flex justify-end">
+              {/* (o painel só cabe em telas largas, como no app) */}
+              <button
+                type="button"
+                title={summaryOpen ? 'Ocultar resumo' : 'Resumo'}
+                aria-label="Resumo"
+                aria-pressed={summaryOpen}
+                onClick={() => setSummaryOpen((open) => !open)}
+                className={cn(
+                  'hidden size-9 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) lg:grid',
+                  summaryOpen ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
+                )}
               >
-                {d}
-              </div>
-            ))}
-          </div>
-          <div className="flex">
-            <div className="relative w-14 shrink-0 border-r border-slate-200" style={{ height: rows * ROW }}>
-              {PREVIEW_HOURS.slice(0, -1).map((h, i) => (
-                <span
-                  key={h}
-                  className="absolute right-2 text-[11px] font-medium text-(--theme-text-500)"
-                  style={{ top: i * 2 * ROW + 4 }}
-                >
-                  {h}
-                </span>
-              ))}
+                <Clock size={18} />
+              </button>
             </div>
-            {PREVIEW_DAYS.map((d, day) => (
-              <div key={d} className="relative flex-1 border-r border-slate-200 last:border-r-0">
-                {Array.from({ length: rows }, (_, r) => (
-                  <div
-                    key={r}
-                    className={
-                      r % 2 === 0
-                        ? 'border-b border-dashed border-slate-100'
-                        : 'border-b border-slate-200 last:border-b-0'
-                    }
-                    style={{ height: ROW }}
-                  />
-                ))}
-                {PREVIEW_BLOCKS.filter((b) => b.day === day).map((b) => (
-                  <div
-                    key={`${b.start}-${b.name}`}
-                    className="absolute inset-x-px overflow-hidden rounded-md px-1.5 py-1 text-xs leading-tight text-slate-900 shadow-sm"
-                    style={{
-                      top: b.start * ROW + 1,
-                      height: (b.end - b.start) * ROW - 3,
-                      backgroundColor: b.color,
-                    }}
-                  >
-                    <span className="block truncate font-semibold">{b.name}</span>
-                    {b.end - b.start > 1 && <span className="block truncate opacity-75">{b.time}</span>}
+          </div>
+
+          <div className="flex min-w-0 gap-3">
+            {/* Grade */}
+            <div
+              aria-hidden
+              className={cn('theme-neutral min-w-0 flex-1 overflow-x-auto rounded-xl bg-(--theme-bg)', panelShadow)}
+            >
+              <div className="min-w-190">
+                <div className="flex border-b border-(--theme-border-strong)">
+                  <div className="w-14 shrink-0 border-r border-(--theme-border)" />
+                  {PREVIEW_DAYS.map((d) => (
+                    <div
+                      key={d}
+                      className="min-w-0 flex-1 border-r border-(--theme-border) py-2 text-center text-sm font-semibold text-(--theme-text-700) last:border-r-0"
+                    >
+                      {d}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex">
+                  <div className="w-14 shrink-0 border-r border-(--theme-border)">
+                    {PREVIEW_ROWS.map((m) => (
+                      <div
+                        key={m}
+                        className={cn(
+                          'border-t pt-0.5 pr-1.5 text-right text-sm tabular-nums',
+                          m % 60 === 0
+                            ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)'
+                            : 'border-transparent',
+                        )}
+                        style={{ height: ROW }}
+                      >
+                        {m % 60 === 0 && formatMinutes(m)}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                  {PREVIEW_DAYS.map((d, day) => (
+                    <div key={d} className="relative min-w-0 flex-1 border-r border-(--theme-border) last:border-r-0">
+                      {PREVIEW_ROWS.map((m) => (
+                        <div
+                          key={m}
+                          className={cn(
+                            'border-t',
+                            m % 60 === 0
+                              ? 'border-(--theme-border-strong)'
+                              : 'border-dashed border-(--theme-border-soft)',
+                          )}
+                          style={{ height: ROW }}
+                        />
+                      ))}
+                      {schedule.days[day].map(([start, end, cat]) => {
+                        const category = schedule.categories[cat]
+                        const compact = end - start === 1
+                        const time = formatRange(rowMinutes(start), rowMinutes(end))
+                        return (
+                          <div
+                            key={`${selected}-${start}`}
+                            className="absolute inset-x-px animate-[preview-in_200ms_ease-out] overflow-hidden rounded-md px-1.5 shadow-sm"
+                            style={{
+                              // (mesmo espaço do app: ver `geometry` em ActivityBlock)
+                              top: start * ROW + 2,
+                              height: (end - start) * ROW - 3,
+                              backgroundColor: category.color,
+                              color: contrastText(category.color),
+                            }}
+                          >
+                            {compact ? (
+                              <div className="flex h-full items-center gap-1.5 truncate text-sm leading-none">
+                                <span className="truncate font-semibold">{category.name}</span>
+                                <span className="shrink-0 text-xs opacity-80">{time}</span>
+                              </div>
+                            ) : (
+                              <div className="flex h-full flex-col py-1 text-sm leading-tight">
+                                <span className="truncate font-semibold">{category.name}</span>
+                                <span className="truncate text-xs opacity-80">{time}</span>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+                {/* Rodapé: quantidade de atividades e total de horas de cada dia. */}
+                <div className="flex border-t border-(--theme-border-strong)">
+                  <div className="w-14 shrink-0 border-r border-(--theme-border)" />
+                  {PREVIEW_DAYS.map((d, day) => {
+                    const own = schedule.days[day]
+                    const minutes = own.reduce((sum, [start, end]) => sum + (end - start) * STEP, 0)
+                    return (
+                      <div
+                        key={d}
+                        className="min-w-0 flex-1 truncate border-r border-(--theme-border) py-2 pr-2 pl-3 text-center text-sm text-(--theme-text-500) tabular-nums last:border-r-0"
+                      >
+                        {own.length} atividades · {formatDuration(minutes)}
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
-            ))}
+            </div>
+
+            {/* Painel "Resumo": abre e fecha animando a largura, como no app (só em telas largas). */}
+            <AnimatePresence initial={false}>
+              {summaryOpen && (
+                <motion.div
+                  key="summary"
+                  className="hidden shrink-0 overflow-clip [overflow-clip-margin:4px] lg:flex"
+                  initial={{ width: 0, marginLeft: -12, opacity: 0 }}
+                  animate={{ width: 320, marginLeft: 0, opacity: 1 }}
+                  exit={{ width: 0, marginLeft: -12, opacity: 0 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+                >
+                  <aside
+                    aria-label="Resumo"
+                    className={cn('theme-neutral flex w-80 shrink-0 flex-col rounded-xl bg-(--theme-bg)', panelShadow)}
+                  >
+                    <h3 className="border-b border-(--theme-border-strong) py-2 text-center text-sm font-semibold text-(--theme-text-700)">
+                      Resumo
+                    </h3>
+                    <div className="p-4">
+                      <dl className="mb-4 grid grid-cols-2 gap-3 border-b border-(--theme-border) pb-4">
+                        <div>
+                          <dt className="text-xs text-(--theme-text-500)">Horas</dt>
+                          <dd className="text-xl font-semibold text-(--theme-text-900) tabular-nums">{formatDuration(total)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-(--theme-text-500)">Atividades</dt>
+                          <dd className="text-xl font-semibold text-(--theme-text-900) tabular-nums">{slots.length}</dd>
+                        </div>
+                      </dl>
+                      <ul className="space-y-3">
+                        {byCategory.map((c) => (
+                          <li key={c.name}>
+                            <div className="flex items-center justify-between gap-2 text-sm">
+                              <span className="flex min-w-0 items-center gap-2 text-(--theme-text-700)">
+                                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+                                <span className="truncate">{c.name}</span>
+                              </span>
+                              <span className="shrink-0 font-medium text-(--theme-text-900) tabular-nums">
+                                {formatDuration(c.minutes)}
+                              </span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className="h-full rounded-full transition-[width] duration-300"
+                                style={{ width: `${(c.minutes / total) * 100}%`, backgroundColor: c.color }}
+                              />
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </aside>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>
