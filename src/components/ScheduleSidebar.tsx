@@ -21,12 +21,12 @@ type Props = {
   menuFinalFocus?: () => boolean
   /** Nova ordem dos cronogramas (ids), ao soltar uma bolinha arrastada. */
   onReorder: (ids: string[]) => void
-  /** Botão do tema (quadrado "CR"), no topo da barra (canto superior esquerdo da tela). */
+  /** Botão do tema (logo do app), no topo da barra (canto superior esquerdo da tela). */
   themeMenu: ReactNode
 }
 
 /**
- * Barra lateral só com ícones: no topo, o quadrado CR (tema); depois, uma bolinha por cronograma (nome no tooltip) e o botão para criar um cronograma novo.
+ * Barra lateral só com ícones: no topo, o logo (tema); depois, uma bolinha por cronograma (nome no tooltip) e o botão para criar um cronograma novo.
  *
  * Clique numa bolinha troca de cronograma; clicar de novo na bolinha do cronograma aberto (ou clicar
  * com o botão direito em qualquer uma) abre o menu de ações daquele cronograma. Arrastar uma bolinha

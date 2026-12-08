@@ -323,3 +323,10 @@
     transform: translateY(4px);
   }
 }
+
+/* Logo (Logo.tsx): a animação (Web Animations API) muda o topo e a altura de cada bloco a partir da borda de cima. */
+.logo path {
+  transform-box: fill-box;
+  transform-origin: top;
+  transition: fill 150ms;
+}

@@ -170,7 +170,8 @@ src/
 │   ├── ScheduleSidebar.tsx     # barra lateral de ícones: bolinhas dos cronogramas e + novo
 │   ├── MobileHome.tsx          # celular: lista dos cronogramas
 │   ├── NewSchedulePage.tsx     # tela de novo cronograma (nome e grade)
-│   ├── ThemeMenu.tsx           # quadrado CR no canto superior esquerdo com o menu de temas (Padrão + cores do Tailwind)
+│   ├── Logo.tsx                # logo do app (blocos nas cores do tema) com a animação de hover e clique
+│   ├── ThemeMenu.tsx           # logo no canto superior esquerdo com o menu de temas (Padrão + cores do Tailwind)
 │   ├── Tooltip.tsx             # botão com tooltip (Base UI)
 │   ├── ColorPalettePicker.tsx  # paleta de cores (popover da cor da categoria)
 │   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades

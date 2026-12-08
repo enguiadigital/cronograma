@@ -11,6 +11,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { Logo } from '../components/Logo'
 import { contrastText } from '../lib/color'
 import { cn, initials } from '../lib/misc'
 import { DAYS, STEP, formatDuration, formatMinutes, formatRange } from '../lib/time'
@@ -52,15 +53,10 @@ function CreateButton({ className, onClick }: { className: string; onClick: () =
   )
 }
 
-function Logo() {
+function Brand() {
   return (
     <span className="flex items-center gap-2.5 font-semibold">
-      <span
-        aria-hidden
-        className="grid size-8 place-items-center rounded-lg bg-(--theme-icon) text-[11px] font-bold text-white"
-      >
-        CR
-      </span>
+      <Logo className="size-8" />
       Cronogramas
     </span>
   )
@@ -70,7 +66,7 @@ function Logo() {
 function Nav({ themeMenu }: { themeMenu: ReactNode }) {
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-      <Logo />
+      <Brand />
       {themeMenu}
     </header>
   )
@@ -183,7 +179,7 @@ const PREVIEW_ROWS = Array.from({ length: (PREVIEW_END - PREVIEW_START) / STEP }
 const panelShadow = 'shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
 
 /**
- * Prévia do app, com a mesma estrutura e o mesmo visual dele: barra lateral (quadrado CR do tema, uma bolinha por
+ * Prévia do app, com a mesma estrutura e o mesmo visual dele: barra lateral (logo nas cores do tema, uma bolinha por
  * cronograma e o "+"), título do cronograma no meio com o botão do Resumo à direita, a grade (cabeçalho dos dias,
  * horários, atividades e o rodapé com o total de cada dia) e o painel "Resumo". Clicar numa bolinha troca o cronograma;
  * o botão do relógio abre e fecha o Resumo (começa fechado).
@@ -216,12 +212,7 @@ function GridPreview() {
       <div className="flex bg-(--theme-bg) transition-colors">
         {/* Barra lateral */}
         <div className="flex w-15 shrink-0 flex-col items-center gap-3 p-3">
-          <span
-            aria-hidden
-            className="grid size-9 shrink-0 place-items-center rounded-lg bg-(--theme-icon) text-xs font-semibold text-white"
-          >
-            CR
-          </span>
+          <Logo className="size-9 shrink-0" />
           {PREVIEW_SCHEDULES.map((s, i) => (
             <button
               key={s.name}

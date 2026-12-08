@@ -24,7 +24,7 @@ type Props = {
   scheduleActions: (schedule: Schedule) => MenuEntry[]
   /** Nova ordem dos cronogramas (ids), ao concluir a organização. */
   onReorder: (ids: string[]) => void
-  /** Botão do tema (quadrado "CR"), no canto superior esquerdo, antes do título. */
+  /** Botão do tema (logo do app), no canto superior esquerdo, antes do título. */
   themeMenu: ReactNode
 }
 

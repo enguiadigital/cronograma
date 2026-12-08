@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { THEME_COLORS, tailwindShade } from '../lib/palette'
 import { ActionMenu } from './ActionMenu'
 import type { MenuEntry } from './ActionMenu'
+import { Logo } from './Logo'
 import { TooltipButton } from './Tooltip'
 
 /**
- * Quadrado "CR" (Cronogramas) na cor do tema, no canto superior esquerdo. Clique (ou botão direito) abre o menu com os
+ * Logo do app (nas cores do tema), no canto superior esquerdo. Clique (ou botão direito) abre o menu com os
  * temas: "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ no atual). O tema vale para o app todo.
  * `variant="button"`: botão "Tema" com ícone (ex.: no header da landing page), menu abrindo abaixo.
  */
@@ -57,9 +58,9 @@ export function ThemeMenu({
           e.preventDefault()
           setOpen(true)
         }}
-        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg bg-(--theme-icon) text-xs font-semibold text-white outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--theme-icon) focus-visible:ring-offset-2 data-popup-open:opacity-85 print:hidden"
+        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--theme-icon) focus-visible:ring-offset-2 data-popup-open:opacity-85 print:hidden"
       >
-        <span aria-hidden>CR</span>
+        <Logo className="size-9" />
       </TooltipButton>
     </ActionMenu>
   )
