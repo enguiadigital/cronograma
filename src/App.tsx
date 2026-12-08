@@ -611,12 +611,8 @@ export default function App() {
   }
 
   /** Cria uma categoria direto pela busca do popover e já o escolhe na atividade. */
-  const createCategory = (name: string) => {
-    const category = {
-      id: createId(),
-      name,
-      color: nextCategoryColor(data.categories),
-    }
+  const createCategory = (name: string, color = nextCategoryColor(data.categories)) => {
+    const category = { id: createId(), name, color }
     apply((d) => ops.addCategory(d, category))
     setCategoryToSelect(category.id)
     notify(`Categoria “${name}” criada.`)

@@ -98,16 +98,16 @@ No canto superior esquerdo (topo da barra lateral; no celular, antes do título 
 
 **Ferramentas:**
 
-- **Escolher a categoria de uma atividade:** no popover, o campo "Categoria" abre a tela **Categorias** (deslizando para o
-  lado), com uma barra de busca no topo (sem diferenciar maiúsculas nem acentos) e a lista (✓ na atual). Clique numa
-  categoria para escolhê-la e voltar ao formulário; Enter escolhe o primeiro resultado. Se nada for encontrado, "Criar
-  categoria …" (ou Enter) cria na hora uma categoria com o texto buscado (com a próxima cor livre da paleta) e já a escolhe.
-  ‹ ou Esc voltam sem mudar. Sem nenhuma categoria, a tela mostra o mesmo campo “Nova categoria” do modo Editar (com o botão **+**, ou Enter); a categoria criada já fica escolhida na atividade.
-- **Organizar categorias** (Reunião, Intervalo/Almoço…): o botão **Editar**, no lugar do × na tela Categorias. Crie
-  (campo “Nova categoria” + botão **+** no topo do modo Editar, como a busca; Enter também adiciona; o Editar vira **Concluir**, que salva e volta para a lista no lugar), renomeie, troque a cor (clique no quadrado de cor para abrir a paleta com os tons 300 do
-  Tailwind), exclua ou reordene as categorias (clique e arraste o quadrado da cor — só o clique abre a paleta —, ou foque o quadrado e use ↑/↓). A ordem é a usada na
-  escolha da categoria e na legenda. Não há Cancelar nem Salvar: as mudanças são salvas em **Concluir** (no lugar do Editar) ou ao sair da tela
-  (‹, Esc ou fechando o popover), num passo de desfazer. Uma categoria que já existia deixada sem nome mantém o nome
+- **Escolher a categoria de uma atividade:** no popover, o campo "Categoria" é uma lista suspensa com busca (sem diferenciar
+  maiúsculas nem acentos; ✓ na atual). Se nada for encontrado, "Criar categoria …" (ou Enter) cria na hora uma categoria com o
+  texto buscado (com a próxima cor livre da paleta) e já a escolhe.
+- **Gerenciar categorias** (Reunião, Intervalo/Almoço…): o botão de etiquetas no cabeçalho do popover (ao lado da lixeira) abre a tela **Categorias**
+  (deslizando para o lado). Crie (campo “Nova categoria” no topo, com a bolinha da cor — abre a paleta e já vem com a próxima
+  cor livre — e o botão **+**, ou Enter), renomeie, troque a cor (clique na bolinha de cor para abrir a paleta com os tons 300
+  do Tailwind), exclua ou reordene as categorias (clique e arraste a bolinha da cor — só o clique abre a paleta —, ou foque a
+  bolinha e use ↑/↓). A ordem é a usada na
+  escolha da categoria e na legenda. Não há Cancelar nem Salvar: as mudanças são salvas ao sair da tela
+  (‹ — a tela não tem o × —, Esc ou fechando o popover), num passo de desfazer. Uma categoria que já existia deixada sem nome mantém o nome
   anterior; a última categoria criada ali já fica escolhida na atividade. Excluir uma categoria em uso exclui também as
   atividades dela, depois de uma confirmação.
 - **Duplicar** (menu do cronograma): cria um cronograma novo chamado "Nome (cópia)" com todas as atividades

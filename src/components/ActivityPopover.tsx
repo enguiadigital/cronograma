@@ -1,12 +1,14 @@
-import { Check, Clock, ClockCheck, Plus, Search, Tag, TextAlignStart, Trash2 } from 'lucide-react'
+import { Clock, ClockCheck, Plus, Tag, Tags, TextAlignStart, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
+import { CATEGORY_COLORS, nextCategoryColor } from '../lib/palette'
 import { addBlankCategory, categoriesToSave } from '../lib/settingsDraft'
 import { DAYS, DAY_SHORT, STEP, formatDuration, timeSelectOptions } from '../lib/time'
 import type { Activity, DayIndex, GridSettings, Category, TimeRange } from '../types'
 import { CategoriesEditor } from './CategoriesEditor'
+import { ColorPalettePicker } from './ColorPalettePicker'
 import { AnchoredPopover } from './AnchoredPopover'
 import { Select } from './Select'
 import { TooltipButton } from './Tooltip'
@@ -45,8 +47,11 @@ type Props = {
   onSaveCategories: (categories: Category[]) => void
   /** Todas as atividades (para avisar ao excluir uma categoria em uso). */
   activities: Activity[]
-  /** Cria na hora uma categoria com o nome buscado (que depois chega em `selectCategoryId`). */
-  onCreateCategory: (name: string) => void
+  /**
+   * Cria na hora uma categoria (que depois chega em `selectCategoryId`). Sem cor (criada pela lista suspensa), fica com a
+   * próxima cor livre da paleta.
+   */
+  onCreateCategory: (name: string, color?: string) => void
   /** Categoria recém-criada a ser escolhida automaticamente. */
   selectCategoryId?: string
   /** Bloco provisório arrastado na grade com o popover aberto: passa a ser os dias, início e fim. */
@@ -141,13 +146,11 @@ export function ActivityPopover({
   // Nenhuma categoria escolhida (nova atividade) ou a escolhida foi excluída: fica sem, e é preciso escolher uma.
   const categoryId = categories.some((c) => c.id === values.categoryId) ? values.categoryId : ''
   const canSave = !error && categoryId !== ''
-  const category = categories.find((c) => c.id === categoryId)
 
   /*
-   * Tela "Categorias" dentro do popover (no lugar do formulário, com uma transição deslizando para o lado), aberta
-   * pelo campo Categoria. Escolher: busca + lista (clique escolhe e volta ao formulário; sem resultado, cria com o
-   * nome buscado). "Organizar" (no lugar do ×): renomear, trocar a cor, excluir e reordenar, num rascunho salvo ao
-   * concluir ou ao sair da tela (‹, Esc ou fechando o popover).
+   * Tela "Categorias" dentro do popover (no lugar do formulário, com uma transição deslizando para o lado), aberta pelo
+   * lápis ao lado do campo Categoria: "Nova categoria" no topo e a lista para renomear, trocar a cor, excluir e
+   * reordenar, num rascunho salvo ao sair da tela (‹, Esc ou fechando o popover).
    */
   const [view, setView] = useState<'form' | 'categories'>('form')
   /**
@@ -155,14 +158,10 @@ export function ActivityPopover({
    * segue esta, e não `view`, para aparecer/sumir junto com o conteúdo: assim o popover não muda de altura no meio.
    */
   const [shownView, setShownView] = useState<'form' | 'categories'>('form')
-  const [organizing, setOrganizing] = useState(false)
-  const [query, setQuery] = useState('')
-  /** Nome digitado na tela "Primeira categoria" (quando ainda não há nenhuma). */
-  const [firstName, setFirstName] = useState('')
-  /** Nome digitado no campo "Nova categoria" do rodapé do modo Editar. */
+  /** Nome digitado no campo "Nova categoria". */
   const [newName, setNewName] = useState('')
-  /** Resultado destacado pelas setas na busca (-1 = nenhum; Enter então escolhe o primeiro). */
-  const [activeIndex, setActiveIndex] = useState(-1)
+  /** Cor escolhida para a nova categoria (undefined = a sugerida, a próxima livre da paleta). */
+  const [newColor, setNewColor] = useState<string | undefined>()
   const [categoriesDraft, setCategoriesDraft] = useState<Category[]>([])
   const [savedCategoryIds, setSavedCategoryIds] = useState<ReadonlySet<string>>(new Set())
   // A tela de categorias fica com a mesma altura do formulário (o popover não muda de tamanho ao trocar);
@@ -172,23 +171,17 @@ export function ActivityPopover({
   /** Altura do rodapé do formulário: a tela de categorias não tem rodapé e ocupa o lugar dele. */
   const [footerHeight, setFooterHeight] = useState(0)
   const isNewCategory = (c: Category) => !savedCategoryIds.has(c.id)
+  /** Abre a tela Categorias com um rascunho da lista atual. */
   function openCategories() {
     setFormHeight(formRef.current?.offsetHeight)
     // (o rodapé é o elemento logo depois da área rolável que contém o formulário)
     const footer = formRef.current?.parentElement?.parentElement?.nextElementSibling
     setFooterHeight(footer instanceof HTMLElement ? footer.offsetHeight : 0)
-    setQuery('')
-    setActiveIndex(-1)
-    setFirstName('')
-    setOrganizing(false)
-    setView('categories')
-  }
-  /** Entra no modo Editar (rascunho da lista atual). */
-  function startOrganizing() {
     setNewName('')
+    setNewColor(undefined)
     setCategoriesDraft(categories.map((c) => ({ ...c })))
     setSavedCategoryIds(new Set(categories.map((c) => c.id)))
-    setOrganizing(true)
+    setView('categories')
   }
   /** Salva o rascunho (só se algo mudou). Categorias que já existiam e ficaram sem nome mantêm o nome anterior. */
   const commitCategories = () => {
@@ -199,38 +192,13 @@ export function ActivityPopover({
     if (changed) onSaveCategories(next)
     return next
   }
-  /** Sai do modo Organizar salvando; se alguma categoria foi criada, a última criada passa a ser a escolhida. */
-  const finishOrganizing = () => {
+  /** Salva e volta ao formulário; se alguma categoria foi criada, a última criada passa a ser a escolhida. */
+  const leaveCategories = () => {
     const created = commitCategories().filter(isNewCategory).at(-1)
     if (created) setValues((v) => ({ ...v, categoryId: created.id }))
-    setOrganizing(false)
-  }
-  const leaveCategories = () => {
-    if (organizing) finishOrganizing()
     setView('form')
   }
-  const pickCategory = (id: string) => {
-    set('categoryId', id)
-    setView('form')
-  }
-
-  // Busca: sem diferenciar maiúsculas nem acentos.
-  const normalize = (text: string) =>
-    text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR').trim()
-  const search = normalize(query)
-  const filtered = search ? categories.filter((c) => normalize(c.name).includes(search)) : categories
-  const exactMatch = categories.some((c) => normalize(c.name) === search)
-  const showCreate = search !== '' && !exactMatch
-  const createFromSearch = () => {
-    onCreateCategory(query.trim())
-    setView('form')
-  }
-  const noCategories = categories.length === 0
-  const createFirst = () => {
-    if (!firstName.trim()) return
-    onCreateCategory(firstName.trim())
-    setView('form')
-  }
+  const categoryOptions = categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))
 
   // Ajusta a altura da descrição ao conteúdo (uma linha quando vazia).
   // O popover monta o campo depois (portal/animação), então usa um ref de callback e reajusta quando ele
@@ -288,24 +256,22 @@ export function ActivityPopover({
       }}
       className="space-y-5"
     >
-      {/* Categoria: campo que abre a tela "Categorias" (escolher, buscar e organizar). */}
-      <button
-        type="button"
+      {/* Categoria: lista suspensa com busca (digitar um nome que não existe oferece criar). Gerenciar as categorias:
+          botão no cabeçalho, ao lado da lixeira. */}
+      <Select
         id="activity-category"
-        onClick={openCategories}
-        aria-label={`Categoria: ${category?.name ?? 'nenhuma'}`}
-        className="input flex cursor-pointer items-center gap-2 text-left"
-      >
-        <Tag size={16} aria-hidden className="shrink-0 text-(--theme-text-400)" />
-        {category ? (
-          <>
-            <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
-            <span className="min-w-0 flex-1 truncate">{category.name}</span>
-          </>
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-(--theme-text-400)">Categoria</span>
-        )}
-      </button>
+        label="Categoria"
+        labelClassName="sr-only"
+        icon={<Tag size={16} />}
+        placeholder="Categoria"
+        value={categoryId}
+        options={categoryOptions}
+        onChange={(id) => set('categoryId', id)}
+        searchPlaceholder="Buscar ou adicionar categoria…"
+        emptyMessage={categories.length === 0 ? 'Nenhuma categoria ainda. Digite um nome para criar.' : undefined}
+        onCreate={(name) => onCreateCategory(name)}
+        createLabel={(name) => `Criar categoria “${name}”`}
+      />
 
       <div className="relative">
         <TextAlignStart
@@ -408,109 +374,31 @@ export function ActivityPopover({
     </form>
   )
 
-  const categoryList = (
-    <>
-      {/* Busca (fica no topo enquanto a lista rola; sem nenhuma categoria, não aparece). Enter escolhe o primeiro
-          resultado ou cria com o nome buscado. */}
-      {categories.length > 0 && (
-        <div className="sticky top-0 z-10 -mx-1 bg-white px-1 pb-2">
-          <div className="relative">
-            <Search
-              size={16}
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 left-0.5 -translate-y-1/2 text-(--theme-text-400)"
-            />
-            <input
-              className="input pl-7!"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setActiveIndex(-1)
-              }}
-              // ↑/↓ percorrem os resultados (e o "Criar categoria", se houver); Enter escolhe o destacado (ou o primeiro).
-              role="combobox"
-              aria-expanded
-              aria-controls="category-results"
-              aria-activedescendant={activeIndex >= 0 ? `category-result-${activeIndex}` : undefined}
-              onKeyDown={(e) => {
-                const count = filtered.length + (showCreate ? 1 : 0)
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                  e.preventDefault()
-                  if (count === 0) return
-                  const step = e.key === 'ArrowDown' ? 1 : -1
-                  const next = activeIndex < 0 ? (step === 1 ? 0 : count - 1) : (activeIndex + step + count) % count
-                  setActiveIndex(next)
-                  document.getElementById(`category-result-${next}`)?.scrollIntoView({ block: 'nearest' })
-                  return
-                }
-                if (e.key !== 'Enter') return
-                e.preventDefault()
-                const index = activeIndex >= 0 ? activeIndex : 0
-                if (filtered[index]) pickCategory(filtered[index].id)
-                else if (showCreate) createFromSearch()
-              }}
-              autoFocus
-              data-autofocus
-              maxLength={60}
-              placeholder="Buscar ou adicionar categoria…"
-              aria-label="Buscar categoria"
-            />
-          </div>
-        </div>
-      )}
-      <ul id="category-results" role="listbox" aria-label="Categorias" className="space-y-0.5">
-        {filtered.map((c, i) => {
-          const selected = c.id === categoryId
-          return (
-            <li key={c.id} id={`category-result-${i}`} role="option" aria-selected={selected}>
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={() => pickCategory(c.id)}
-                onPointerMove={() => activeIndex !== -1 && activeIndex !== i && setActiveIndex(i)}
-                className={cn(
-                  'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-slate-100 focus-visible:bg-slate-100',
-                  selected ? 'font-medium text-(--theme-text-900)' : 'text-(--theme-text-700)',
-                  activeIndex === i && 'bg-slate-100',
-                )}
-              >
-                <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                {selected && <Check size={15} aria-hidden className="shrink-0" />}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      {showCreate && (
-        <button
-          type="button"
-          id={`category-result-${filtered.length}`}
-          tabIndex={-1}
-          onClick={createFromSearch}
-          className={cn(
-            'mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-(--theme-text-700) outline-none hover:bg-slate-100 focus-visible:bg-slate-100',
-            activeIndex === filtered.length && 'bg-slate-100',
-          )}
-        >
-          <Plus size={15} aria-hidden className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate">Criar categoria “{query.trim()}”</span>
-        </button>
-      )}
-    </>
-  )
-
-  /** Campo "Nova categoria" (ícone de etiqueta + botão + principal): fixo no topo enquanto a lista rola. */
-  const categoryNameField = (value: string, setValue: (v: string) => void, submit: () => void) => (
-    <div className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-white px-1 pb-3">
-      <div className="relative min-w-0 flex-1">
-        <Tag
-          size={16}
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-0.5 -translate-y-1/2 text-(--theme-text-400)"
+  /**
+   * Campo "Nova categoria": uma caixa preenchida (diferente das linhas sublinhadas das categorias já criadas, para ler
+   * como "adicionar"), com a bolinha da cor (abre a paleta; começa na cor sugerida), o nome e o botão +. Com o foco, a
+   * caixa fica branca com o contorno na cor de destaque. Fica fixa no topo enquanto a lista rola.
+   */
+  const categoryNameField = (
+    value: string,
+    setValue: (v: string) => void,
+    color: string,
+    setColor: (color: string) => void,
+    submit: () => void,
+  ) => (
+    <div className="sticky top-0 z-10 -mx-1 bg-white px-1 pb-3">
+      <div className="flex items-center gap-2 rounded-xl bg-slate-100 p-1.5 pl-2 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-(--theme-accent)">
+        <ColorPalettePicker
+          colors={CATEGORY_COLORS}
+          value={color}
+          onChange={(next) => next && setColor(next)}
+          heading="Cor da categoria"
+          label="Cor da nova categoria"
+          triggerClassName="size-7 shrink-0 cursor-pointer rounded-full ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-slate-500 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-1"
+          trigger={<span className="block size-full rounded-full" style={{ backgroundColor: color }} aria-hidden />}
         />
         <input
-          className="input pl-7!"
+          className="h-8 min-w-0 flex-1 bg-transparent text-sm text-(--theme-text-900) outline-none placeholder:text-(--theme-text-500)"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
@@ -524,40 +412,37 @@ export function ActivityPopover({
           placeholder="Nova categoria"
           aria-label="Nome da nova categoria"
         />
+        {/* Botão principal redondo só com o + */}
+        <TooltipButton
+          onClick={submit}
+          disabled={!value.trim()}
+          content="Adicionar categoria (Enter)"
+          side="bottom"
+          aria-label="Adicionar categoria"
+          className="btn btn-primary size-8 min-h-8 shrink-0 px-0"
+        >
+          <Plus size={16} />
+        </TooltipButton>
       </div>
-      {/* Botão principal redondo só com o + (mesma altura do campo). */}
-      <TooltipButton
-        onClick={submit}
-        disabled={!value.trim()}
-        content="Adicionar categoria (Enter)"
-        side="bottom"
-        aria-label="Adicionar categoria"
-        className="btn btn-primary size-9 shrink-0 px-0"
-      >
-        <Plus size={16} />
-      </TooltipButton>
     </div>
   )
 
-  // Sem nenhuma categoria: o mesmo campo do modo Editar no topo e, abaixo, o aviso. Criar já escolhe a categoria e
-  // volta ao formulário.
-  const firstCategory = (
-    <>
-      {categoryNameField(firstName, setFirstName, createFirst)}
-      <p className="py-6 text-center text-sm text-(--theme-text-500)">
-        Nenhuma categoria ainda. Digite um nome acima para criar a primeira.
-      </p>
-    </>
-  )
-
-  // Modo Editar: "Nova categoria" no topo (como a busca), com o botão + (Enter também adiciona).
+  // "Nova categoria" no topo, com o botão + (Enter também adiciona).
   const addNewCategory = () => {
     const name = newName.trim()
     if (!name) return
-    setCategoriesDraft((list) => addBlankCategory(list, name))
+    setCategoriesDraft((list) => addBlankCategory(list, name, newColor))
     setNewName('')
+    // A próxima volta a sugerir a próxima cor livre.
+    setNewColor(undefined)
   }
-  const newCategoryField = categoryNameField(newName, setNewName, addNewCategory)
+  const newCategoryField = categoryNameField(
+    newName,
+    setNewName,
+    newColor ?? nextCategoryColor(categoriesDraft),
+    setNewColor,
+    addNewCategory,
+  )
   const categoriesContent = (
     // Alinhado ao formulário: mesmo início no topo e nas laterais. O -m-1/p-1 só dá espaço para o anel de foco não ser
     // cortado pela rolagem (os +8px na altura compensam a margem negativa, para não mudar o tamanho do popover).
@@ -565,57 +450,15 @@ export function ActivityPopover({
       className="-m-1 overflow-y-auto p-1"
       style={{ height: formHeight === undefined ? undefined : formHeight + 8 + footerHeight }}
     >
-      {/* Troca entre escolher e editar (Editar / Concluir): um fade rápido. */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={organizing ? 'edit' : 'pick'}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.09, ease: 'easeOut' }}
-        >
-          {organizing ? (
-            <>
-              {newCategoryField}
-              <CategoriesEditor
-                draft={categoriesDraft}
-                setDraft={setCategoriesDraft}
-                isNew={isNewCategory}
-                activities={activities}
-              />
-            </>
-          ) : noCategories ? (
-            firstCategory
-          ) : (
-            categoryList
-          )}
-        </motion.div>
-      </AnimatePresence>
+      {newCategoryField}
+      <CategoriesEditor
+        draft={categoriesDraft}
+        setDraft={setCategoriesDraft}
+        isNew={isNewCategory}
+        activities={activities}
+      />
     </div>
   )
-  // No lugar do ×: Editar, que vira Concluir enquanto edita (o conteúdo troca no lugar, sem mudar de tela).
-  const organizeButton = (
-    <button
-      type="button"
-      onClick={() => (organizing ? finishOrganizing() : startOrganizing())}
-      // Mesmo tamanho dos botões do rodapé (btn-sm); Editar e Concluir no estilo ghost (sem fundo).
-      className="btn btn-ghost btn-sm"
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={organizing ? 'done' : 'edit'}
-          className="block"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.09, ease: 'easeOut' }}
-        >
-          {organizing ? 'Concluir' : 'Editar'}
-        </motion.span>
-      </AnimatePresence>
-    </button>
-  )
-
   const inCategories = view === 'categories'
   return (
     <AnchoredPopover
@@ -623,34 +466,39 @@ export function ActivityPopover({
       onClosed={onClosed}
       label={inCategories ? 'Categorias' : label}
       onClose={() => {
-        if (inCategories && organizing) commitCategories()
+        if (inCategories) commitCategories()
         onClose()
       }}
       getAnchor={getAnchor}
       back={
         inCategories
-          ? // Mesmo cabeçalho ao editar: ‹ (salva e volta ao formulário), título e Editar/Concluir.
-            {
-              title: 'Categorias',
-              onBack: leaveCategories,
-              action: noCategories ? undefined : organizeButton,
-              // Sem nenhuma categoria (só o campo para criar a primeira): sem o ×.
-              hideClose: noCategories,
-            }
+          ? // Só o ‹ (salva e volta ao formulário) e o título, sem o ×.
+            { title: 'Categorias', onBack: leaveCategories, hideClose: true }
           : undefined
       }
       actions={
-        onDelete && (
+        <>
           <TooltipButton
-            onClick={onDelete}
-            content="Excluir atividade (Delete)"
+            onClick={openCategories}
+            content="Gerenciar categorias"
             side="bottom"
-            className="btn-icon hover:bg-red-50 hover:text-red-600"
-            aria-label="Excluir atividade"
+            className="btn-icon"
+            aria-label="Gerenciar categorias"
           >
-            <Trash2 size={16} />
+            <Tags size={16} />
           </TooltipButton>
-        )
+          {onDelete && (
+            <TooltipButton
+              onClick={onDelete}
+              content="Excluir atividade (Delete)"
+              side="bottom"
+              className="btn-icon hover:bg-red-50 hover:text-red-600"
+              aria-label="Excluir atividade"
+            >
+              <Trash2 size={16} />
+            </TooltipButton>
+          )}
+        </>
       }
       footer={
         shownView === 'form' && <div className="flex w-full flex-wrap items-center gap-2">{formFooter}</div>

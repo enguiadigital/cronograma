@@ -161,8 +161,8 @@ function CategoryRow({
             onChange={(color) => color && onChange({ color })}
             heading="Cor da categoria"
             label={`Cor de ${c.name} (arraste para reordenar)`}
-            triggerClassName="size-9 shrink-0 cursor-[inherit] rounded-lg ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-slate-500 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-1"
-            trigger={<span className="block size-full rounded-lg" style={{ backgroundColor: c.color }} aria-hidden />}
+            triggerClassName="size-9 shrink-0 cursor-[inherit] rounded-full ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-slate-500 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-1"
+            trigger={<span className="block size-full rounded-full" style={{ backgroundColor: c.color }} aria-hidden />}
           />
         </span>
         <input
