@@ -33,7 +33,6 @@ function CornerButton({
         e.stopPropagation()
         onClick()
       }}
-      onDoubleClick={(e) => e.stopPropagation()}
       className={cn(
         'pointer-events-auto absolute right-1 z-10 grid size-6 cursor-pointer place-items-center rounded-full bg-(--theme-accent) text-white shadow-sm outline-none hover:bg-[color-mix(in_oklab,var(--theme-accent)_85%,white)] focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-1',
         compact ? 'top-1/2 -translate-y-1/2' : 'top-1',
@@ -70,7 +69,7 @@ type Props = {
   editing?: boolean
   dimmed: boolean
   onPointerDown: (e: ReactPointerEvent, mode: 'move' | 'resize-start' | 'resize-end') => void
-  /** Abre o popover de edição (clique duplo ou Enter). */
+  /** Abre o popover de edição (botão ✎ ou Enter). */
   onEdit: () => void
   /** Clique com o botão direito: abre o menu de ações no ponto (x, y) da tela. */
   onContextMenu?: (x: number, y: number) => void
@@ -78,7 +77,7 @@ type Props = {
 
 /**
  * Bloco de uma atividade na grade. Um clique seleciona (o bloco fica em foco, com as alças de
- * redimensionar à mostra); outro clique, clique duplo ou Enter abrem o popover de edição.
+ * redimensionar à mostra); outro clique, o botão ✎ ou Enter abrem o popover de edição.
  */
 export function ActivityBlock({
   activity,
@@ -116,9 +115,6 @@ export function ActivityBlock({
         // O arraste cancela o foco padrão do navegador; foca o bloco à mão (o atalho Delete age nele).
         if (e.button === 0) e.currentTarget.focus({ preventScroll: true })
         onPointerDown(e, 'move')
-      }}
-      onDoubleClick={(e) => {
-        if (!e.ctrlKey && !e.metaKey && !e.shiftKey) onEdit()
       }}
       // Botão direito: menu de ações da atividade. Ctrl+clique no macOS (seleção múltipla) também gera
       // "contextmenu": aí não abre nada (nem o menu do navegador).

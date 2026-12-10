@@ -35,7 +35,7 @@ type Props = {
   /** Clique com o botão direito numa área vazia: célula clicada e ponto (x, y) da tela. */
   onCellContextMenu?: (cell: { day: DayIndex; startMinutes: number }, x: number, y: number) => void
   onActivityClick: (activity: Activity, additive: boolean) => void
-  /** Abre o popover de edição da atividade (botão ✎, clique duplo ou Enter). */
+  /** Abre o popover de edição da atividade (botão ✎ ou Enter). */
   onActivityEdit: (activity: Activity) => void
   /** Um arraste na grade começou (criar, mover ou esticar). */
   onDragStart?: () => void

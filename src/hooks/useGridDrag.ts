@@ -31,6 +31,11 @@ type Session = {
   /** Deslocamento do ponteiro dentro da coluna no início do arraste (px). */
   originOffset: number
   moved: boolean
+  /**
+   * `onDragStart` já foi avisado. Arrastando uma atividade, só depois de ela sair do lugar: um tremido do mouse no
+   * clique (passa do limite de px, mas a atividade continua na mesma célula) não fecha o popover e conta como clique.
+   */
+  started: boolean
   day: DayIndex
   /** Célula âncora (somente no modo "create"). */
   anchor: number
@@ -75,6 +80,18 @@ type Options = {
 }
 
 const DRAG_THRESHOLD_PX = 4
+
+/** A prévia do arraste ainda deixa a atividade onde ela está (mesmo dia e horário). Criando, nunca. */
+function inPlace(s: Session, preview: DragPreview | null | undefined) {
+  const a = s.activity
+  return (
+    !!a &&
+    !!preview &&
+    preview.day === a.day &&
+    preview.startMinutes === a.startMinutes &&
+    preview.endMinutes === a.endMinutes
+  )
+}
 /**
  * No toque, o arraste só começa depois de segurar o dedo parado este tempo (ms). Antes disso, mexer o dedo rola a
  * grade normalmente; um toque rápido continua sendo um toque.
@@ -240,7 +257,7 @@ export function useGridDrag(options: Options) {
   const begin = useCallback(
     (
       e: ReactPointerEvent,
-      session: Omit<Session, 'pointerId' | 'originX' | 'originY' | 'moved' | 'copy' | 'lastX' | 'lastY'>,
+      session: Omit<Session, 'pointerId' | 'originX' | 'originY' | 'moved' | 'started' | 'copy' | 'lastX' | 'lastY'>,
     ) => {
       if (e.button !== 0 || sessionRef.current) return
       // Evita seleção de texto com o mouse; no toque, deixa o navegador decidir (rolagem).
@@ -253,6 +270,7 @@ export function useGridDrag(options: Options) {
         originX: e.clientX,
         originY: e.clientY,
         moved: false,
+        started: false,
         copy: isCopyKey(e),
         lastX: e.clientX,
         lastY: e.clientY,
@@ -279,6 +297,7 @@ export function useGridDrag(options: Options) {
           armed = true
           navigator.vibrate?.(12)
           s.moved = true
+          s.started = true
           optionsRef.current.onDragStart?.()
           document.body.classList.add('is-dragging')
           s.last = computePreview(s, s.lastX, s.lastY)
@@ -301,13 +320,16 @@ export function useGridDrag(options: Options) {
         if (!s.moved) {
           if (Math.hypot(ev.clientX - s.originX, ev.clientY - s.originY) < DRAG_THRESHOLD_PX) return
           s.moved = true
-          optionsRef.current.onDragStart?.()
           document.body.classList.add('is-dragging')
         }
         document.body.classList.toggle('is-copying', s.copy)
         autoScroll(ev.clientY)
         s.last = computePreview(s, ev.clientX, ev.clientY)
         setPreview(s.last)
+        if (!s.started && !inPlace(s, s.last)) {
+          s.started = true
+          optionsRef.current.onDragStart?.()
+        }
       }
 
       const onUp = (ev: PointerEvent) => {
@@ -317,7 +339,8 @@ export function useGridDrag(options: Options) {
         const result = s.moved ? computePreview(s, ev.clientX, ev.clientY) : null
         finish()
 
-        if (!result) {
+        // Mexeu um pouco, mas a atividade não saiu do lugar: é um clique (ex.: na atividade com o popover aberto).
+        if (!result || (s.activity && !s.started)) {
           // Clique sem arraste.
           if (s.mode === 'create') {
             opts.onCreate({ day: s.day, startMinutes: s.anchor, endMinutes: s.anchor + STEP }, true, [s.day])

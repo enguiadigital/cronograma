@@ -373,18 +373,23 @@ export default function App() {
         setEditor(null)
         return
       }
+      // Popover desta atividade aberto: o clique nela fecha (ela continua selecionada).
+      if (editor?.mode === 'edit' && editor.activityId === activity.id) {
+        setEditor(null)
+        return
+      }
       // Atividade já em foco (única selecionada) ou celular: o clique abre o popover (drawer) de edição.
       if (mobile) selectOnly([activity.id])
       if (mobile || (selectedIds.size === 1 && selectedIds.has(activity.id))) {
         setEditor({ mode: 'edit', activityId: activity.id })
         return
       }
-      // Clique simples só seleciona (o popover abre com outro clique, clique duplo ou Enter).
+      // Clique simples só seleciona (o popover abre com outro clique, o botão ✎ ou Enter).
       // Com o popover de outra atividade aberto, ele fecha.
       selectOnly([activity.id])
-      setEditor((e) => (e?.mode === 'edit' && e.activityId === activity.id ? e : null))
+      setEditor(null)
     },
-    [selectOnly, selectedIds, mobile],
+    [selectOnly, selectedIds, mobile, editor],
   )
 
   /** Abre o popover de edição da atividade (e a deixa como única selecionada). */
