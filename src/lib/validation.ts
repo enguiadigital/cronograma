@@ -1,5 +1,6 @@
-import type { DayIndex, AppData, GridSettings, Activity, Category, Schedule } from '../types'
+import type { DayIndex, AppData, GridSettings, Activity, Appointment, Category, Schedule } from '../types'
 import { normalizeHex } from './color'
+import { isISODate } from './dates'
 import { findConflicts, isAligned, isWithinBounds } from './conflict'
 import { DAYS, MIDNIGHT, STEP, formatRange, isDayIndex } from './time'
 
@@ -80,7 +81,96 @@ export function parseAppData(raw: unknown): AppData {
   })
   assertUniqueIds(activities, 'atividades')
 
-  return { schedules, categories, activities }
+
+  const appointments = parseAppointments(input.appointments, activities, schedules, categories)
+
+  return { schedules, categories, activities, appointments }
+}
+
+/**
+ * Agendamentos (opcional: dados de antes deles não têm o campo). Cada um guarda a cópia do horário de quando foi feito,
+ * então não depende das atividades, categorias e cronogramas atuais. O avulso (sem atividade) pode não ter cronograma
+ * nem categoria. Agendamentos de uma versão anterior (só com
+ * `activityId`) recebem a cópia da atividade, se ela ainda existir; senão são descartados.
+ */
+function parseAppointments(
+  value: unknown,
+  activities: Activity[],
+  schedules: Schedule[],
+  categories: Category[],
+): Appointment[] {
+  if (value === undefined) return []
+  const activityById = new Map(activities.map((a) => [a.id, a]))
+  const scheduleById = new Map(schedules.map((s) => [s.id, s]))
+  const categoryById = new Map(categories.map((c) => [c.id, c]))
+  const minutes = (m: unknown): m is number => typeof m === 'number' && Number.isInteger(m) && m >= 0 && m <= MIDNIGHT
+  const appointments: Appointment[] = []
+  asArray(value, 'appointments').forEach((a, i) => {
+    const label = `Agendamento #${i + 1}`
+    if (!isObject(a) || !nonEmptyString(a.id) || !nonEmptyString(a.title)) {
+      throw new Error(`${label} inválido (precisa de "id" e "title").`)
+    }
+    if (!isISODate(a.date)) throw new Error(`${label}: data inválida (use AAAA-MM-DD).`)
+
+    let slot: Pick<
+      Appointment,
+      'startMinutes' | 'endMinutes' | 'scheduleId' | 'scheduleName' | 'categoryId' | 'categoryName' | 'categoryColor'
+    >
+    if (minutes(a.startMinutes) && minutes(a.endMinutes)) {
+      if (a.endMinutes <= a.startMinutes) throw new Error(`${label}: o fim precisa ser depois do início.`)
+      // Cronograma e categoria: obrigatórios no agendamento de um horário; opcionais no avulso (sem atividade).
+      const scheduleId = nonEmptyString(a.scheduleId) ? a.scheduleId : undefined
+      const categoryId = nonEmptyString(a.categoryId) ? a.categoryId : undefined
+      if (nonEmptyString(a.activityId) && (!scheduleId || !categoryId)) {
+        throw new Error(`${label}: falta o cronograma ou a categoria do horário.`)
+      }
+      const color = typeof a.categoryColor === 'string' ? normalizeHex(a.categoryColor) : null
+      slot = {
+        startMinutes: a.startMinutes,
+        endMinutes: a.endMinutes,
+        ...(scheduleId
+          ? {
+              scheduleId,
+              scheduleName: nonEmptyString(a.scheduleName) ? a.scheduleName : (scheduleById.get(scheduleId)?.name ?? '?'),
+            }
+          : {}),
+        ...(categoryId
+          ? {
+              categoryId,
+              categoryName: nonEmptyString(a.categoryName) ? a.categoryName : (categoryById.get(categoryId)?.name ?? '?'),
+              categoryColor: color ?? categoryById.get(categoryId)?.color ?? '#cbd5e1',
+            }
+          : {}),
+      }
+    } else {
+      // Versão anterior: o horário vinha da atividade.
+      const activity = typeof a.activityId === 'string' ? activityById.get(a.activityId) : undefined
+      const schedule = activity && scheduleById.get(activity.scheduleId)
+      const category = activity && categoryById.get(activity.categoryId)
+      if (!activity || !schedule || !category) return
+      slot = {
+        startMinutes: activity.startMinutes,
+        endMinutes: activity.endMinutes,
+        scheduleId: schedule.id,
+        scheduleName: schedule.name,
+        categoryId: category.id,
+        categoryName: category.name,
+        categoryColor: category.color,
+      }
+    }
+    appointments.push({
+      id: a.id,
+      date: a.date,
+      ...slot,
+      ...(nonEmptyString(a.activityId) ? { activityId: a.activityId } : {}),
+      title: a.title,
+      ...(nonEmptyString(a.description) ? { description: a.description } : {}),
+      ...(a.mode === 'presencial' || a.mode === 'online' ? { mode: a.mode } : {}),
+      ...(nonEmptyString(a.location) ? { location: a.location } : {}),
+    })
+  })
+  assertUniqueIds(appointments, 'agendamentos')
+  return appointments
 }
 
 /** Grade (dias e período), obrigatória. */

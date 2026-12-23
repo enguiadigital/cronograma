@@ -1,5 +1,125 @@
 @import 'tailwindcss';
 
+/*
+ * Cores dos componentes copiados do baseui-cn (src/components/ui: o seletor de datas e o que ele usa), no padrão shadcn
+ * (`bg-primary`, `text-muted-foreground`…), ligadas às do app: destaque = a cor do tema, bordas e textos = os do app.
+ */
+:root {
+  --radius: 0.75rem;
+  --background: #ffffff;
+  --foreground: var(--theme-text-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--theme-text-900);
+  --primary: var(--theme-accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-slate-100);
+  --secondary-foreground: var(--theme-text-900);
+  --muted: var(--color-slate-100);
+  --muted-foreground: var(--theme-text-500);
+  --accent: var(--color-slate-100);
+  --accent-foreground: var(--theme-text-900);
+  --destructive: var(--color-red-600);
+  --destructive-foreground: #ffffff;
+  --border: var(--color-slate-200);
+  --input: var(--color-slate-200);
+  --ring: var(--color-slate-400);
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+/* Animações do calendário (baseui-cn). */
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rdp-view-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rdp-view-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes rdp-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rdp-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rdp-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes rdp-slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes rdp-slide-out-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes rdp-slide-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@utility loading-spinner {
+  animation: loading-spin 1s linear infinite;
+}
+
 @layer base {
   /*
    * Sem zoom no celular: nada de toque duplo para ampliar (a pinça e o zoom ao focar campos saem pelo viewport).
@@ -315,7 +435,6 @@
   border-color: var(--color-red-400);
   box-shadow: 0 1px 0 0 var(--color-red-400);
 }
-
 /* Landing page: blocos da prévia aparecendo ao trocar de cronograma. */
 @keyframes preview-in {
   from {

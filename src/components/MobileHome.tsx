@@ -29,7 +29,7 @@ type Props = {
 }
 
 /**
- * Página inicial no celular (no lugar da barra lateral): a lista dos cronogramas. Tocar num cronograma abre a página
+ * Aba "Cronogramas" no celular (no lugar da barra lateral): a lista dos cronogramas. Tocar num cronograma abre a página
  * dele (com um botão para voltar para cá).
  */
 export function MobileHome({

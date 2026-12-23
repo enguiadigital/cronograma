@@ -14,20 +14,27 @@ import { ActivityPopover } from './components/ActivityPopover'
 import type { ActivityFormValues } from './components/ActivityPopover'
 import { SummaryDrawer } from './components/SummaryDrawer'
 import { MobileHome } from './components/MobileHome'
+import { MobileTabBar } from './components/MobileTabBar'
 import { Landing } from './landing/Landing'
 import { NewSchedulePage } from './components/NewSchedulePage'
 import { SMALL_SCREEN } from './components/drawerStyles'
 import { ScheduleEditDialog } from './components/ScheduleEditDialog'
+import { AppointmentPanel } from './components/AppointmentPanel'
+import { AppointmentPopover } from './components/AppointmentPopover'
+import type { AppointmentValues } from './hooks/useAppointmentForm'
+import { AgendaPage } from './components/AgendaPage'
 import { ScheduleSidebar } from './components/ScheduleSidebar'
 import { ThemeMenu } from './components/ThemeMenu'
 import {
   loadSelectedScheduleId,
   loadSummaryOpen,
+  loadView,
   loadMobileScheduleOpen,
   loadTheme,
   saveMobileScheduleOpen,
   saveSelectedScheduleId,
   saveSummaryOpen,
+  saveView,
   saveTheme,
   scheduleRepository,
 } from './data/scheduleRepository'
@@ -40,9 +47,11 @@ import { moveDraft, neighborActivity } from './lib/navigation'
 import type { ArrowDirection } from './lib/navigation'
 import { cn, createId } from './lib/misc'
 import * as ops from './lib/operations'
+import { slotKey, slotSnapshot } from './lib/agenda'
+import type { DatedSlot } from './lib/agenda'
 import { nextCategoryColor } from './lib/palette'
 import { DAYS, DEFAULT_GRID, STEP, formatRange } from './lib/time'
-import type { Activity, AppData, Category, DayIndex, GridSettings, Schedule, TimeRange } from './types'
+import type { Activity, AppData, Appointment, Category, DayIndex, GridSettings, Schedule, TimeRange } from './types'
 
 /** Popover de atividade aberto: criando (com chave estável e intervalo atual) ou editando. */
 type EditorState =
@@ -74,6 +83,11 @@ const sidePanelClass =
 
 /** macOS/iOS: os atalhos usam ⌘ em vez de Ctrl (só para exibir no menu). */
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+
+/** A linha de um horário na lista da agenda (AgendaPage marca `data-slot-row`). */
+function slotElement(slot: DatedSlot): Element | null {
+  return document.querySelector(`[data-slot-row="${CSS.escape(slotKey(slot))}"]`)
+}
 
 export default function App() {
   /** Confirmações com o diálogo do app (no lugar do `confirm()` nativo). */
@@ -127,12 +141,9 @@ export default function App() {
   /** Atividade copiada com Ctrl+C (área de transferência interna do app). */
   const [clipboard, setClipboard] = useState<Activity[]>([])
   /** Menu de contexto de uma atividade (botão direito), no ponto do clique. Fica guardado ao fechar (animação). */
-  const [activityMenu, setActivityMenu] = useState<{
-    activityId: string
-    x: number
-    y: number
-    open: boolean
-  } | null>(null)
+  const [activityMenu, setActivityMenu] = useState<{ activityId: string; x: number; y: number; open: boolean } | null>(
+    null,
+  )
   /** Diz qual célula está sob um ponto da tela (preenchido pela grade). */
   const cellLocatorRef = useRef<CellLocator | null>(null)
   /** Última posição do mouse, para colar onde ele está. */
@@ -161,13 +172,16 @@ export default function App() {
   const summaryShown = compactSummary ? summaryDrawerOpen : summaryOpen
 
   /**
-   * Celular: no lugar da barra lateral, uma página inicial com a lista de cronogramas (`home`); tocar num deles
-   * abre a página do cronograma (`schedule`). Abrir um cronograma entra no histórico do navegador, para o botão
-   * "voltar" do aparelho trazer de volta à lista. A página aberta fica salva: ao voltar ao app, abre de novo a
-   * cronograma que estava aberto (o cronograma escolhido já é salvo à parte).
+   * Celular: no lugar da barra lateral, duas abas numa barra embaixo — a agenda (`agenda`, a página
+   * principal) e a lista de cronogramas (`home`); tocar num cronograma abre a página dele (`schedule`, sem a barra).
+   * Abrir um cronograma entra no histórico do navegador, para o botão "voltar" do aparelho trazer de volta à lista.
+   * A página do cronograma fica salva: ao voltar ao app, abre de novo o cronograma que estava aberto (o cronograma
+   * escolhido já é salvo à parte); senão, abre na agenda.
    */
   const mobile = useMediaQuery(SMALL_SCREEN)
-  const [mobileView, setMobileView] = useState<'home' | 'schedule'>(() => (loadMobileScheduleOpen() ? 'schedule' : 'home'))
+  const [mobileView, setMobileView] = useState<'home' | 'schedule' | 'agenda'>(() =>
+    loadMobileScheduleOpen() ? 'schedule' : 'agenda',
+  )
   useEffect(() => saveMobileScheduleOpen(mobileView === 'schedule'), [mobileView])
   useEffect(() => {
     // Abriu direto no cronograma: põe a lista antes dele no histórico, para o "voltar" levar a ela.
@@ -180,16 +194,28 @@ export default function App() {
     // Só ao montar (vale a página com que o app abriu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  /** Abre a página do cronograma por cima da lista, no histórico. */
   const openMobileSchedule = () => {
     if (mobileView === 'schedule') return
-    setMobileView('schedule')
     window.history.pushState({ mobileView: 'schedule' }, '')
+    setMobileView('schedule')
   }
   const backToMobileHome = () => {
-    if (window.history.state?.mobileView === 'schedule') window.history.back()
+    const state = window.history.state?.mobileView
+    if (state === 'schedule') window.history.back()
     else setMobileView('home')
   }
 
+  /** Tela principal no desktop: a grade do cronograma aberto ou a agenda (fica salva). */
+  const [view, setView] = useState(loadView)
+  useEffect(() => saveView(view), [view])
+  /** Agenda aberta (desktop: a tela escolhida; celular: a página dela). */
+  const agendaShown = mobile ? mobileView === 'agenda' : view === 'agenda'
+  /** Modal do agendamento: o horário clicado (com o agendamento dele, se já houver). */
+  // Popover de agendamento: de um horário da agenda (`slot`) ou avulso novo (`slot: null`).
+  const [slotDialog, setSlotDialog] = useState<{ key: string; slot: DatedSlot | null } | null>(null)
+  // O popover só cuida dos horários da lista e, em telas menores, do avulso novo (no computador, ele abre no painel).
+  const slotPresence = usePresence(slotDialog && (slotDialog.slot || compactSummary) ? slotDialog : null)
 
   // Se o cronograma preferido não existe mais (excluído ou desfeito), cai no primeiro.
   const schedule = data.schedules.find((a) => a.id === preferredScheduleId) ?? data.schedules[0] ?? null
@@ -282,7 +308,6 @@ export default function App() {
     (ranges: TimeRange[], keepIds: ReadonlySet<string> = new Set()) =>
     (d: AppData): AppData =>
       scheduleId ? { ...d, activities: ops.overwriteRanges(d.activities, scheduleId, ranges, keepIds).activities } : d
-
 
   /**
    * Clique ou arraste numa área vazia: já abre o popover de criação com a área (no celular, o drawer). A área fica
@@ -495,17 +520,10 @@ export default function App() {
     (ids: string[]) => {
       if (ids.length === 0) return
       const remove = new Set(ids)
-      apply((d) => ({
-        ...d,
-        activities: d.activities.filter((a) => !remove.has(a.id)),
-      }))
+      apply((d) => ({ ...d, activities: d.activities.filter((a) => !remove.has(a.id)) }))
       selectOnly([])
       setEditor(null)
-      notify(
-        ids.length === 1
-          ? 'Atividade excluída.'
-          : `${ids.length} atividades excluídas.`,
-      )
+      notify(ids.length === 1 ? 'Atividade excluída.' : `${ids.length} atividades excluídas.`)
     },
     [apply, notify, selectOnly],
   )
@@ -591,7 +609,11 @@ export default function App() {
       })
       selectOnly([updated.id, ...copies.map((a) => a.id)])
       setEditor(null)
-      notify(copies.length === 1 ? 'Atividade salva e copiada para mais 1 dia.' : `Atividade salva e copiada para mais ${copies.length} dias.`)
+      notify(
+        copies.length === 1
+          ? 'Atividade salva e copiada para mais 1 dia.'
+          : `Atividade salva e copiada para mais ${copies.length} dias.`,
+      )
       return
     }
     const activity: Activity = {
@@ -687,6 +709,63 @@ export default function App() {
     if (mobile && mobileView === 'schedule' && schedule.id === scheduleId) backToMobileHome()
   }
 
+  /* ---------- Agendas ---------- */
+
+  /** Abre a tela da agenda (desktop: no lugar da grade; celular: a página dela). */
+  const openAgenda = () => {
+    selectOnly([])
+    setEditor(null)
+    if (mobile) setMobileView('agenda')
+    else setView('agenda')
+  }
+
+  /**
+   * Salva o agendamento aberto no popover (novo ou editado). Data, hora, cronograma e categoria vêm do formulário; o que
+   * não mudou mantém a cópia que o agendamento (ou o horário) já tinha — nomes e cor —, mesmo que o cronograma tenha
+   * mudado depois. Mudados a data, a hora ou o cronograma, o agendamento deixa de ser de um horário e vira avulso.
+   * Título, descrição e local: os do popover (opcionais vazios ficam de fora).
+   */
+  const saveAppointment = ({ placement, ...fields }: AppointmentValues) => {
+    if (!slotDialog) return
+    const { slot } = slotDialog
+    const previous = slot?.appointment
+    const base = previous ?? (slot ? slotSnapshot(slot) : undefined)
+    const schedule = data.schedules.find((s) => s.id === placement.scheduleId)
+    const category = data.categories.find((c) => c.id === placement.categoryId)
+    const keepsSlot =
+      !!base?.activityId &&
+      base.date === placement.date &&
+      base.startMinutes === placement.startMinutes &&
+      base.endMinutes === placement.endMinutes &&
+      base.scheduleId === placement.scheduleId
+    const appointment: Appointment = {
+      id: previous?.id ?? createId(),
+      date: placement.date,
+      startMinutes: placement.startMinutes,
+      endMinutes: placement.endMinutes,
+      ...(base?.scheduleId === placement.scheduleId && base.scheduleName
+        ? { scheduleId: base.scheduleId, scheduleName: base.scheduleName }
+        : schedule
+          ? { scheduleId: schedule.id, scheduleName: schedule.name }
+          : {}),
+      ...(base?.categoryId === placement.categoryId && base.categoryName
+        ? { categoryId: base.categoryId, categoryName: base.categoryName, categoryColor: base.categoryColor }
+        : category
+          ? { categoryId: category.id, categoryName: category.name, categoryColor: category.color }
+          : {}),
+      ...(keepsSlot ? { activityId: base.activityId } : {}),
+      ...fields,
+    }
+    apply((d) => ops.upsertAppointment(d, appointment))
+    setSlotDialog(null)
+    notify(previous ? 'Agendamento salvo.' : 'Agendado.')
+  }
+
+  const deleteAppointment = (appointment: Appointment) => {
+    apply((d) => ops.removeAppointment(d, appointment.id))
+    setSlotDialog(null)
+    notify('Agendamento excluído.')
+  }
 
   /** Opções de um cronograma: menu da bolinha dele (sidebar) e do ⋯ na lista do celular. */
   const scheduleActions = (target: Schedule): MenuEntry[] => {
@@ -701,11 +780,7 @@ export default function App() {
           setEditScheduleId(target.id)
         },
       },
-      {
-        label: 'Duplicar',
-        icon: <Copy size={15} />,
-        onSelect: () => duplicateSchedule(target),
-      },
+      { label: 'Duplicar', icon: <Copy size={15} />, onSelect: () => duplicateSchedule(target) },
       {
         label: 'Imprimir',
         icon: <Printer size={15} />,
@@ -765,9 +840,7 @@ export default function App() {
         onCreateCategory={createCategory}
         selectCategoryId={categoryToSelect}
         pickedRange={editor.mode === 'create' ? editor.picked : undefined}
-        onRangeChange={(range, days) =>
-          setEditor((e) => (e && e.mode === editor.mode ? { ...e, range, days } : e))
-        }
+        onRangeChange={(range, days) => setEditor((e) => (e && e.mode === editor.mode ? { ...e, range, days } : e))}
       />
     )
 
@@ -802,11 +875,7 @@ export default function App() {
     const copied = scheduleActivities.filter((a) => ids.has(a.id))
     if (copied.length === 0) return
     setClipboard(copied)
-    notify(
-      copied.length === 1
-        ? 'Atividade copiada.'
-        : `${copied.length} atividades copiadas.`,
-    )
+    notify(copied.length === 1 ? 'Atividade copiada.' : `${copied.length} atividades copiadas.`)
   }
 
   /** Recortar: copia e exclui (um único passo de desfazer); o Ctrl+V cola depois onde estiver o mouse. */
@@ -815,17 +884,10 @@ export default function App() {
     const cut = scheduleActivities.filter((a) => ids.has(a.id))
     if (cut.length === 0) return
     setClipboard(cut)
-    apply((d) => ({
-      ...d,
-      activities: d.activities.filter((a) => !ids.has(a.id)),
-    }))
+    apply((d) => ({ ...d, activities: d.activities.filter((a) => !ids.has(a.id)) }))
     selectOnly([])
     setEditor(null)
-    notify(
-      cut.length === 1
-        ? 'Atividade recortada.'
-        : `${cut.length} atividades recortadas.`,
-    )
+    notify(cut.length === 1 ? 'Atividade recortada.' : `${cut.length} atividades recortadas.`)
   }
 
   /**
@@ -854,10 +916,7 @@ export default function App() {
     const targets: ({ day: DayIndex; startMinutes: number } | null)[] = cell
       ? [cell]
       : focused.length > 0
-        ? (singleDay ? focused : focused.slice(0, 1)).map((day) => ({
-            day,
-            startMinutes: minStart,
-          }))
+        ? (singleDay ? focused : focused.slice(0, 1)).map((day) => ({ day, startMinutes: minStart }))
         : [null]
     const placements: ops.Placement[] = []
     let source: Activity[] = []
@@ -865,11 +924,7 @@ export default function App() {
       // Valida contra as atividades existentes e as já colocadas nos outros dias em foco.
       const existing = [
         ...data.activities,
-        ...placements.map((p, i) => ({
-          ...source[i],
-          ...p,
-          scheduleId: schedule.id,
-        })),
+        ...placements.map((p, i) => ({ ...source[i], ...p, scheduleId: schedule.id })),
       ]
       // Com um destino, sobrepor outras atividades é permitido (pergunta abaixo); sem destino, procura um horário livre.
       const placed = ops.placeGroup(existing, schedule.id, items, target, schedule.grid, target !== null)
@@ -961,10 +1016,11 @@ export default function App() {
   // o Ctrl+Z desfaz a exclusão do último.
   // Em campos de texto/seleção as teclas mantêm o comportamento normal (ver useKeyboardShortcuts).
   useKeyboardShortcuts({
-    enabled: editScheduleId === null && !newScheduleOpen,
+    enabled: editScheduleId === null && !newScheduleOpen && !slotDialog,
     onUndo: undo,
     onRedo: redo,
     onDelete: () => {
+      if (agendaShown) return
       if (editor?.mode === 'create') {
         setEditor(null) // descarta a atividade que estava sendo criada
         return
@@ -975,10 +1031,11 @@ export default function App() {
     onEscape: () => {
       if (!editor) selectOnly([])
     },
-    onCopy: () => copyActivities(),
-    onCut: () => cutActivities(),
-    onPaste: () => pasteActivities(),
-    onArrow: navigateActivities,
+    // Na agenda não há grade: copiar, recortar, colar e as setas não fazem nada.
+    onCopy: () => !agendaShown && copyActivities(),
+    onCut: () => !agendaShown && cutActivities(),
+    onPaste: () => !agendaShown && pasteActivities(),
+    onArrow: (direction, extend) => !agendaShown && navigateActivities(direction, extend),
   })
 
   /* ---------- Menu de contexto da atividade ---------- */
@@ -1002,11 +1059,7 @@ export default function App() {
     ? [
         ...(menuTargets.length === 1
           ? [
-              {
-                label: 'Editar',
-                icon: <Pencil size={15} />,
-                onSelect: () => handleActivityEdit(menuActivity),
-              },
+              { label: 'Editar', icon: <Pencil size={15} />, onSelect: () => handleActivityEdit(menuActivity) },
               'separator' as const,
             ]
           : []),
@@ -1028,11 +1081,7 @@ export default function App() {
           trailing: shortcut('V'),
           disabled: clipboard.length === 0,
           // Cola logo depois da atividade clicada (no mesmo dia).
-          onSelect: () =>
-            pasteActivities({
-              day: menuActivity.day,
-              startMinutes: menuActivity.endMinutes,
-            }),
+          onSelect: () => pasteActivities({ day: menuActivity.day, startMinutes: menuActivity.endMinutes }),
         },
         'separator',
         {
@@ -1061,9 +1110,7 @@ export default function App() {
   }
 
   return (
-    <div
-      className="flex h-dvh flex-col bg-(--theme-bg) transition-colors print:h-auto print:transition-none"
-    >
+    <div className="flex h-dvh flex-col bg-(--theme-bg) transition-colors print:h-auto print:transition-none">
       {showLanding ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <Landing
@@ -1072,191 +1119,241 @@ export default function App() {
           />
         </div>
       ) : (
-      <div className="flex min-h-0 flex-1">
-        {mobile && mobileView === 'home' ? (
-          <MobileHome
-            schedules={data.schedules}
-            activities={data.activities}
-            selectedId={scheduleId}
-            onOpen={(id) => {
-              selectSchedule(id)
-              openMobileSchedule()
-            }}
-            onCreate={() => setNewScheduleOpen(true)}
-            scheduleActions={scheduleActions}
-            onReorder={reorderSchedules}
-            themeMenu={themeMenu}
-          />
-        ) : (
-          <>
-            {/* No celular a barra lateral dá lugar à página inicial (MobileHome). */}
-            {!mobile && (
-              <ScheduleSidebar
-                schedules={data.schedules}
-                selectedId={scheduleId}
-                onSelect={selectSchedule}
-                onCreate={() => setNewScheduleOpen(true)}
-                scheduleActions={scheduleActions}
-                menuFinalFocus={scheduleMenuFinalFocus}
-                onReorder={reorderSchedules}
-                themeMenu={themeMenu}
-              />
-            )}
-            {/*
+        <div className="flex min-h-0 flex-1">
+          {mobile && mobileView === 'home' ? (
+            <MobileHome
+              schedules={data.schedules}
+              activities={data.activities}
+              selectedId={scheduleId}
+              onOpen={(id) => {
+                selectSchedule(id)
+                openMobileSchedule()
+              }}
+              onCreate={() => setNewScheduleOpen(true)}
+              scheduleActions={scheduleActions}
+              onReorder={reorderSchedules}
+              themeMenu={themeMenu}
+            />
+          ) : (
+            <>
+              {/* No celular a barra lateral dá lugar à página inicial (MobileHome). */}
+              {!mobile && (
+                <ScheduleSidebar
+                  schedules={data.schedules}
+                  // Na agenda nenhuma bolinha fica marcada; clicar numa volta para a grade dela.
+                  selectedId={agendaShown ? null : scheduleId}
+                  onSelect={(id) => {
+                    selectSchedule(id)
+                    setView('grid')
+                  }}
+                  onCreate={() => setNewScheduleOpen(true)}
+                  scheduleActions={scheduleActions}
+                  menuFinalFocus={scheduleMenuFinalFocus}
+                  onReorder={reorderSchedules}
+                  themeMenu={<ThemeMenu value={theme} onChange={setTheme} variant="gear" />}
+                  agendaActive={agendaShown}
+                  onOpenAgenda={openAgenda}
+                />
+              )}
+              {/*
               Desktop: a grade (e o Resumo) não encostam na direita nem embaixo — 12px de espaço, cantos arredondados.
               Com o rodapé da seleção, ele ocupa o espaço de baixo (o padding anima junto).
             */}
-            <div
-              className={cn(
-                'flex min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-out lg:flex-row print:p-0',
-                !mobile && 'pr-3',
-                !mobile && !selectionBarShown && 'pb-3',
-              )}
-            >
-              {/* Grade */}
-              <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-                {schedule ? (
-                  <>
-                    {/* Header: nome do cronograma no meio e, à direita, o resumo. */}
-                    {/* (no desktop, -mr-3 desfaz o espaço da direita: o botão do Resumo fica alinhado à borda da grade) */}
-                    <div
-                      className={cn(
-                        'grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:mr-0 print:px-0',
-                        !mobile && '-mr-3',
-                      )}
-                    >
-                      {mobile ? (
-                        // Celular: volta para a lista de cronogramas.
-                        <TooltipButton
-                          onClick={backToMobileHome}
-                          content="Voltar para os cronogramas"
-                          side="bottom"
-                          className="btn-icon -ml-1 justify-self-start print:hidden"
-                          aria-label="Voltar para os cronogramas"
+              <div
+                className={cn(
+                  'flex min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-out lg:flex-row print:p-0',
+                  !mobile && 'pr-3',
+                  !mobile && !selectionBarShown && 'pb-3',
+                )}
+              >
+                {agendaShown ? (
+                  <AgendaPage
+                    data={data}
+                    activeSlotKey={slotDialog?.slot ? slotKey(slotDialog.slot) : null}
+                    onNewAppointment={() =>
+                      // De novo no botão com o popover do avulso aberto: fecha.
+                      setSlotDialog((open) => (open && !open.slot ? null : { key: createId(), slot: null }))
+                    }
+                    newAppointmentOpen={!!slotDialog && !slotDialog.slot}
+                    sidePanel={
+                      // No computador, o agendamento avulso novo abre num painel à direita da lista (como o "Resumo");
+                      // em telas menores, no popover/drawer.
+                      slotDialog && !slotDialog.slot && !compactSummary ? (
+                        <AppointmentPanel
+                          key={slotDialog.key}
+                          slot={null}
+                          schedules={data.schedules}
+                          categories={data.categories}
+                          onSave={saveAppointment}
+                          onClose={() => setSlotDialog(null)}
+                        />
+                      ) : null
+                    }
+                    onOpenSlot={(slot) =>
+                      // Clicar de novo no horário aberto fecha o popover.
+                      setSlotDialog((open) =>
+                        open?.slot && slotKey(open.slot) === slotKey(slot) ? null : { key: createId(), slot },
+                      )
+                    }
+                    headerStart={mobile ? themeMenu : undefined}
+                  />
+                ) : (
+                  /* Grade */
+                  <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+                    {schedule ? (
+                      <>
+                        {/* Header: nome do cronograma no meio e, à direita, o resumo. */}
+                        {/* (no desktop, -mr-3 desfaz o espaço da direita: o botão do Resumo fica alinhado à borda da grade) */}
+                        <div
+                          className={cn(
+                            'grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:mr-0 print:px-0',
+                            !mobile && '-mr-3',
+                          )}
                         >
-                          <ChevronLeft size={20} />
-                        </TooltipButton>
-                      ) : (
-                        <div aria-hidden />
-                      )}
-                      <div className="flex min-w-0 items-center justify-center gap-0.5">
-                        {/* Só o nome (para renomear: menu do cronograma → Editar). */}
-                        <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
-                          {schedule.name}
-                        </h2>
-                      </div>
-                      <div className="flex justify-end">{toolbar}</div>
-                    </div>
-                    <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-                      <ScheduleGrid
-                        key={schedule.id}
-                        scheduleId={schedule.id}
-                        activities={scheduleActivities}
-                        categories={categoryMap}
-                        grid={grid}
-                        selectedIds={selectedIds}
-                        onCreate={handleCreate}
-                        onCommit={handleCommit}
-                        onCopy={handleCopyDrop}
-                        onCommitGroup={handleCommitGroup}
-                        onCopyGroup={handleCopyGroup}
-                        roundedBottom={!mobile}
-                        onActivityClick={handleActivityClick}
-                        onActivityEdit={handleActivityEdit}
-                        onActivityContextMenu={handleActivityContextMenu}
-                        onCellContextMenu={handleCellContextMenu}
-                        // Arrastar na grade (criar em outra hora, mover, esticar) fecha o popover aberto: ele anima a
-                        // saída no lugar, e o novo (se for criação) entra ao soltar.
-                        onDragStart={handleGridDragStart}
-                        draft={editor?.mode === 'create' ? editor.range : cellSelection}
-                        draftDays={editor?.mode === 'create' ? editor.days : undefined}
-                        editingId={editor?.mode === 'edit' ? editor.activityId : undefined}
-                        editCopies={
-                          editor?.mode === 'edit' && editor.range && editor.days
-                            ? { range: editor.range, days: editor.days }
-                            : undefined
-                        }
-                        onDraftAdd={
-                          editor?.mode !== 'create' && cellSelection ? () => openCreate(cellSelection) : undefined
-                        }
-                        cellLocatorRef={cellLocatorRef}
-                        onDayHeaderClick={handleDayHeaderClick}
-                        focusedDays={focusedDays}
-                        sidePanelOpen={summaryOpen && !compactSummary}
-                        onMarqueeSelect={handleMarqueeSelect}
-                      />
-                      {/* Painel "Resumo" à direita da grade (em telas menores, o drawer abaixo) */}
-                      {/*
+                          {mobile ? (
+                            // Celular: volta para a lista de cronogramas.
+                            <TooltipButton
+                              onClick={backToMobileHome}
+                              content="Voltar para os cronogramas"
+                              side="bottom"
+                              className="btn-icon -ml-1 justify-self-start print:hidden"
+                              aria-label="Voltar para os cronogramas"
+                            >
+                              <ChevronLeft size={20} />
+                            </TooltipButton>
+                          ) : (
+                            <div aria-hidden />
+                          )}
+                          <div className="flex min-w-0 items-center justify-center gap-0.5">
+                            {/* Só o nome (para renomear: menu do cronograma → Editar). */}
+                            <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
+                              {schedule.name}
+                            </h2>
+                          </div>
+                          <div className="flex justify-end">{toolbar}</div>
+                        </div>
+                        <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+                          <ScheduleGrid
+                            key={schedule.id}
+                            scheduleId={schedule.id}
+                            activities={scheduleActivities}
+                            categories={categoryMap}
+                            grid={grid}
+                            selectedIds={selectedIds}
+                            onCreate={handleCreate}
+                            onCommit={handleCommit}
+                            onCopy={handleCopyDrop}
+                            onCommitGroup={handleCommitGroup}
+                            onCopyGroup={handleCopyGroup}
+                            roundedBottom={!mobile}
+                            onActivityClick={handleActivityClick}
+                            onActivityEdit={handleActivityEdit}
+                            onActivityContextMenu={handleActivityContextMenu}
+                            onCellContextMenu={handleCellContextMenu}
+                            // Arrastar na grade (criar em outra hora, mover, esticar) fecha o popover aberto: ele anima a
+                            // saída no lugar, e o novo (se for criação) entra ao soltar.
+                            onDragStart={handleGridDragStart}
+                            draft={editor?.mode === 'create' ? editor.range : cellSelection}
+                            draftDays={editor?.mode === 'create' ? editor.days : undefined}
+                            editingId={editor?.mode === 'edit' ? editor.activityId : undefined}
+                            editCopies={
+                              editor?.mode === 'edit' && editor.range && editor.days
+                                ? { range: editor.range, days: editor.days }
+                                : undefined
+                            }
+                            onDraftAdd={
+                              editor?.mode !== 'create' && cellSelection ? () => openCreate(cellSelection) : undefined
+                            }
+                            cellLocatorRef={cellLocatorRef}
+                            onDayHeaderClick={handleDayHeaderClick}
+                            focusedDays={focusedDays}
+                            sidePanelOpen={summaryOpen && !compactSummary}
+                            onMarqueeSelect={handleMarqueeSelect}
+                          />
+                          {/* Painel "Resumo" à direita da grade (em telas menores, o drawer abaixo) */}
+                          {/*
                           Abre e fecha animando a largura (a grade acompanha) com fade; a margem negativa compensa o
                           gap-3 quando fechado, para não haver salto no fim. Sem animação na primeira carga e com
                           "reduzir movimento". `overflow-clip` com margem: corta o conteúdo durante a animação sem
                           cortar a sombra do card.
                        */}
-                      <AnimatePresence initial={false}>
-                        {summaryOpen && !compactSummary && (
-                          <motion.div
-                            key="summary-panel"
-                            className="flex shrink-0 overflow-clip [overflow-clip-margin:4px] print:hidden"
-                            initial={{ width: 0, marginLeft: -12, opacity: 0 }}
-                            animate={{ width: 320, marginLeft: 0, opacity: 1 }}
-                            exit={{ width: 0, marginLeft: -12, opacity: 0 }}
-                            transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-                          >
-                            <aside
-                              // No desktop o painel não encosta na direita nem embaixo: todos os cantos arredondados.
-                              className={cn(sidePanelClass, !mobile && 'rounded-xl')}
-                              aria-labelledby="summary-panel-title"
-                            >
-                              {/* Cabeçalho no mesmo padrão do dos dias da grade (altura, texto e linha de baixo). */}
-                              <h2
-                                id="summary-panel-title"
-                                className="sticky top-0 z-10 shrink-0 border-b border-(--theme-border-strong) bg-(--theme-bg) py-2 text-center text-sm font-semibold text-(--theme-text-700)"
+                          <AnimatePresence initial={false}>
+                            {summaryOpen && !compactSummary && (
+                              <motion.div
+                                key="summary-panel"
+                                className="flex shrink-0 overflow-clip [overflow-clip-margin:4px] print:hidden"
+                                initial={{ width: 0, marginLeft: -12, opacity: 0 }}
+                                animate={{ width: 320, marginLeft: 0, opacity: 1 }}
+                                exit={{ width: 0, marginLeft: -12, opacity: 0 }}
+                                transition={
+                                  reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }
+                                }
                               >
-                                Resumo
-                              </h2>
-                              <div className="p-4">
-                                <Summary
-                                  scheduleId={schedule.id}
-                                  activities={data.activities}
-                                  categories={data.categories}
-                                />
-                              </div>
-                            </aside>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                      {compactSummary && (
-                        <SummaryDrawer open={summaryDrawerOpen} onOpenChange={setSummaryDrawerOpen}>
-                          <Summary
-                            scheduleId={schedule.id}
-                            activities={data.activities}
-                            categories={data.categories}
-                          />
-                        </SummaryDrawer>
-                      )}
-                    </div>
-                    {/* Legenda só na impressão */}
-                    <div className="mt-3 hidden print:block">
-                      <Legend categories={data.categories} />
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="grid flex-1 place-items-center border-t border-(--theme-border) p-10 text-center">
-                      <div>
-                        <p className="font-medium text-(--theme-text-800)">Nenhum cronograma criado</p>
-                        <button type="button" onClick={() => setNewScheduleOpen(true)} className="btn btn-primary mt-3">
-                          <Plus size={16} /> Novo cronograma
-                        </button>
-                      </div>
-                    </div>
-                  </>
+                                <aside
+                                  // No desktop o painel não encosta na direita nem embaixo: todos os cantos arredondados.
+                                  className={cn(sidePanelClass, !mobile && 'rounded-xl')}
+                                  aria-labelledby="summary-panel-title"
+                                >
+                                  {/* Cabeçalho no mesmo padrão do dos dias da grade (altura, texto e linha de baixo). */}
+                                  <h2
+                                    id="summary-panel-title"
+                                    className="sticky top-0 z-10 shrink-0 border-b border-(--theme-border-strong) bg-(--theme-bg) py-2 text-center text-sm font-semibold text-(--theme-text-700)"
+                                  >
+                                    Resumo
+                                  </h2>
+                                  <div className="p-4">
+                                    <Summary
+                                      scheduleId={schedule.id}
+                                      activities={data.activities}
+                                      categories={data.categories}
+                                    />
+                                  </div>
+                                </aside>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                          {compactSummary && (
+                            <SummaryDrawer open={summaryDrawerOpen} onOpenChange={setSummaryDrawerOpen}>
+                              <Summary
+                                scheduleId={schedule.id}
+                                activities={data.activities}
+                                categories={data.categories}
+                              />
+                            </SummaryDrawer>
+                          )}
+                        </div>
+                        {/* Legenda só na impressão */}
+                        <div className="mt-3 hidden print:block">
+                          <Legend categories={data.categories} />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="grid flex-1 place-items-center border-t border-(--theme-border) p-10 text-center">
+                          <div>
+                            <p className="font-medium text-(--theme-text-800)">Nenhum cronograma criado</p>
+                            <button
+                              type="button"
+                              onClick={() => setNewScheduleOpen(true)}
+                              className="btn btn-primary mt-3"
+                            >
+                              <Plus size={16} /> Novo cronograma
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </main>
                 )}
-              </main>
-            </div>
-          </>
-        )}
-      </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Celular: abas da agenda e da lista de cronogramas (some na página de um cronograma). */}
+      {!showLanding && mobile && mobileView !== 'schedule' && (
+        <MobileTabBar value={mobileView} onChange={setMobileView} />
       )}
 
       {/*
@@ -1319,9 +1416,7 @@ export default function App() {
           onOpenChange={(open) => !open && setActivityMenu((m) => m && { ...m, open: false })}
           heading={menuTargets.length > 1 ? `${menuTargets.length} atividades` : undefined}
           items={activityMenuItems}
-          anchor={{
-            getBoundingClientRect: () => new DOMRect(activityMenu.x, activityMenu.y, 0, 0),
-          }}
+          anchor={{ getBoundingClientRect: () => new DOMRect(activityMenu.x, activityMenu.y, 0, 0) }}
         />
       )}
 
@@ -1345,9 +1440,7 @@ export default function App() {
               onSelect: () => pasteActivities({ day: cellMenu.day, startMinutes: cellMenu.startMinutes }),
             },
           ]}
-          anchor={{
-            getBoundingClientRect: () => new DOMRect(cellMenu.x, cellMenu.y, 0, 0),
-          }}
+          anchor={{ getBoundingClientRect: () => new DOMRect(cellMenu.x, cellMenu.y, 0, 0) }}
         />
       )}
 
@@ -1373,6 +1466,29 @@ export default function App() {
               onCreateCategory={() => {}}
             />
           )}
+
+      {/* Popover de agendamento (no centro da tela, com o topo no topo da linha do horário). */}
+      {slotPresence.shown && (
+        <AppointmentPopover
+          key={slotPresence.shown.key}
+          open={slotPresence.open}
+          onClosed={slotPresence.onClosed}
+          getAnchor={() => {
+            const shownSlot = slotPresence.shown!.slot
+            return shownSlot ? slotElement(shownSlot) : document.querySelector('[data-new-appointment]')
+          }}
+          schedules={data.schedules}
+          categories={data.categories}
+          slot={slotPresence.shown.slot}
+          onSave={saveAppointment}
+          onDelete={
+            slotPresence.shown.slot?.appointment
+              ? () => deleteAppointment(slotPresence.shown!.slot!.appointment!)
+              : undefined
+          }
+          onClose={() => setSlotDialog(null)}
+        />
+      )}
 
       {/* Modais */}
       {editPresence.shown && (

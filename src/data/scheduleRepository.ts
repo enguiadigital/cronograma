@@ -1,3 +1,5 @@
+import { parseAgendaPrefs } from '../lib/agenda'
+import type { AgendaPrefs } from '../lib/agenda'
 import { isThemeColor } from '../lib/palette'
 import { parseAppData } from '../lib/validation'
 import type { AppData } from '../types'
@@ -74,6 +76,47 @@ export function loadSummaryOpen(): boolean {
 export function saveSummaryOpen(open: boolean) {
   try {
     window.localStorage.setItem(SUMMARY_OPEN_KEY, String(open))
+  } catch {
+    /* ignora */
+  }
+}
+
+const VIEW_KEY = 'cronograma:view'
+
+/** Tela principal: a grade do cronograma aberto ou a agenda (fica salva). */
+export type AppView = 'grid' | 'agenda'
+
+export function loadView(): AppView {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === 'agenda' ? 'agenda' : 'grid'
+  } catch {
+    return 'grid'
+  }
+}
+
+export function saveView(view: AppView) {
+  try {
+    window.localStorage.setItem(VIEW_KEY, view)
+  } catch {
+    /* ignora */
+  }
+}
+
+const AGENDA_KEY = 'cronograma:agenda'
+
+/** Opções da agenda (período, datas escolhidas e filtros), salvas para a próxima vez. */
+export function loadAgendaPrefs(): AgendaPrefs {
+  try {
+    const raw = window.localStorage.getItem(AGENDA_KEY)
+    return parseAgendaPrefs(raw ? JSON.parse(raw) : null)
+  } catch {
+    return parseAgendaPrefs(null)
+  }
+}
+
+export function saveAgendaPrefs(prefs: AgendaPrefs) {
+  try {
+    window.localStorage.setItem(AGENDA_KEY, JSON.stringify(prefs))
   } catch {
     /* ignora */
   }

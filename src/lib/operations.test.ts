@@ -23,6 +23,7 @@ const base = (): AppData => ({
     { id: 'reuniao', name: 'Reunião', color: '#7c3aed' },
   ],
   activities: [activity('a', 't1', 0, 480, 540), activity('b', 't1', 0, 600, 660, 'reuniao'), activity('c', 't1', 2, 480, 510), activity('d', 't2', 1, 480, 540)],
+  appointments: [],
 })
 
 let n = 0

@@ -6,7 +6,9 @@ com a própria grade (dias e período), e **categorias** compartilhadas por todo
 movimentação e redimensionamento de atividades por clique e arraste.
 
 **Landing page:** sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app mostra uma landing page
-(`src/landing/Landing.tsx`: hero, prévia da grade, recursos e chamada final). "Criar cronograma" abre a tela de novo
+(`src/landing/Landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
+agendados; clicando numa bolinha, a grade de um dos três cronogramas de exemplo, com o Resumo; o logo volta à agenda —, recursos (cronograma, agenda,
+agendamentos, filtros, categorias, resumo…) e chamada final). "Criar cronograma" abre a tela de novo
 cronograma (Cancelar volta para a landing); com o primeiro cronograma criado, aparece o app. O Ctrl+Z continua
 valendo na landing (desfaz a exclusão do último cronograma).
 
@@ -75,7 +77,10 @@ no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cro
 sombra bem sutil, sem bordas), sem linhas separando a barra
 lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
 cronograma e, à direita, o botão de **Resumo** (liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
-No canto superior esquerdo (topo da barra lateral; no celular, antes do título da lista de cronogramas) fica o quadrado **CR**, que abre o menu de tema.
+No topo da barra lateral fica o logo, que abre a **agenda**; no fim dela, a **engrenagem** (Configurações), que abre o menu de tema.
+No celular, a página principal é a **agenda**, e uma barra de abas embaixo da tela (largura toda, ícone e nome) troca entre **Agenda** e
+**Cronogramas** (a lista; tocar num cronograma abre a página dele, sem a barra, com ‹ para voltar). O logo, à esquerda
+do título da agenda e da lista, abre o menu de tema.
 
 - **Novo cronograma:** o botão **+** da barra lateral (no celular, "Novo cronograma" na lista) abre uma tela inteira em branco
   com o nome e a grade (dias e período, começando na padrão). **Criar cronograma** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
@@ -85,7 +90,7 @@ No canto superior esquerdo (topo da barra lateral; no celular, antes do título 
   (início e fim, de 00:00 a 24:00, de 30 em 30 minutos) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
   Se alguma atividade dele ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.
   Ao colar atividades em outro cronograma, vale a grade do cronograma de destino.
-- **Tema** (quadrado **CR** no canto superior esquerdo): um menu com "Padrão" (fundo cinza claro, `neutral-100`, e destaques escuros) e as
+- **Tema** (engrenagem no fim da barra lateral; no celular, o logo): um menu com "Padrão" (fundo cinza claro, `neutral-100`, e destaques escuros) e as
   famílias de cor do Tailwind, cada uma com a bolinha no tom 700 e ✓ na atual. A escolha vale na hora para o app todo (todos os
   cronogramas) e é lembrada (preferência `cronograma:theme`, fora dos dados e do desfazer). A página toda segue o tema, na escala do Tailwind: ícone e destaques no tom 700, fundo no 50,
   bordas no 200 (linhas suaves no 100 e as das horas cheias no 300) e textos no 950 com opacidade (títulos 100%, rótulos 80%,
@@ -95,6 +100,53 @@ No canto superior esquerdo (topo da barra lateral; no celular, antes do título 
 - **Resumo** (ícone de relógio à direita do nome): abre e fecha à direita o painel com o total de horas e de atividades da semana e as
   horas por categoria. A preferência é lembrada.
 - **Excluir** (menu do cronograma): exclui o cronograma e as atividades dele, após confirmação (um Ctrl+Z desfaz).
+- **Agenda** (caderno de agendamento; o logo no topo da barra lateral; no celular, a aba **Agenda**,
+  a página principal): uma visualização dos horários das atividades de todos os cronogramas, dia a dia, num
+  intervalo de datas — por padrão, sempre a **semana de hoje** (segunda a domingo). No começo da barra de filtros, o **período**: um botão
+  como os outros da barra, com o nome do atalho escolhido (ex.: "Esta semana") ou as datas ("22 de dez. a 24 de dez."),
+  que abre um painel no estilo do app: à esquerda, os atalhos — **Hoje**, **Amanhã**, **Ontem**, **Esta semana**,
+  **Próxima semana**, **Semana passada**, **Este mês**, **Próximo mês** (tocar num já aplica e fecha; o escolhido fica
+  com ✓) —; ao lado, o calendário do [baseui-cn](https://www.baseui-cn.com/docs/components/date-picker) (dois meses; no
+  celular, um, com os atalhos numa faixa em cima; semanas de segunda a domingo) para marcar início e fim, que só vale ao
+  tocar em **Aplicar** (embaixo, as datas marcadas e **Cancelar**).
+  Em cada dia, os horários ficam em ordem de início e, no mesmo horário, na ordem dos cronogramas. O dia de hoje aparece com a etiqueta "Hoje"; dias
+  sem horário não aparecem. Clicar numa bolinha da barra lateral volta para a grade daquele cronograma. A tela aberta
+  (grade ou agenda) é lembrada (`cronograma:view`); as opções da agenda — período, datas escolhidas, situação, cronogramas e
+  categorias — também (`cronograma:agenda`), e voltam como estavam ("Hoje" e "Esta semana" acompanham o dia).
+- **Agendar** (na agenda): clique num horário livre ("Livre · categoria"; no computador, "Agendar" aparece no hover; no
+  celular, o +) para abrir um popover no centro da tela (na horizontal), com o topo no topo da linha, que fica destacada (perto do fim
+  da tela, ele sobe e termina no fim da linha) (no celular, um drawer que sobe de baixo; fecha com Esc, clique
+  fora ou clicando de novo no horário) com os campos **Título**
+  (obrigatório), duas linhas de texto — a data e o horário ("Quarta-feira, 23 de dezembro · 10:00–11:00") e o cronograma
+  e a categoria ("Bianca · ● Reunião") — que, clicadas, viram os campos para mudar (data, início e fim; cronograma e
+  categoria), **Descrição** e **Local**: **Presencial** (com o local, ex.: "Sala 2") ou **Online** (com o link da
+  chamada, opcional) — clicar de novo na opção escolhida a desmarca. **Agendar** (ou Enter no título) salva. Cada horário
+  numa data tem no máximo um agendamento; o horário agendado mostra o título, a descrição e o local (📍) ou o link (🎥) — sem
+  local nem link, "Presencial" ou "Online" — sem a categoria —, e o cabeçalho do dia conta os agendados ("2 horários · 1 agendado"; no celular, "1/2"). No celular, cada linha junta a bolinha do cronograma com o
+  horário e, embaixo dele, o nome do cronograma. Clique num horário
+  agendado para editar ou excluir (lixeira no cabeçalho do popover). Tudo entra no desfazer.
+  **Mudanças no cronograma não afetam o que já foi agendado:** o agendamento guarda uma cópia do horário (data, início,
+  fim, cronograma e categoria, com nome e cor). Mover, esticar ou excluir a atividade, trocar a categoria dela ou excluir
+  a categoria ou o cronograma não muda nem apaga o agendamento (se o cronograma ou a categoria ainda existem, aparecem os
+  nomes e a cor atuais; se foram excluídos, os de quando foi agendado). Um horário de atividade só aparece livre se não
+  bater com um agendamento do mesmo cronograma naquela data (ex.: a reunião foi de 10:00 para 14:00 — o agendamento fica
+  às 10:00 e 14:00 aparece livre).
+- **Agendamento avulso** (fora dos horários do cronograma): o botão **Novo agendamento** (ícone de calendário com +, à
+  direita do header da agenda) abre, no computador, um painel à direita da lista (como o **Resumo** ao lado da grade;
+  o botão fica marcado e clicar nele de novo, Cancelar ou Esc fecham), e em telas menores um drawer/popover, com o
+  mesmo formulário e mais campos: **data** (padrão: hoje), **início**
+  e **fim** (padrão: a próxima meia hora, por 1 hora), **cronograma** e **categoria** (obrigatórios; já escolhidos se só houver
+  um). Ele aparece na agenda como os outros. Mudar a data, o horário ou o cronograma de um agendamento feito num horário
+  o torna avulso (o horário de antes volta a aparecer livre); mudar só a categoria, não. (Avulsos antigos, de antes de serem obrigatórios, podem não ter: sem cronograma, a coluna fica vazia; sem
+  categoria, a barrinha fica cinza.) Com cronograma, ocupa o horário livre dele que
+  cobrir; filtrar por cronograma ou categoria funciona como nos outros.
+- **Filtrar a agenda:** na barra no topo da lista, todos os botões ficam à esquerda e no
+  mesmo formato (redondos, com a escolha e ˅): depois do período, a **situação** — abre a lista **Todos**, **Livres** ou
+  **Agendados** (com ✓ na escolhida; fora de "Todos", o botão fica destacado) — e os botões **Cronograma** e
+  **Categoria**, que abrem cada um a sua lista para marcar (nenhum marcado = todos; vários marcados somam; com um marcado o botão mostra o nome, com vários
+  quantos são; **Desmarcar todos** dentro da lista). Os filtros valem
+  juntos (ex.: Elton + Reunião + Livres) e continuam ao trocar as datas. No celular, a
+  barra rola na horizontal.
 
 **Ferramentas:**
 
@@ -135,16 +187,37 @@ type Activity = {                                               // atividade
   description?: string
 }
 type GridSettings = { days: DayIndex[]; startMinutes: number; endMinutes: number } // grade: dias e período
-type AppData = { schedules: Schedule[]; categories: Category[]; activities: Activity[] } // tudo o que é salvo
+type Appointment = {                                            // agendamento (num horário da agenda ou avulso)
+  id: string
+  date: string                     // cópia do horário de quando foi agendado: data (AAAA-MM-DD),
+  startMinutes: number             // início e fim,
+  endMinutes: number
+  scheduleId?: string              // cronograma (pode faltar só em avulsos antigos)
+  scheduleName?: string
+  categoryId?: string              // e categoria, com nome e cor (idem)
+  categoryName?: string
+  categoryColor?: string
+  activityId?: string              // atividade de onde veio (só referência); sem ela, é avulso
+  title: string
+  description?: string
+  mode?: 'presencial' | 'online'
+  location?: string                // presencial: o local; online: o link
+}
+type AppData = {                                                // tudo o que é salvo
+  schedules: Schedule[]; categories: Category[]; activities: Activity[]
+  appointments: Appointment[]
+}
 ```
 
 ```
 src/
-├── types.ts                    # Schedule, Category, Activity, GridSettings, AppData
+├── types.ts                    # Schedule, Category, Activity, GridSettings, Appointment, AppData
 ├── lib/                        # funções puras (testadas)
 │   ├── time.ts                 # constantes da grade, snap de 30 min, conversão px ↔ minutos, formatação
 │   ├── conflict.ts             # detecção de sobreposição e validação de atividades
-│   ├── operations.ts           # alterações imutáveis (cronogramas, categorias, grade, colar…)
+│   ├── operations.ts           # alterações imutáveis (cronogramas, categorias, grade, colar, agenda, agendamentos…)
+│   ├── dates.ts                # datas de calendário (AAAA-MM-DD): somar dias, dia da semana, formatação
+│   ├── agenda.ts               # agenda: horários dia a dia num intervalo de datas (semana, mês), filtros
 │   ├── settingsDraft.ts        # regras dos rascunhos (categorias e grade)
 │   ├── validation.ts           # valida os dados carregados (localStorage)
 │   ├── color.ts                # contraste automático (texto preto ou branco)
@@ -158,8 +231,12 @@ src/
 │   ├── usePresence.ts          # mantém modais montados enquanto animam a saída
 │   ├── useScheduleStore.ts     # estado + histórico de desfazer/refazer + persistência
 │   ├── useGridDrag.ts          # criar / mover / redimensionar com pointer events
-│   └── useKeyboardShortcuts.ts
+│   ├── useKeyboardShortcuts.ts
+│   └── useAppointmentForm.tsx  # o formulário de agendamento (campos, salvar), usado pelo popover e pelo painel
 ├── components/
+│   ├── PeriodPicker.tsx        # período da agenda: atalhos + calendário (o DateRangePicker do baseui-cn)
+│   ├── ui/                     # copiados do baseui-cn (date-picker e o que ele usa: button, field, input, popover, spinner);
+│   │                           # o date-picker foi traduzido (pt-BR); cores ligadas às do app em index.css; `@/` = src/
 │   ├── ScheduleGrid.tsx        # grade com cabeçalho e coluna de horários fixos
 │   ├── ActivityBlock.tsx       # atividade e prévia (ghost) de arraste
 │   ├── ActivityPopover.tsx     # popover de criar/editar atividade
@@ -167,11 +244,16 @@ src/
 │   ├── ScheduleEditDialog.tsx  # modal "Editar" de um cronograma: nome e grade (menu do cronograma → Editar)
 │   ├── CategoriesEditor.tsx    # Organizar categorias (no popover da atividade): editar, cor, reordenar (animado com Motion), excluir
 │   ├── GridSettingsEditor.tsx  # campos da grade: dias da semana e período
-│   ├── ScheduleSidebar.tsx     # barra lateral de ícones: bolinhas dos cronogramas e + novo
-│   ├── MobileHome.tsx          # celular: lista dos cronogramas
+│   ├── ScheduleSidebar.tsx     # barra lateral de ícones: agenda, bolinhas dos cronogramas e + novo
+│   ├── AgendaPage.tsx          # tela da agenda: período (hoje, semana, escolher período), botões Cronograma e Categoria, situação e horários dia a dia (clique para agendar)
+│   ├── AppointmentPopover.tsx  # popover de agendar (num horário ou avulso; drawer no celular): título, descrição, local…
+│   ├── AppointmentPanel.tsx    # painel à direita da agenda com o formulário do agendamento avulso novo (computador)
+│   ├── AppointmentFields.tsx   # campos com ícone e opções presencial/online do formulário de agendamento
+│   ├── MobileHome.tsx          # celular: aba "Cronogramas" (lista dos cronogramas)
+│   ├── MobileTabBar.tsx        # celular: barra de abas para trocar entre Agenda e Cronogramas
 │   ├── NewSchedulePage.tsx     # tela de novo cronograma (nome e grade)
 │   ├── Logo.tsx                # logo do app (blocos nas cores do tema) com a animação de hover e clique
-│   ├── ThemeMenu.tsx           # logo no canto superior esquerdo com o menu de temas (Padrão + cores do Tailwind)
+│   ├── ThemeMenu.tsx           # menu de temas (Padrão + cores do Tailwind): engrenagem na barra lateral, logo no celular
 │   ├── Tooltip.tsx             # botão com tooltip (Base UI)
 │   ├── ColorPalettePicker.tsx  # paleta de cores (popover da cor da categoria)
 │   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades

@@ -28,9 +28,47 @@ export type GridSettings = {
   endMinutes: number
 }
 
-/** Tudo o que o app guarda: os cronogramas (cada um com sua grade e seu tema), as categorias e as atividades. */
+/**
+ * Agendamento num horário da agenda (uma atividade de um cronograma numa data). Guarda uma cópia do horário de quando
+ * foi feito — data, início, fim, cronograma e categoria (com nome e cor) —: mudar ou excluir a atividade, a categoria ou
+ * o cronograma depois não muda nem apaga o agendamento.
+ */
+export type Appointment = {
+  id: string
+  /** Data do horário (AAAA-MM-DD). */
+  date: string
+  startMinutes: number
+  endMinutes: number
+  /**
+   * Cronograma (opcional no agendamento avulso, feito fora dos horários do cronograma) e o nome dele ao agendar (usado
+   * se o cronograma for excluído).
+   */
+  scheduleId?: string
+  scheduleName?: string
+  /** Categoria (opcional no avulso), com o nome e a cor ao agendar (usados se a categoria for excluída). */
+  categoryId?: string
+  categoryName?: string
+  categoryColor?: string
+  /**
+   * Atividade de onde veio o horário (só referência). Sem ela, é um agendamento avulso: data, horário, cronograma e
+   * categoria escolhidos no formulário (e editáveis).
+   */
+  activityId?: string
+  title: string
+  description?: string
+  /** Presencial ou online (sem ele, não definido). */
+  mode?: 'presencial' | 'online'
+  /** Presencial: o local (ex.: "Sala 2"). Online: o link (ex.: da videochamada). */
+  location?: string
+}
+
+/**
+ * Tudo o que o app guarda: os cronogramas (cada um com sua grade e seu tema), as categorias, as atividades e as
+ * agendamentos da agenda.
+ */
 export type AppData = {
   schedules: Schedule[]
   categories: Category[]
   activities: Activity[]
+  appointments: Appointment[]
 }

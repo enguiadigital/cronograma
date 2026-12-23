@@ -14,3 +14,9 @@ export function initials(name: string): string {
   const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2)
   return letters.toLocaleUpperCase('pt-BR')
 }
+
+/** Ajusta a altura de um textarea ao texto (cresce e encolhe com ele). */
+export function fitTextarea(el: HTMLTextAreaElement) {
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`
+}

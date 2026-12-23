@@ -2,7 +2,7 @@ import { Clock, ClockCheck, Plus, Tag, Tags, TextAlignStart, Trash2 } from 'luci
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { cn } from '../lib/misc'
+import { cn, fitTextarea } from '../lib/misc'
 import { CATEGORY_COLORS, nextCategoryColor } from '../lib/palette'
 import { addBlankCategory, categoriesToSave } from '../lib/settingsDraft'
 import { DAYS, DAY_SHORT, STEP, formatDuration, timeSelectOptions } from '../lib/time'
@@ -547,10 +547,4 @@ function Slide({
       </motion.div>
     </AnimatePresence>
   )
-}
-
-/** Altura do textarea igual à do conteúdo (borda incluída). */
-function fitTextarea(el: HTMLTextAreaElement) {
-  el.style.height = 'auto'
-  el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`
 }

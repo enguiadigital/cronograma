@@ -1,4 +1,4 @@
-import type { DayIndex, AppData, GridSettings, Activity, Category, Schedule, TimeRange } from '../types'
+import type { DayIndex, AppData, GridSettings, Activity, Appointment, Category, Schedule, TimeRange } from '../types'
 import { fitsGrid, rangesOverlap, validateActivity } from './conflict'
 import { createId } from './misc'
 import { STEP } from './time'
@@ -16,7 +16,7 @@ export function upsertSchedule(data: AppData, schedule: Schedule): AppData {
   }
 }
 
-/** Remove o cronograma e todas as suas atividades. */
+/** Remove o cronograma e todas as suas atividades (os agendamentos com ele continuam: guardam a cópia do horário). */
 export function removeSchedule(data: AppData, scheduleId: string): AppData {
   return {
     ...data,
@@ -25,10 +25,28 @@ export function removeSchedule(data: AppData, scheduleId: string): AppData {
   }
 }
 
-/** Substitui a lista de categorias. Atividades de categorias removidas também são removidas. */
+/**
+ * Substitui a lista de categorias. Atividades de categorias removidas também são removidas (os agendamentos continuam:
+ * guardam a cópia do horário).
+ */
 export function replaceCategories(data: AppData, categories: Category[]): AppData {
   const ids = new Set(categories.map((c) => c.id))
   return { ...data, categories, activities: data.activities.filter((a) => ids.has(a.categoryId)) }
+}
+
+/** Cria o agendamento ou substitui o de mesmo id. */
+export function upsertAppointment(data: AppData, appointment: Appointment): AppData {
+  const exists = data.appointments.some((a) => a.id === appointment.id)
+  return {
+    ...data,
+    appointments: exists
+      ? data.appointments.map((a) => (a.id === appointment.id ? appointment : a))
+      : [...data.appointments, appointment],
+  }
+}
+
+export function removeAppointment(data: AppData, appointmentId: string): AppData {
+  return { ...data, appointments: data.appointments.filter((a) => a.id !== appointmentId) }
 }
 
 /** Acrescenta uma categoria ao fim da lista. */

@@ -84,7 +84,7 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
                   maxLength={60}
                   ref={nameRef}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex.: Ana, Sala 2, Equipe de vendas…"
+                  placeholder="Ex.: Ana"
                 />
               </div>
 

@@ -475,9 +475,9 @@ export function ScheduleGrid({
               </div>
             ))}
           </div>
-          {/* Rodapé da grade (no fim, rola junto): a quantidade de atividades e o total de horas de cada dia, com a altura e as divisórias do cabeçalho. */}
+          {/* Rodapé fixo (embaixo, como o cabeçalho em cima): a quantidade de atividades e o total de horas de cada dia, com a altura e as divisórias do cabeçalho. */}
           <div
-            className="flex border-t border-(--theme-border-strong) bg-(--theme-bg) select-none print:hidden"
+            className="sticky bottom-0 z-30 flex border-t border-(--theme-border-strong) bg-(--theme-bg) select-none print:hidden"
           >
             <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
             {days.map((day) => (

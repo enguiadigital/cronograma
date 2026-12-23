@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { cn, initials } from '../lib/misc'
 import type { Schedule } from '../types'
 import { ActionMenu } from './ActionMenu'
+import { Logo } from './Logo'
 import type { MenuEntry } from './ActionMenu'
 import { TooltipButton, TooltipProvider } from './Tooltip'
 
@@ -21,12 +22,16 @@ type Props = {
   menuFinalFocus?: () => boolean
   /** Nova ordem dos cronogramas (ids), ao soltar uma bolinha arrastada. */
   onReorder: (ids: string[]) => void
-  /** Botão do tema (logo do app), no topo da barra (canto superior esquerdo da tela). */
+  /** Configurações (engrenagem com o tema), no fim da barra. */
   themeMenu: ReactNode
+  /** Agenda aberta (o logo, que a abre, fica marcado e nenhuma bolinha fica marcada). */
+  agendaActive: boolean
+  onOpenAgenda: () => void
 }
 
 /**
- * Barra lateral só com ícones: no topo, o logo (tema); depois, uma bolinha por cronograma (nome no tooltip) e o botão para criar um cronograma novo.
+ * Barra lateral só com ícones: no topo, o logo (abre a agenda); depois, uma bolinha por cronograma (nome no tooltip) e
+ * o botão para criar um cronograma novo; no fim, a engrenagem das configurações (tema).
  *
  * Clique numa bolinha troca de cronograma; clicar de novo na bolinha do cronograma aberto (ou clicar
  * com o botão direito em qualquer uma) abre o menu de ações daquele cronograma. Arrastar uma bolinha
@@ -41,6 +46,8 @@ export function ScheduleSidebar({
   menuFinalFocus,
   onReorder,
   themeMenu,
+  agendaActive,
+  onOpenAgenda,
 }: Props) {
   /** Cronograma cujo menu de ações está aberto. */
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -63,7 +70,17 @@ export function ScheduleSidebar({
         // Padding de 12px, igual ao do header (a largura acompanha: ícone de 36px + 2 × 12px).
         className="flex w-15 shrink-0 flex-col items-center gap-3 bg-(--theme-bg) p-3 print:hidden"
       >
-        {themeMenu}
+        {/* Logo: abre a agenda. */}
+        <TooltipButton
+          content="Agenda"
+          side="right"
+          aria-label="Agenda"
+          aria-current={agendaActive ? 'page' : undefined}
+          onClick={onOpenAgenda}
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--theme-icon) focus-visible:ring-offset-2"
+        >
+          <Logo className="size-9" />
+        </TooltipButton>
         <Reorder.Group
           as="ul"
           axis="y"
@@ -175,6 +192,8 @@ export function ScheduleSidebar({
         >
           <Plus size={16} />
         </TooltipButton>
+        {/* No fim da barra: configurações (tema). */}
+        <div className="mt-auto">{themeMenu}</div>
       </nav>
     </TooltipProvider>
   )

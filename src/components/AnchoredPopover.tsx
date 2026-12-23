@@ -2,7 +2,7 @@ import { Drawer } from '@base-ui/react/drawer'
 import { Popover } from '@base-ui/react/popover'
 import { ChevronLeft, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { cn } from '../lib/misc'
 import { TooltipButton } from './Tooltip'
 import {
@@ -32,6 +32,18 @@ type Props = {
    * (o Esc continua chamando `onBack`); `hideClose` esconde o ×.
    */
   back?: { title: string; onBack: () => void; action?: ReactNode; hideButton?: boolean; hideClose?: boolean }
+  /**
+   * Posição em relação à âncora (padrão: à direita dela, topos alinhados, 8px de distância). `sideOffset` e
+   * `alignOffset` podem depender do tamanho da âncora (ex.: `-height` põe o topo do popover no topo dela).
+   */
+  placement?: {
+    side?: 'right' | 'bottom'
+    align?: 'start' | 'center' | 'end'
+    sideOffset?: number | ((data: { anchor: { width: number; height: number } }) => number)
+    alignOffset?: number | ((data: { anchor: { width: number; height: number } }) => number)
+  }
+  /** Campo focado ao abrir, no computador (padrão: o próprio popover). No celular, sempre o drawer. */
+  initialFocus?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -50,6 +62,8 @@ export function AnchoredPopover({
   footer,
   actions,
   back,
+  placement = {},
+  initialFocus,
 }: Props) {
   const popupRef = useRef<HTMLDivElement>(null)
   const [small, setSmall] = useState(() => window.matchMedia(SMALL_SCREEN).matches)
@@ -205,9 +219,10 @@ export function AnchoredPopover({
       <Popover.Portal>
         <Popover.Positioner
           anchor={anchor}
-          side="right"
-          align="start"
-          sideOffset={8}
+          side={placement.side ?? 'right'}
+          align={placement.align ?? 'start'}
+          alignOffset={placement.alignOffset ?? 0}
+          sideOffset={placement.sideOffset ?? 8}
           collisionPadding={8}
           positionMethod="fixed"
           className="z-50 outline-none print:hidden"
@@ -217,7 +232,7 @@ export function AnchoredPopover({
             aria-label={label}
             // Foca o próprio popover (não um campo): Tab leva aos campos, e Delete/atalhos continuam
             // funcionando logo após abrir.
-            initialFocus={popupRef}
+            initialFocus={initialFocus ?? popupRef}
             finalFocus={() => (previous?.isConnected ? previous : false)}
             className={cn(
               'theme-neutral flex flex-col bg-white shadow-xl ring-1 ring-slate-200 outline-none',

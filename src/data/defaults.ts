@@ -47,6 +47,7 @@ export function createDefaultData(): AppData {
       activity('ex8', 'administrativo', 3, '19:00', '21:00', 'Relatórios do mês'),
       activity('ex9', 'atendimento', 4, '13:30', '15:00', 'Sala 3'),
     ],
+    appointments: [],
   }
 }
 
@@ -56,5 +57,6 @@ export function createEmptyData(): AppData {
     schedules: [],
     categories: [],
     activities: [],
+    appointments: [],
   }
 }
