@@ -20,11 +20,7 @@ export const DAY_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] as c
 export const DAY_INDICES: readonly DayIndex[] = [0, 1, 2, 3, 4, 5, 6]
 
 /** Grade padrão: segunda a sábado, das 08:00 às 21:00. */
-export const DEFAULT_GRID: GridSettings = {
-  days: [0, 1, 2, 3, 4, 5],
-  startMinutes: DAY_START,
-  endMinutes: DAY_END,
-}
+export const DEFAULT_GRID: GridSettings = { days: [0, 1, 2, 3, 4, 5], startMinutes: DAY_START, endMinutes: DAY_END }
 
 /** Cópia nova da grade padrão (para um cronograma novo). */
 export const defaultGrid = (): GridSettings => ({ ...DEFAULT_GRID, days: [...DEFAULT_GRID.days] })
@@ -87,16 +83,46 @@ export function cellAtOffset(offsetPx: number, rowHeight = ROW_HEIGHT, start = D
   return clamp(snapMinutes(offsetToMinutes(offsetPx, rowHeight, start), 'floor'), start, end - STEP)
 }
 
-/** Todos os horários da grade de `from` até `to` (inclusive), de 30 em 30. */
-export function timeOptions(from = DAY_START, to = DAY_END): number[] {
+/** Passo das sugestões dos campos de hora livres (ex.: início e fim de um agendamento), em minutos. */
+export const SUGGESTION_STEP = 15
+
+/** Horários de `from` a `to` (inclusive), de `step` em `step` minutos. */
+export function timeSuggestions(from: number, to: number, step = SUGGESTION_STEP): number[] {
   const out: number[] = []
-  for (let m = from; m <= to; m += STEP) out.push(m)
+  for (let m = Math.ceil(from / step) * step; m <= to; m += step) out.push(m)
   return out
 }
 
-/** Horários de `from` a `to` (de 30 em 30 min) como opções do Select: valor em minutos (texto) e rótulo "HH:MM". */
-export function timeSelectOptions(from: number, to: number): { value: string; label: string }[] {
-  return timeOptions(from, to).map((m) => ({ value: String(m), label: formatMinutes(m) }))
+/**
+ * Lê um horário digitado: "9", "09", "930", "0930", "9:30", "9h30", "9h", "9.30" → minutos do dia (0 a 24:00).
+ * Inválido (ex.: "25", "9:75", "abc") → null.
+ */
+export function parseTimeInput(text: string): number | null {
+  const s = text.trim().toLowerCase()
+  let h: number
+  let m: number
+  const sep = s.match(/^(\d{1,2})\s*(?:[:h.]\s*(\d{1,2})?)?$/)
+  if (sep) {
+    h = Number(sep[1])
+    m = sep[2] ? Number(sep[2]) : 0
+  } else if (/^\d{3,4}$/.test(s)) {
+    h = Number(s.slice(0, -2))
+    m = Number(s.slice(-2))
+  } else return null
+  if (m >= 60 || h > 24) return null
+  const total = h * 60 + m
+  return total <= MIDNIGHT ? total : null
+}
+
+/**
+ * O horário combina com o que foi digitado? Compara só os números, do começo: "9" → 09:00, 09:15…; "93" → 09:30,
+ * 09:45; "14" → 14:00…; vazio → todos.
+ */
+export function timeMatches(query: string, minutes: number): boolean {
+  const digits = query.replace(/\D/g, '')
+  if (!digits) return true
+  const hhmm = formatMinutes(minutes).replace(':', '')
+  return hhmm.startsWith(digits) || hhmm.replace(/^0/, '').startsWith(digits)
 }
 
 /** Dia da semana atual como índice da grade (0 = segunda … 6 = domingo). */

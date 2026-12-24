@@ -607,7 +607,7 @@ function AgendaPreview() {
         <h2 className="text-center text-base font-semibold text-(--theme-text-900) sm:text-lg">Agenda</h2>
         <div className="flex justify-end">
           <span aria-hidden className="grid size-9 place-items-center rounded-full text-(--theme-text-500)">
-            <CalendarPlus size={18} />
+            <Plus size={20} />
           </span>
         </div>
       </div>

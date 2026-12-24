@@ -1,7 +1,7 @@
 import type { DayIndex, AppData, GridSettings, Activity, Appointment, Category, Schedule } from '../types'
 import { normalizeHex } from './color'
 import { isISODate } from './dates'
-import { findConflicts, isAligned, isWithinBounds } from './conflict'
+import { findConflicts, isWithinBounds } from './conflict'
 import { DAYS, MIDNIGHT, STEP, formatRange, isDayIndex } from './time'
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -51,10 +51,17 @@ export function parseAppData(raw: unknown): AppData {
     if (!isObject(a) || !nonEmptyString(a.id)) throw new Error(`${label} inválida.`)
     const grid = typeof a.scheduleId === 'string' ? gridBySchedule.get(a.scheduleId) : undefined
     if (typeof a.scheduleId !== 'string' || !grid) throw new Error(`${label}: cronograma inexistente.`)
-    if (typeof a.categoryId !== 'string' || !categoryIds.has(a.categoryId)) throw new Error(`${label}: categoria inexistente.`)
+    if (typeof a.categoryId !== 'string' || !categoryIds.has(a.categoryId))
+      throw new Error(`${label}: categoria inexistente.`)
     if (!isDayIndex(a.day)) throw new Error(`${label}: dia inválido (use 0 = segunda … 6 = domingo).`)
     if (!grid.days.includes(a.day)) throw new Error(`${label}: ${DAYS[a.day]} não está entre os dias do cronograma.`)
-    if (typeof a.startMinutes !== 'number' || typeof a.endMinutes !== 'number')
+    // Qualquer minuto do dia (não precisa ser múltiplo de 30: o horário é livre, a grade só desenha as linhas).
+    if (
+      typeof a.startMinutes !== 'number' ||
+      typeof a.endMinutes !== 'number' ||
+      !Number.isInteger(a.startMinutes) ||
+      !Number.isInteger(a.endMinutes)
+    )
       throw new Error(`${label}: horários inválidos.`)
 
     const activity: Activity = {
@@ -69,7 +76,6 @@ export function parseAppData(raw: unknown): AppData {
     if (!isWithinBounds(activity, grid)) {
       throw new Error(`${label}: horário fora de ${formatRange(grid.startMinutes, grid.endMinutes)}.`)
     }
-    if (!isAligned(activity)) throw new Error(`${label}: horários devem ser múltiplos de 30 minutos.`)
     const conflict = findConflicts(activities, activity)[0]
     if (conflict) {
       throw new Error(
@@ -80,7 +86,6 @@ export function parseAppData(raw: unknown): AppData {
     activities.push(activity)
   })
   assertUniqueIds(activities, 'atividades')
-
 
   const appointments = parseAppointments(input.appointments, activities, schedules, categories)
 
@@ -131,13 +136,17 @@ function parseAppointments(
         ...(scheduleId
           ? {
               scheduleId,
-              scheduleName: nonEmptyString(a.scheduleName) ? a.scheduleName : (scheduleById.get(scheduleId)?.name ?? '?'),
+              scheduleName: nonEmptyString(a.scheduleName)
+                ? a.scheduleName
+                : (scheduleById.get(scheduleId)?.name ?? '?'),
             }
           : {}),
         ...(categoryId
           ? {
               categoryId,
-              categoryName: nonEmptyString(a.categoryName) ? a.categoryName : (categoryById.get(categoryId)?.name ?? '?'),
+              categoryName: nonEmptyString(a.categoryName)
+                ? a.categoryName
+                : (categoryById.get(categoryId)?.name ?? '?'),
               categoryColor: color ?? categoryById.get(categoryId)?.color ?? '#cbd5e1',
             }
           : {}),
@@ -181,8 +190,16 @@ function parseGrid(value: unknown): GridSettings {
     throw new Error('Grade inválida: escolha pelo menos um dia (0 = segunda … 6 = domingo).')
   }
   const valid = (m: unknown): m is number => typeof m === 'number' && Number.isInteger(m) && m % STEP === 0
-  if (!valid(startMinutes) || !valid(endMinutes) || startMinutes < 0 || endMinutes > MIDNIGHT || endMinutes <= startMinutes) {
-    throw new Error('Grade inválida: período deve ir de 00:00 a 24:00, em múltiplos de 30 minutos, com fim depois do início.')
+  if (
+    !valid(startMinutes) ||
+    !valid(endMinutes) ||
+    startMinutes < 0 ||
+    endMinutes > MIDNIGHT ||
+    endMinutes <= startMinutes
+  ) {
+    throw new Error(
+      'Grade inválida: período deve ir de 00:00 a 24:00, em múltiplos de 30 minutos, com fim depois do início.',
+    )
   }
   const unique = [...new Set(days as DayIndex[])].sort((a, b) => a - b)
   return { days: unique, startMinutes, endMinutes }

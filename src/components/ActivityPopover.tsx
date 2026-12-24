@@ -5,12 +5,13 @@ import type { ReactNode } from 'react'
 import { cn, fitTextarea } from '../lib/misc'
 import { CATEGORY_COLORS, nextCategoryColor } from '../lib/palette'
 import { addBlankCategory, categoriesToSave } from '../lib/settingsDraft'
-import { DAYS, DAY_SHORT, STEP, formatDuration, timeSelectOptions } from '../lib/time'
+import { DAYS, DAY_SHORT, STEP, formatDuration } from '../lib/time'
 import type { Activity, DayIndex, GridSettings, Category, TimeRange } from '../types'
 import { CategoriesEditor } from './CategoriesEditor'
 import { ColorPalettePicker } from './ColorPalettePicker'
 import { AnchoredPopover } from './AnchoredPopover'
 import { Select } from './Select'
+import { TimeField } from './TimeField'
 import { TooltipButton } from './Tooltip'
 
 export type ActivityFormValues = TimeRange & {
@@ -141,8 +142,7 @@ export function ActivityPopover({
     return message && days.length > 1 ? `${DAYS[d]}: ${message}` : message
   }, null)
   const conflicts = error ? 0 : days.reduce<number>((sum, d) => sum + (countConflicts?.({ ...values, day: d }) ?? 0), 0)
-  const warning =
-    conflicts === 0 ? null : `Conflito com ${conflicts} ${conflicts === 1 ? 'atividade' : 'atividades'}`
+  const warning = conflicts === 0 ? null : `Conflito com ${conflicts} ${conflicts === 1 ? 'atividade' : 'atividades'}`
   // Nenhuma categoria escolhida (nova atividade) ou a escolhida foi excluída: fica sem, e é preciso escolher uma.
   const categoryId = categories.some((c) => c.id === values.categoryId) ? values.categoryId : ''
   const canSave = !error && categoryId !== ''
@@ -221,8 +221,7 @@ export function ActivityPopover({
   }, [descEl])
 
   const submit = () => {
-    if (canSave)
-      onSave({ ...values, categoryId, description: values.description.trim(), days: selectedDays })
+    if (canSave) onSave({ ...values, categoryId, description: values.description.trim(), days: selectedDays })
   }
 
   const label = mode === 'create' ? 'Nova atividade' : 'Editar atividade'
@@ -338,15 +337,15 @@ export function ActivityPopover({
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Select
+          {/* Hora livre (como no agendamento): qualquer horário dentro da grade; sugestões de 15 em 15 min. */}
+          <TimeField
             id="activity-start"
             label="Início"
-            labelClassName="sr-only"
             icon={<Clock size={16} />}
-            value={String(values.startMinutes)}
-            options={timeSelectOptions(DAY_START, DAY_END - STEP)}
-            onChange={(v) => {
-              const start = Number(v)
+            value={values.startMinutes}
+            min={DAY_START}
+            max={DAY_END - 1}
+            onChange={(start) => {
               setValues((current) => ({
                 ...current,
                 startMinutes: start,
@@ -354,23 +353,20 @@ export function ActivityPopover({
                 endMinutes: Math.min(DAY_END, start + Math.max(STEP, current.endMinutes - current.startMinutes)),
               }))
             }}
-            popupMinWidth="min-w-32"
           />
         </div>
         <div>
-          <Select
+          <TimeField
             id="activity-end"
             label="Fim"
-            labelClassName="sr-only"
             icon={<ClockCheck size={16} />}
-            value={String(values.endMinutes)}
-            options={timeSelectOptions(values.startMinutes + STEP, DAY_END)}
-            onChange={(v) => set('endMinutes', Number(v))}
-            popupMinWidth="min-w-32"
+            value={values.endMinutes}
+            min={values.startMinutes + 1}
+            max={DAY_END}
+            onChange={(end) => set('endMinutes', end)}
           />
         </div>
       </div>
-
     </form>
   )
 
@@ -500,9 +496,7 @@ export function ActivityPopover({
           )}
         </>
       }
-      footer={
-        shownView === 'form' && <div className="flex w-full flex-wrap items-center gap-2">{formFooter}</div>
-      }
+      footer={shownView === 'form' && <div className="flex w-full flex-wrap items-center gap-2">{formFooter}</div>}
     >
       <Slide view={view} onExitComplete={() => setShownView(view)}>
         {inCategories ? categoriesContent : form}

@@ -14,12 +14,13 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { IconField, ModeOption, SummaryLine } from '../components/AppointmentFields'
+import { TimeField } from '../components/TimeField'
 import { Select } from '../components/Select'
 import { TooltipButton } from '../components/Tooltip'
 import type { DatedSlot } from '../lib/agenda'
 import { formatDateLong, todayISO } from '../lib/dates'
 import { fitTextarea } from '../lib/misc'
-import { MIDNIGHT, STEP, formatRange, timeSelectOptions } from '../lib/time'
+import { MIDNIGHT, STEP, SUGGESTION_STEP, formatRange } from '../lib/time'
 import type { Appointment, Category, Schedule } from '../types'
 
 export type AppointmentFormProps = {
@@ -197,30 +198,28 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
             />
           </IconField>
           <div className="grid grid-cols-2 gap-4">
-            <Select
+            {/* Hora livre: qualquer horário digitado; as sugestões (de 15 em 15 min) filtram pelo texto. */}
+            <TimeField
               id="appointment-start"
               label="Início"
-              labelClassName="sr-only"
               icon={<Clock size={16} />}
-              value={String(start)}
-              options={timeSelectOptions(0, MIDNIGHT - STEP)}
-              onChange={(v) => {
-                const next = Number(v)
+              value={start}
+              min={0}
+              max={MIDNIGHT - 1}
+              onChange={(next) => {
                 // Mantém a duração quando possível.
-                setEnd((e) => Math.min(next + Math.max(e - start, STEP), MIDNIGHT))
+                setEnd((e) => Math.min(next + Math.max(e - start, SUGGESTION_STEP), MIDNIGHT))
                 setStart(next)
               }}
-              popupMinWidth="min-w-32"
             />
-            <Select
+            <TimeField
               id="appointment-end"
               label="Fim"
-              labelClassName="sr-only"
               icon={<ClockCheck size={16} />}
-              value={String(end)}
-              options={timeSelectOptions(start + STEP, MIDNIGHT)}
-              onChange={(v) => setEnd(Number(v))}
-              popupMinWidth="min-w-32"
+              value={end}
+              min={start + 1}
+              max={MIDNIGHT}
+              onChange={setEnd}
             />
           </div>
         </>

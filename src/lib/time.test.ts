@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  parseTimeInput,
+  timeMatches,
+  timeSuggestions,
   DAY_END,
   DAY_START,
   ROW_HEIGHT,
@@ -9,7 +12,6 @@ import {
   formatRange,
   pixelDeltaToMinutes,
   snapMinutes,
-  timeOptions,
 } from './time'
 
 describe('constantes da grade', () => {
@@ -83,11 +85,34 @@ describe('formatação', () => {
     expect(formatDuration(90)).toBe('1h30')
     expect(formatDuration(720)).toBe('12h')
   })
+})
 
-  it('timeOptions gera horários de 30 em 30', () => {
-    const opts = timeOptions()
-    expect(opts[0]).toBe(480)
-    expect(opts.at(-1)).toBe(1260)
-    expect(opts).toHaveLength(27)
+describe('campos de hora livres', () => {
+  it('sugestões de 15 em 15 minutos', () => {
+    expect(timeSuggestions(540, 600)).toEqual([540, 555, 570, 585, 600])
+    expect(timeSuggestions(547, 580)).toEqual([555, 570])
+  })
+  it('lê o horário digitado em vários formatos', () => {
+    expect(parseTimeInput('9')).toBe(540)
+    expect(parseTimeInput('09')).toBe(540)
+    expect(parseTimeInput('930')).toBe(570)
+    expect(parseTimeInput('0930')).toBe(570)
+    expect(parseTimeInput('9:30')).toBe(570)
+    expect(parseTimeInput('9h30')).toBe(570)
+    expect(parseTimeInput('9h')).toBe(540)
+    expect(parseTimeInput(' 10:07 ')).toBe(607)
+    expect(parseTimeInput('24:00')).toBe(1440)
+  })
+  it('horário inválido → null', () => {
+    for (const s of ['', 'abc', '25', '9:75', '24:30', '12345']) expect(parseTimeInput(s)).toBeNull()
+  })
+  it('filtra as sugestões pelos números digitados', () => {
+    expect(timeMatches('', 540)).toBe(true)
+    expect(timeMatches('9', 555)).toBe(true)
+    expect(timeMatches('93', 570)).toBe(true)
+    expect(timeMatches('9:3', 570)).toBe(true)
+    expect(timeMatches('93', 540)).toBe(false)
+    expect(timeMatches('14', 840)).toBe(true)
+    expect(timeMatches('14', 540)).toBe(false)
   })
 })

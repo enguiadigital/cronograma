@@ -1,5 +1,5 @@
 import { Popover as BasePopover } from '@base-ui/react/popover'
-import { CalendarPlus, Check, ChevronDown, MapPin, NotebookPen, Plus, Video } from 'lucide-react'
+import { Check, ChevronDown, MapPin, NotebookPen, Plus, Video } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -114,7 +114,7 @@ export function AgendaPage({
           aria-expanded={newAppointmentOpen}
           className={cn('btn-icon -mr-1 justify-self-end', newAppointmentOpen && 'bg-white text-(--theme-icon)')}
         >
-          <CalendarPlus size={18} />
+          <Plus size={20} />
         </TooltipButton>
       </div>
 

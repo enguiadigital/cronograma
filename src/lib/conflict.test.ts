@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity } from '../types'
-import { findConflicts, isAligned, isWithinBounds, rangesOverlap, validateActivity } from './conflict'
+import { findConflicts, isWithinBounds, rangesOverlap, validateActivity } from './conflict'
 
 const activity = (id: string, day: Activity['day'], start: number, end: number, scheduleId = 't1'): Activity => ({
   id,
@@ -39,7 +39,12 @@ describe('rangesOverlap', () => {
 })
 
 describe('findConflicts', () => {
-  const activities = [activity('a', 0, 480, 540), activity('b', 0, 600, 660), activity('c', 1, 480, 540), activity('d', 0, 480, 540, 't2')]
+  const activities = [
+    activity('a', 0, 480, 540),
+    activity('b', 0, 600, 660),
+    activity('c', 1, 480, 540),
+    activity('d', 0, 480, 540, 't2'),
+  ]
 
   it('encontra conflitos no mesmo dia e mesmo cronograma', () => {
     const c = findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 510, endMinutes: 630 })
@@ -56,8 +61,12 @@ describe('findConflicts', () => {
   })
 
   it('ignora a própria atividade (ao mover/redimensionar)', () => {
-    expect(findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 480, endMinutes: 570 }, 'a')).toHaveLength(0)
-    expect(findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 480, endMinutes: 630 }, 'a')).toHaveLength(1)
+    expect(
+      findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 480, endMinutes: 570 }, 'a'),
+    ).toHaveLength(0)
+    expect(
+      findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 480, endMinutes: 630 }, 'a'),
+    ).toHaveLength(1)
   })
 
   it('permite encostar em atividades vizinhas', () => {
@@ -72,11 +81,6 @@ describe('limites e alinhamento', () => {
     expect(isWithinBounds({ startMinutes: 1230, endMinutes: 1290 })).toBe(false) // depois das 21:00
     expect(isWithinBounds({ startMinutes: 540, endMinutes: 540 })).toBe(false) // duração zero
   })
-
-  it('isAligned', () => {
-    expect(isAligned({ startMinutes: 480, endMinutes: 510 })).toBe(true)
-    expect(isAligned({ startMinutes: 485, endMinutes: 510 })).toBe(false)
-  })
 })
 
 describe('validateActivity', () => {
@@ -86,12 +90,19 @@ describe('validateActivity', () => {
     expect(validateActivity(activities, { scheduleId: 't1', day: 0, startMinutes: 540, endMinutes: 600 })).toBeNull()
   })
 
-  it('rejeita conflito', () => {
-    expect(validateActivity(activities, { scheduleId: 't1', day: 0, startMinutes: 510, endMinutes: 600 })).toMatch(/Conflito/)
+  it('aceita horários livres (fora da meia hora)', () => {
+    expect(validateActivity(activities, { scheduleId: 't1', day: 0, startMinutes: 547, endMinutes: 625 })).toBeNull()
   })
 
-  it('rejeita fora da grade e desalinhado', () => {
-    expect(validateActivity(activities, { scheduleId: 't1', day: 1, startMinutes: 1200, endMinutes: 1290 })).toMatch(/08:00 e 21:00/)
-    expect(validateActivity(activities, { scheduleId: 't1', day: 1, startMinutes: 600, endMinutes: 615 })).toMatch(/30 minutos/)
+  it('rejeita conflito', () => {
+    expect(validateActivity(activities, { scheduleId: 't1', day: 0, startMinutes: 510, endMinutes: 600 })).toMatch(
+      /Conflito/,
+    )
+  })
+
+  it('rejeita fora da grade', () => {
+    expect(validateActivity(activities, { scheduleId: 't1', day: 1, startMinutes: 1200, endMinutes: 1290 })).toMatch(
+      /08:00 e 21:00/,
+    )
   })
 })

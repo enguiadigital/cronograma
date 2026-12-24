@@ -1,8 +1,8 @@
 import { cn } from '../lib/misc'
 import { gridSettingsValid } from '../lib/settingsDraft'
-import { DAYS, DAY_INDICES, DAY_SHORT, MIDNIGHT, STEP, timeSelectOptions } from '../lib/time'
+import { DAYS, DAY_INDICES, DAY_SHORT, MIDNIGHT, STEP } from '../lib/time'
 import type { DayIndex, GridSettings } from '../types'
-import { Select } from './Select'
+import { TimeField } from './TimeField'
 import { TooltipButton } from './Tooltip'
 
 type Props = {
@@ -61,31 +61,33 @@ export function GridSettingsEditor({ value, onChange, outside }: Props) {
         <legend className="label mb-1.5">Período</legend>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <Select
+            {/* Hora livre, arredondada para a meia hora (a grade só tem linhas de 30 min). */}
+            <TimeField
               id="settings-start"
               label="Início"
-              labelClassName="sr-only"
-              value={String(startMinutes)}
-              options={timeSelectOptions(0, MIDNIGHT - STEP)}
-              onChange={(v) => {
-                const start = Number(v)
+              value={startMinutes}
+              min={0}
+              max={MIDNIGHT - STEP}
+              step={STEP}
+              snap={STEP}
+              onChange={(start) =>
                 set({
                   startMinutes: start,
                   endMinutes: endMinutes <= start ? Math.min(MIDNIGHT, start + 60) : endMinutes,
                 })
-              }}
-              popupMinWidth="min-w-32"
+              }
             />
           </div>
           <div>
-            <Select
+            <TimeField
               id="settings-end"
               label="Fim"
-              labelClassName="sr-only"
-              value={String(endMinutes)}
-              options={timeSelectOptions(startMinutes + STEP, MIDNIGHT)}
-              onChange={(v) => set({ endMinutes: Number(v) })}
-              popupMinWidth="min-w-32"
+              value={endMinutes}
+              min={startMinutes + STEP}
+              max={MIDNIGHT}
+              step={STEP}
+              snap={STEP}
+              onChange={(end) => set({ endMinutes: end })}
             />
           </div>
         </div>

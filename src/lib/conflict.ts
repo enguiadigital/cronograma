@@ -1,5 +1,5 @@
 import type { GridSettings, Activity, TimeRange } from '../types'
-import { DAYS, DEFAULT_GRID, STEP, formatMinutes, formatRange } from './time'
+import { DAYS, DEFAULT_GRID, formatMinutes, formatRange } from './time'
 
 type Range = Pick<TimeRange, 'startMinutes' | 'endMinutes'>
 
@@ -14,7 +14,11 @@ export function rangesOverlap(a: Range, b: Range): boolean {
 type ActivityCandidate = TimeRange & { scheduleId: string }
 
 /** Atividades do mesmo cronograma e do mesmo dia que conflitam com o candidato. */
-export function findConflicts(activities: readonly Activity[], candidate: ActivityCandidate, ignoreId?: string): Activity[] {
+export function findConflicts(
+  activities: readonly Activity[],
+  candidate: ActivityCandidate,
+  ignoreId?: string,
+): Activity[] {
   return activities.filter(
     (a) =>
       a.id !== ignoreId &&
@@ -40,11 +44,6 @@ export function fitsGrid(range: TimeRange, grid: GridSettings): boolean {
   return grid.days.includes(range.day) && isWithinBounds(range, grid)
 }
 
-/** Início e fim são múltiplos de 30 minutos? */
-export function isAligned(range: Range): boolean {
-  return range.startMinutes % STEP === 0 && range.endMinutes % STEP === 0
-}
-
 /** Valida uma atividade candidata. Retorna `null` se for válida, ou a mensagem de erro. */
 export function validateActivity(
   activities: readonly Activity[],
@@ -56,7 +55,6 @@ export function validateActivity(
   if (!isWithinBounds(candidate, grid)) {
     return `O horário deve ficar entre ${formatMinutes(grid.startMinutes)} e ${formatMinutes(grid.endMinutes)}, com fim depois do início.`
   }
-  if (!isAligned(candidate)) return 'Os horários devem ser múltiplos de 30 minutos.'
   const conflicts = findConflicts(activities, candidate, ignoreId)
   if (conflicts.length > 0) {
     const list = conflicts.map((c) => formatRange(c.startMinutes, c.endMinutes)).join(', ')

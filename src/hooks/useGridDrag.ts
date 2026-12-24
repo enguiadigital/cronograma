@@ -156,9 +156,7 @@ export function useGridDrag(options: Options) {
       const days =
         pointerDay === null
           ? lastDays
-          : grid.days.filter(
-              (d) => d >= Math.min(session.day, pointerDay) && d <= Math.max(session.day, pointerDay),
-            )
+          : grid.days.filter((d) => d >= Math.min(session.day, pointerDay) && d <= Math.max(session.day, pointerDay))
       return { ...created, mode, valid: true, days }
     } else {
       const delta = pixelDeltaToMinutes(offset - session.originOffset, rowHeight)
@@ -171,35 +169,22 @@ export function useGridDrag(options: Options) {
         const start = clamp(activity.startMinutes + delta, DAY_START, DAY_END - duration)
         range = { day, startMinutes: start, endMinutes: start + duration }
       } else if (mode === 'resize-end') {
-        const end = clamp(activity.endMinutes + delta, activity.startMinutes + STEP, DAY_END)
-        range = {
-          day: activity.day,
-          startMinutes: activity.startMinutes,
-          endMinutes: end,
-        }
+        // Duração mínima: meia hora (ou a da atividade, se for menor: horário livre).
+        const minDuration = Math.min(STEP, activity.endMinutes - activity.startMinutes)
+        const end = clamp(activity.endMinutes + delta, activity.startMinutes + minDuration, DAY_END)
+        range = { day: activity.day, startMinutes: activity.startMinutes, endMinutes: end }
       } else {
-        const start = clamp(activity.startMinutes + delta, DAY_START, activity.endMinutes - STEP)
-        range = {
-          day: activity.day,
-          startMinutes: start,
-          endMinutes: activity.endMinutes,
-        }
+        const minDuration = Math.min(STEP, activity.endMinutes - activity.startMinutes)
+        const start = clamp(activity.startMinutes + delta, DAY_START, activity.endMinutes - minDuration)
+        range = { day: activity.day, startMinutes: start, endMinutes: activity.endMinutes }
       }
     }
 
     const { activities, scheduleId } = optionsRef.current
     const copy = mode === 'move' && session.copy
     // A cópia não pode sobrepor nem a própria original (que continua no lugar).
-    const valid =
-      validateActivity(activities, { ...range, scheduleId }, copy ? undefined : activity?.id, grid) === null
-    return {
-      ...range,
-      mode,
-      activityId: activity?.id,
-      categoryId: activity?.categoryId,
-      valid,
-      copy,
-    }
+    const valid = validateActivity(activities, { ...range, scheduleId }, copy ? undefined : activity?.id, grid) === null
+    return { ...range, mode, activityId: activity?.id, categoryId: activity?.categoryId, valid, copy }
   }
 
   /**
@@ -368,11 +353,7 @@ export function useGridDrag(options: Options) {
           else opts.onCommitGroup(all.map((a, i) => ({ id: a.id, range: ranges[i] })))
           return
         }
-        const range = {
-          day: result.day,
-          startMinutes: result.startMinutes,
-          endMinutes: result.endMinutes,
-        }
+        const range = { day: result.day, startMinutes: result.startMinutes, endMinutes: result.endMinutes }
         if (s.mode === 'create') {
           const { day, startMinutes, endMinutes } = result
           opts.onCreate({ day, startMinutes, endMinutes }, false, result.days ?? [day])

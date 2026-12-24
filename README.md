@@ -46,9 +46,9 @@ Os dados ficam na chave `cronograma:data`.
 | --- | --- |
 | Criar atividade | Clique numa célula vazia e arraste na vertical (arrastando também na horizontal, a mesma faixa de horário é escolhida em vários dias seguidos: uma atividade em cada); ao soltar, um bloco provisório marca o lugar e um popover ao lado dele pede a categoria e a descrição. Um clique simples cria uma atividade de 30 min. |
 | Mover | Arraste a atividade para outro horário ou outro dia. Com várias selecionadas, arrastar uma delas move todas juntas (o mesmo deslocamento de dia e de horário, limitado para o grupo caber no período e nos dias da grade); com Alt, copia todas. |
-| Redimensionar | Puxe a borda superior ou inferior da atividade. |
+| Redimensionar | Puxe a borda superior ou inferior da atividade (de 30 em 30 min, mantendo os minutos quebrados de um horário livre). |
 | Selecionar | Clique na atividade: ela fica em foco, com as alças de esticar o horário (em cima e embaixo) à mostra e o botão ✎. |
-| Editar | Clique de novo na atividade em foco, botão ✎ ou Enter com ela em foco: abre um popover ao lado dela, que também permite trocar dia e horário. Clique fora, na própria atividade ou Esc fecha sem salvar. |
+| Editar | Clique de novo na atividade em foco, botão ✎ ou Enter com ela em foco: abre um popover ao lado dela, que também permite trocar dia e horário (campos de hora livres: qualquer horário digitado, com sugestões de 15 em 15 min). Clique fora, na própria atividade ou Esc fecha sem salvar. |
 | Excluir | Ícone de lixeira no popover, ou tecla Delete/Backspace com a(s) atividade(s) selecionada(s) (com ou sem o popover aberto; dentro de campos de texto as teclas apagam o texto normalmente). |
 | Selecionar dias | Clique no cabeçalho do dia (ex.: "Segunda"): a coluna fica em foco e todas as atividades dela são selecionadas. Ctrl+clique em outros cabeçalhos acumula dias em foco (Ctrl+clique num dia já em foco o tira); Ctrl+clique em atividades mantém o foco. Clicar de novo no único dia em foco desfaz. Sem o mouse na grade, o Ctrl+V cola nos dias em foco mantendo os horários; atividades copiadas de um único dia são coladas em cada dia em foco (ex.: clique em "Segunda", Ctrl+C, clique em "Quinta", Ctrl+clique em "Sábado", Ctrl+V). |
 | Navegar pelo teclado | Setas: ↑/↓ vão para a atividade anterior/seguinte no mesmo dia; ←/→ para o dia ao lado (pulando dias sem atividades), na atividade do mesmo horário. Sem nada selecionado, começa pela primeira. Shift + seta soma à seleção; Enter edita a atividade em foco. Criando uma atividade (popover de criação aberto ou área marcada pelo botão direito), as setas movem a área: ↑/↓ de 30 em 30 min, ←/→ para o dia ao lado; Shift + ↑/↓ muda o fim. (Desktop; fora de campos de texto.) |
@@ -67,7 +67,9 @@ nova as cobre por inteiro), **divididas** em duas (se a nova fica no meio delas)
 numa das pontas). Tudo num passo de desfazer. No popover, o conflito aparece como aviso (amarelo, ex.: "Conflito com 2 atividades"), sem bloquear o Salvar.
 Colar sem um destino (sem o mouse na grade nem dias em foco) continua procurando um horário livre.
 
-**Regras:** as atividades ficam dentro do período configurado (padrão 08:00–21:00) e dos dias habilitados, sempre dentro de um único dia, em múltiplos de 30 minutos,
+**Regras:** as atividades ficam dentro do período configurado (padrão 08:00–21:00) e dos dias habilitados, sempre dentro de um único dia, em qualquer horário (criar e arrastar
+na grade encaixa de 30 em 30 minutos; no popover, o início e o fim são livres, ex.: 10:10–11:25, e o bloco fica
+proporcional na grade),
 e não ficam sobrepostas no mesmo dia do mesmo cronograma (ver Conflitos acima; atividades que só se encostam, como
 08:00–09:00 e 09:00–10:00, são permitidas).
 
@@ -87,7 +89,7 @@ do título da agenda e da lista, abre o menu de tema.
   sem criar. Excluir o último cronograma é permitido: a tela aparece e fica aberta até um novo ser criado (o Ctrl+Z continua
   desfazendo a exclusão). O cronograma aberto é lembrado. **Duplicar** copia também a grade.
 - **Editar cronograma** (menu do cronograma → Editar): um modal com o nome e a grade. A grade escolhe os dias da semana exibidos (de segunda a domingo) e o período
-  (início e fim, de 00:00 a 24:00, de 30 em 30 minutos) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
+  (início e fim, de 00:00 a 24:00, de 30 em 30 minutos: digitado, arredonda para a meia hora mais próxima) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
   Se alguma atividade dele ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.
   Ao colar atividades em outro cronograma, vale a grade do cronograma de destino.
 - **Tema** (engrenagem no fim da barra lateral; no celular, o logo): um menu com "Padrão" (fundo cinza claro, `neutral-100`, e destaques escuros) e as
@@ -131,12 +133,16 @@ do título da agenda e da lista, abre o menu de tema.
   nomes e a cor atuais; se foram excluídos, os de quando foi agendado). Um horário de atividade só aparece livre se não
   bater com um agendamento do mesmo cronograma naquela data (ex.: a reunião foi de 10:00 para 14:00 — o agendamento fica
   às 10:00 e 14:00 aparece livre).
-- **Agendamento avulso** (fora dos horários do cronograma): o botão **Novo agendamento** (ícone de calendário com +, à
+- **Agendamento avulso** (fora dos horários do cronograma): o botão **Novo agendamento** (ícone de +, à
   direita do header da agenda) abre, no computador, um painel à direita da lista (como o **Resumo** ao lado da grade;
   o botão fica marcado e clicar nele de novo, Cancelar ou Esc fecham), e em telas menores um drawer/popover, com o
   mesmo formulário e mais campos: **data** (padrão: hoje), **início**
   e **fim** (padrão: a próxima meia hora, por 1 hora), **cronograma** e **categoria** (obrigatórios; já escolhidos se só houver
-  um). Ele aparece na agenda como os outros. Mudar a data, o horário ou o cronograma de um agendamento feito num horário
+  um). **Início** e **fim** são campos de hora livres (`TimeField`, o mesmo campo de hora usado em todo o app, com o
+  Autocomplete do Base UI): aceitam qualquer
+  horário digitado ("9", "930", "9:30", "9h30", "10:07"…) e o texto filtra a lista de sugestões, de 15 em 15 minutos
+  (abre ao clicar ou digitar; escolher, Enter ou sair do campo confirma; horário inválido, ou fim antes do início, volta
+  ao anterior). Ele aparece na agenda como os outros. Mudar a data, o horário ou o cronograma de um agendamento feito num horário
   o torna avulso (o horário de antes volta a aparecer livre); mudar só a categoria, não. (Avulsos antigos, de antes de serem obrigatórios, podem não ter: sem cronograma, a coluna fica vazia; sem
   categoria, a barrinha fica cinza.) Com cronograma, ocupa o horário livre dele que
   cobrir; filtrar por cronograma ou categoria funciona como nos outros.
@@ -234,6 +240,7 @@ src/
 │   ├── useKeyboardShortcuts.ts
 │   └── useAppointmentForm.tsx  # o formulário de agendamento (campos, salvar), usado pelo popover e pelo painel
 ├── components/
+│   ├── TimeField.tsx           # campo de hora padrão (agendamento, atividade, período da grade): texto livre + sugestões
 │   ├── PeriodPicker.tsx        # período da agenda: atalhos + calendário (o DateRangePicker do baseui-cn)
 │   ├── ui/                     # copiados do baseui-cn (date-picker e o que ele usa: button, field, input, popover, spinner);
 │   │                           # o date-picker foi traduzido (pt-BR); cores ligadas às do app em index.css; `@/` = src/
