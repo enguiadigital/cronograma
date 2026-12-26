@@ -8,6 +8,7 @@ import {
   Plus,
   Printer,
   Scissors,
+  SquareDashedMousePointer,
   Trash2,
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
@@ -22,6 +23,8 @@ import { ScheduleGrid } from './components/ScheduleGrid'
 import { VersionTabs } from './components/VersionTabs'
 import type { CellLocator } from './components/ScheduleGrid'
 import { ActivityPopover } from './components/ActivityPopover'
+import { BulkEditPopover } from './components/BulkEditPopover'
+import type { BulkEditChanges } from './components/BulkEditPopover'
 import type { ActivityFormValues } from './components/ActivityPopover'
 import { SummaryDrawer } from './components/SummaryDrawer'
 import { MobileHome } from './components/MobileHome'
@@ -183,6 +186,9 @@ export default function App() {
   const [activityMenu, setActivityMenu] = useState<{ activityId: string; x: number; y: number; open: boolean } | null>(
     null,
   )
+  /** Edição em grupo ("Editar" do menu com várias selecionadas): quais e a atividade clicada (onde ele se ancora). */
+  const [bulkEdit, setBulkEdit] = useState<{ key: string; ids: string[]; anchorId: string } | null>(null)
+  const bulkPresence = usePresence(bulkEdit)
   /** Diz qual célula está sob um ponto da tela (preenchido pela grade). */
   const cellLocatorRef = useRef<CellLocator | null>(null)
   /** Última posição do mouse, para colar onde ele está. */
@@ -608,6 +614,24 @@ export default function App() {
     [apply, notify, selectOnly],
   )
   const deleteActivity = useCallback((id: string) => deleteActivities([id]), [deleteActivities])
+
+  /** Aplica a edição em grupo (categoria e/ou descrição) em todas as atividades dela, num único passo de desfazer. */
+  const saveBulkEdit = (changes: BulkEditChanges) => {
+    if (!bulkEdit) return
+    const ids = new Set(bulkEdit.ids)
+    apply((d) => ({
+      ...d,
+      activities: d.activities.map((a) => {
+        if (!ids.has(a.id)) return a
+        const next = { ...a, ...(changes.categoryId ? { categoryId: changes.categoryId } : {}) }
+        if (changes.description === undefined) return next
+        const { description: _old, ...rest } = next
+        return changes.description ? { ...rest, description: changes.description } : rest
+      }),
+    }))
+    setBulkEdit(null)
+    notify(`${ids.size} atividades atualizadas.`)
+  }
 
   const editingActivity = editor?.mode === 'edit' ? data.activities.find((a) => a.id === editor.activityId) : undefined
   const editorInitial: ActivityFormValues | null =
@@ -1251,7 +1275,18 @@ export default function App() {
               { label: 'Editar', icon: <Pencil size={15} />, onSelect: () => handleActivityEdit(menuActivity) },
               'separator' as const,
             ]
-          : []),
+          : [
+              // Várias: muda a categoria e/ou a descrição de todas de uma vez.
+              {
+                label: `Editar ${menuTargets.length} atividades`,
+                icon: <Pencil size={15} />,
+                onSelect: () => {
+                  setEditor(null)
+                  setBulkEdit({ key: createId(), ids: menuTargets, anchorId: menuActivity.id })
+                },
+              },
+              'separator' as const,
+            ]),
         {
           label: 'Recortar',
           icon: <Scissors size={15} />,
@@ -1273,6 +1308,18 @@ export default function App() {
           onSelect: () => pasteActivities({ day: menuActivity.day, startMinutes: menuActivity.endMinutes }),
         },
         'separator',
+        // Várias selecionadas: desfaz a seleção (o mesmo que o Esc).
+        ...(menuTargets.length > 1
+          ? [
+              {
+                label: 'Remover seleção',
+                icon: <SquareDashedMousePointer size={15} />,
+                trailing: <kbd className="font-sans text-xs text-(--theme-text-400)">Esc</kbd>,
+                onSelect: () => selectOnly([]),
+              },
+              'separator' as const,
+            ]
+          : []),
         {
           label: menuTargets.length === 1 ? 'Excluir' : `Excluir ${menuTargets.length} atividades`,
           icon: <Trash2 size={15} />,
@@ -1636,6 +1683,23 @@ export default function App() {
             />
           )}
 
+      {/* Edição em grupo (várias atividades): categoria e/ou descrição de todas de uma vez. */}
+      {bulkPresence.shown && (
+        <BulkEditPopover
+          key={bulkPresence.shown.key}
+          open={bulkPresence.open}
+          onClosed={bulkPresence.onClosed}
+          activities={data.activities.filter((a) => bulkPresence.shown!.ids.includes(a.id))}
+          categories={data.categories}
+          onSave={saveBulkEdit}
+          onClose={() => setBulkEdit(null)}
+          getAnchor={() => document.querySelector(`[data-activity-id="${bulkPresence.shown!.anchorId}"]`)}
+          onManageCategories={() => setSettingsSection('categories')}
+          onCreateCategory={createCategory}
+          selectCategoryId={categoryToSelect}
+        />
+      )}
+
       {/* Popover de agendamento (no centro da tela, com o topo no topo da linha do horário). */}
       {slotPresence.shown && (
         <AppointmentPopover
@@ -1673,7 +1737,7 @@ export default function App() {
             saveCategories(next)
             // Aberto pelo popover da atividade: a última categoria criada passa a ser a escolhida nele.
             const created = next.filter((c) => !data.categories.some((old) => old.id === c.id)).at(-1)
-            if (created && editor) setCategoryToSelect(created.id)
+            if (created && (editor || bulkEdit)) setCategoryToSelect(created.id)
           }}
           onClose={closeSettings}
         />
