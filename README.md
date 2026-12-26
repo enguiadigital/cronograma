@@ -308,8 +308,8 @@ src/
 │   ├── Legend.tsx              # legenda das categorias (na impressão)
 │   ├── ScheduleDetails.tsx     # "Mais detalhes": cabeçalho Detalhes e o Summary da versão aberta
 │   ├── VersionTabs.tsx         # rodapé da grade: as versões como abas (abrir, + nova versão, menu)
-│   ├── VersionMenu.tsx         # menu de uma versão: Usar na agenda, Renomear, Excluir (abas e Mais detalhes)
-│   ├── VersionRenameField.tsx  # campo de renomear versão (Enter salva, Esc cancela)
+│   ├── VersionMenu.tsx         # menu de uma versão (abas do rodapé): Usar na agenda, Renomear, Excluir
+│   ├── VersionRenameField.tsx  # campo de renomear versão na aba (acompanha o texto; Enter ou ✓ salvam, Esc cancela)
 │   ├── Summary.tsx             # horas e atividades da versão aberta, por categoria e por dia (Mais detalhes)
 │   ├── Select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── Modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)

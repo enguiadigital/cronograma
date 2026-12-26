@@ -14,15 +14,13 @@ type Props = {
   onCreate: (setup: { name: string; grid: GridSettings }) => void
   /** Fechar sem criar. Ausente quando não há nenhum cronograma (é preciso criar um). */
   onCancel?: () => void
-  /** Foca o campo de nome ao abrir (padrão: só quando dá para fechar). */
-  focusName?: boolean
 }
 
 /**
  * Tela inteira (em branco) para criar um cronograma: nome e grade (dias e período).
  * Esc ou o × fecha sem criar.
  */
-export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, focusName }: Props) {
+export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel }: Props) {
   // Monta fechada e abre no quadro seguinte: assim o Base UI anima a entrada.
   const [entered, setEntered] = useState(false)
   useEffect(() => {
@@ -49,7 +47,7 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel, foc
         <Dialog.Popup
           // Sem cronograma nenhum e com algo para desfazer, o foco não vai para o campo, para o Ctrl+Z da página desfazer.
           data-modal
-          initialFocus={(focusName ?? !!onCancel) ? nameRef : false}
+          initialFocus={onCancel ? nameRef : false}
           className="theme-neutral fixed inset-0 z-50 overflow-y-auto bg-white outline-none transition-[opacity,translate] duration-200 ease-out data-ending-style:translate-y-2 data-ending-style:opacity-0 data-starting-style:translate-y-2 data-starting-style:opacity-0 print:hidden"
         >
           {onCancel && (

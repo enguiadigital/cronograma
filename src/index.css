@@ -345,9 +345,6 @@
   .panel {
     @apply rounded-xl border border-(--theme-border) bg-white p-3.5 shadow-sm;
   }
-  .panel-title {
-    @apply text-xs font-semibold uppercase tracking-wide text-(--theme-text-500);
-  }
   .label {
     @apply mb-1 block text-sm font-medium text-(--theme-text-700);
   }

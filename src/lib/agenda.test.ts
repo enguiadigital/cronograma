@@ -8,7 +8,6 @@ import {
   formatDateRange,
   DEFAULT_AGENDA_PREFS,
   isFiltering,
-  isStandalone,
   parseAgendaPrefs,
   monthOf,
   weekOf,
@@ -30,7 +29,13 @@ const activity = (
 // Bianca e Elton têm almoço e reuniões; Ana só reuniões.
 const data = (): AppData => ({
   schedules: [
-    { id: 'bianca', name: 'Bianca', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
+    {
+      id: 'bianca',
+      name: 'Bianca',
+      grid: defaultGrid(),
+      versions: [{ id: 'v', name: 'Versão 1' }],
+      mainVersionId: 'v',
+    },
     { id: 'elton', name: 'Elton', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
     { id: 'ana', name: 'Ana', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
   ],
@@ -204,8 +209,6 @@ describe('agendamento avulso (fora dos horários do cronograma)', () => {
     expect(day.slots.map((s) => s.appointment?.id ?? s.activityId)).toEqual(['b3', 'av1'])
     expect(day.slots[1]).toMatchObject({ startMinutes: 1080, appointment: loose })
     expect(day.slots[1].scheduleId).toBeUndefined()
-    expect(isStandalone(loose)).toBe(true)
-    expect(isStandalone(book('b3', '2026-12-23'))).toBe(false)
   })
   it('com cronograma, ocupa o horário livre que ele cobre; filtrar por cronograma ou categoria esconde o sem', () => {
     const day = agendaDays({ ...data(), appointments: [loose, bianca] }, week)[2]

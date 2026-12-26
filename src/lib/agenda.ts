@@ -171,9 +171,6 @@ export function slotSnapshot(s: DatedSlot): Omit<Appointment, 'id' | 'title' | '
   }
 }
 
-/** Agendamento avulso (feito fora dos horários do cronograma)? Ele não vem de uma atividade. */
-export const isStandalone = (a: Appointment) => !a.activityId
-
 /**
  * Os dias do intervalo (inclui os dias sem horários; quem mostra decide se os pula). Em cada dia: os agendamentos
  * daquela data (com o horário guardado neles, mesmo que a atividade tenha mudado ou deixado de existir) e, livres, os

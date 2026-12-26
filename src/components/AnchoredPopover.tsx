@@ -1,6 +1,6 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { Popover } from '@base-ui/react/popover'
-import { ChevronLeft, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { cn } from '../lib/misc'
@@ -26,12 +26,6 @@ type Props = {
   footer?: ReactNode
   /** Botões de ícone no header, à direita, ao lado do fechar. */
   actions?: ReactNode
-  /**
-   * Tela interna (ex.: categorias): o header mostra ‹ e este título à esquerda, e Esc volta (chama `onBack`) em vez
-   * de fechar o popover. `action`, se houver, fica no lugar do × (ex.: o botão de editar). `hideButton` esconde o ‹
-   * (o Esc continua chamando `onBack`); `hideClose` esconde o ×.
-   */
-  back?: { title: string; onBack: () => void; action?: ReactNode; hideButton?: boolean; hideClose?: boolean }
   /**
    * Posição em relação à âncora (padrão: à direita dela, topos alinhados, 8px de distância). `sideOffset` e
    * `alignOffset` podem depender do tamanho da âncora (ex.: `-height` põe o topo do popover no topo dela).
@@ -61,7 +55,6 @@ export function AnchoredPopover({
   children,
   footer,
   actions,
-  back,
   placement = {},
   initialFocus,
 }: Props) {
@@ -117,8 +110,6 @@ export function AnchoredPopover({
     if (next) return
     const modalOpen = document.querySelector('[data-modal]') !== null
     if (details.reason === 'escape-key' && modalOpen) return
-    // Numa tela interna, Esc volta para a anterior.
-    if (details.reason === 'escape-key' && back) return back.onBack()
     if (details.reason === 'outside-press') {
       if (modalOpen) return
       // Camadas flutuantes abertas a partir do popover (ex.: lista do select) contam como dentro.
@@ -136,34 +127,15 @@ export function AnchoredPopover({
   }
 
   /**
-   * Header: à esquerda, o título (ou ‹ e o título da tela interna); à direita, as ações (ex.: excluir) e o ×. Ocupa a
+   * Header: à esquerda, o título; à direita, as ações (ex.: excluir) e o ×. Ocupa a
    * própria faixa (não fica por cima do conteúdo). `close` é o × do Popover ou do Drawer.
    */
   const header = (close: ReactNode) => (
     // Espaço em cima igual ao das laterais e de baixo (24px até o título; os botões de 36px ficam 8px acima dele).
     <div data-close className="flex shrink-0 items-center gap-0.5 px-4 pt-4">
-      {back ? (
-        <>
-          {back.hideButton ? null : (
-            <TooltipButton onClick={back.onBack} content="Voltar" side="bottom" className="btn-icon" aria-label="Voltar">
-              <ChevronLeft size={18} />
-            </TooltipButton>
-          )}
-          <h2
-            className={cn(
-              'min-w-0 flex-1 truncate text-sm font-semibold text-(--theme-text-900)',
-              // Sem o ‹, alinhado ao conteúdo (como o título do formulário).
-              back.hideButton && 'pl-2',
-            )}
-          >
-            {back.title}
-          </h2>
-        </>
-      ) : (
-        <h2 className="min-w-0 flex-1 truncate pl-2 text-sm font-semibold text-(--theme-text-900)">{label}</h2>
-      )}
-      {!back && actions}
-      {back?.hideClose ? null : (back?.action ?? close)}
+      <h2 className="min-w-0 flex-1 truncate pl-2 text-sm font-semibold text-(--theme-text-900)">{label}</h2>
+      {actions}
+      {close}
     </div>
   )
 

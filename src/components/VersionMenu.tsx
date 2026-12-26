@@ -20,7 +20,7 @@ type Props = {
   placement?: 'right' | 'below'
 }
 
-/** Menu de uma versão (abas do rodapé da grade e "Mais detalhes" → Versões): Usar na agenda, Renomear e Excluir. */
+/** Menu de uma versão (abas do rodapé da grade): Usar na agenda, Renomear e Excluir. */
 export function VersionMenu({
   open,
   onOpenChange,

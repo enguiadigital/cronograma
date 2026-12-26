@@ -80,7 +80,6 @@ export function VersionTabs({
                 <VersionRenameField
                   // (ml-3 + os 2px de padding do campo = os 14px do nome na aba)
                   className="mr-1 ml-3 h-7 min-h-0 max-w-52 min-w-16 self-center py-0 text-sm"
-                  fitContent
                   // No lugar da setinha: o ✓ aplica o nome.
                   confirmClassName="mr-1 grid w-6 shrink-0 cursor-pointer place-items-center self-center rounded py-1 text-(--theme-accent) outline-none hover:bg-slate-900/5 focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
                   initial={v.name}

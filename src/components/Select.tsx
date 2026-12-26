@@ -4,11 +4,7 @@ import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 
-type SelectOption = {
-  value: string
-  label: string
-  /** Cor exibida numa bolinha ao lado do texto. */ color?: string
-}
+type SelectOption = { value: string; label: string; /** Cor exibida numa bolinha ao lado do texto. */ color?: string }
 
 type Props = {
   id?: string
@@ -34,12 +30,8 @@ type Props = {
   icon?: ReactNode
   /** Texto do campo sem nada escolhido (padrão: "Selecionar…"). */
   placeholder?: string
-  /** Largura mínima da lista (padrão: 14rem); ex.: menor para horários. */
-  popupMinWidth?: string
   /** Classes extras do botão do campo (ex.: espaço à direita para um botão por cima). */
   triggerClassName?: string
-  /** Sem a setinha ▾ à direita. */
-  hideChevron?: boolean
 }
 
 /** Minúsculas e sem acentos, para comparar textos na busca. */
@@ -82,9 +74,7 @@ export function Select({
   labelClassName = 'label',
   icon,
   placeholder = 'Selecionar…',
-  popupMinWidth = 'min-w-56',
   triggerClassName,
-  hideChevron = false,
 }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -144,11 +134,9 @@ export function Select({
             )
           }}
         </Combobox.Value>
-        {!hideChevron && (
-          <Combobox.Icon className="shrink-0 text-(--theme-text-400)">
-            <ChevronDown size={16} />
-          </Combobox.Icon>
-        )}
+        <Combobox.Icon className="shrink-0 text-(--theme-text-400)">
+          <ChevronDown size={16} />
+        </Combobox.Icon>
       </Combobox.Trigger>
 
       <Combobox.Portal>
@@ -163,8 +151,7 @@ export function Select({
           <Combobox.Popup
             aria-label={label}
             className={cn(
-              'theme-neutral w-(--anchor-width) origin-(--transform-origin)',
-              popupMinWidth,
+              'theme-neutral w-(--anchor-width) min-w-56 origin-(--transform-origin)',
               'overflow-hidden rounded-lg border border-(--theme-border) bg-white shadow-lg transition-[scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
             )}
           >

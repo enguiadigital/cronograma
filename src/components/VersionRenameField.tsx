@@ -3,23 +3,20 @@ import { useRef, useState } from 'react'
 import { cn } from '../lib/misc'
 
 /**
- * Campo do nome ao renomear uma versão: Enter ou sair do campo salva; Esc cancela. Nome vazio não muda nada.
- * Com `confirmClassName`, um botão ✓ logo depois do campo também aplica o nome.
+ * Campo do nome ao renomear uma versão (na aba dela, no rodapé da grade): a largura acompanha o texto; Enter, sair do
+ * campo ou o botão ✓ logo depois dele salvam; Esc cancela. Nome vazio não muda nada.
  */
 export function VersionRenameField({
   initial,
   onDone,
   className,
-  fitContent = false,
   confirmClassName,
 }: {
   initial: string
   onDone: (name: string | null) => void
   className?: string
-  /** A largura acompanha o texto (ex.: na aba da versão), em vez de ocupar o espaço todo. */
-  fitContent?: boolean
-  /** Mostra o botão ✓ (aplicar o nome) depois do campo, com estas classes. */
-  confirmClassName?: string
+  /** Classes do botão ✓ (aplicar o nome). */
+  confirmClassName: string
 }) {
   const [name, setName] = useState(initial)
   /** Já terminou (Enter, Esc ou saiu do campo): o blur de quando o campo some não conta de novo. */
@@ -47,22 +44,20 @@ export function VersionRenameField({
           }
         }}
         // `field-sizing: content` acompanha o texto; `size` é o mesmo, para navegadores sem ele.
-        size={fitContent ? Math.max(name.length, 4) : undefined}
-        className={cn('input min-w-0 rounded-md bg-white px-2', fitContent && 'field-sizing-content', className)}
+        size={Math.max(name.length, 4)}
+        className={cn('input field-sizing-content min-w-0 rounded-md bg-white px-2', className)}
       />
-      {confirmClassName && (
-        <button
-          type="button"
-          aria-label="Aplicar o nome"
-          title="Aplicar o nome"
-          // Sem tirar o foco do campo (o blur salvaria antes do clique): o clique é que aplica.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => finish(name.trim() || null)}
-          className={confirmClassName}
-        >
-          <Check size={14} strokeWidth={2.5} />
-        </button>
-      )}
+      <button
+        type="button"
+        aria-label="Aplicar o nome"
+        title="Aplicar o nome"
+        // Sem tirar o foco do campo (o blur salvaria antes do clique): o clique é que aplica.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => finish(name.trim() || null)}
+        className={confirmClassName}
+      >
+        <Check size={14} strokeWidth={2.5} />
+      </button>
     </>
   )
 }
