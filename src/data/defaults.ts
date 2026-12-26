@@ -14,6 +14,7 @@ const DEFAULT_CATEGORIES: Category[] = [
 /** Dados de exemplo: categorias padrão e um cronograma preenchido (usados nos testes). */
 export function createDefaultData(): AppData {
   const scheduleId = 'exemplo'
+  const versionId = 'exemplo:v1'
   const activity = (
     id: string,
     categoryId: string,
@@ -26,6 +27,7 @@ export function createDefaultData(): AppData {
     return {
       id,
       scheduleId,
+      versionId,
       categoryId,
       day,
       startMinutes: toMin(start),
@@ -34,7 +36,15 @@ export function createDefaultData(): AppData {
     }
   }
   return {
-    schedules: [{ id: scheduleId, name: 'Cronograma de exemplo', grid: defaultGrid() }],
+    schedules: [
+      {
+        id: scheduleId,
+        name: 'Cronograma de exemplo',
+        grid: defaultGrid(),
+        versions: [{ id: versionId, name: 'Versão 1' }],
+        mainVersionId: versionId,
+      },
+    ],
     categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
     activities: [
       activity('ex1', 'atendimento', 0, '08:00', '09:30', 'Sala 1'),
@@ -53,10 +63,5 @@ export function createDefaultData(): AppData {
 
 /** Dados iniciais (primeiro acesso): nenhum cronograma e nenhuma categoria. */
 export function createEmptyData(): AppData {
-  return {
-    schedules: [],
-    categories: [],
-    activities: [],
-    appointments: [],
-  }
+  return { schedules: [], categories: [], activities: [], appointments: [] }
 }

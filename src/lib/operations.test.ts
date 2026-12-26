@@ -7,6 +7,7 @@ import { CATEGORY_COLORS, nextCategoryColor } from './palette'
 const activity = (id: string, scheduleId: string, day: Activity['day'], start: number, end: number, categoryId = 'atendimento'): Activity => ({
   id,
   scheduleId,
+  versionId: 'v',
   categoryId,
   day,
   startMinutes: start,
@@ -15,8 +16,8 @@ const activity = (id: string, scheduleId: string, day: Activity['day'], start: n
 
 const base = (): AppData => ({
   schedules: [
-    { id: 't1', name: 'Ana', grid: defaultGrid() },
-    { id: 't2', name: 'Bruno', grid: defaultGrid() },
+    { id: 't1', name: 'Ana', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
+    { id: 't2', name: 'Bruno', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
   ],
   categories: [
     { id: 'atendimento', name: 'Atendimento', color: '#2563eb' },
@@ -55,7 +56,7 @@ describe('remoções', () => {
 
 describe('minutesByCategory', () => {
   it('soma minutos por categoria de um cronograma', () => {
-    const totals = minutesByCategory(base().activities, 't1')
+    const totals = minutesByCategory(base().activities.filter((a) => a.scheduleId === 't1'))
     expect(totals.get('atendimento')).toBe(90)
     expect(totals.get('reuniao')).toBe(60)
   })

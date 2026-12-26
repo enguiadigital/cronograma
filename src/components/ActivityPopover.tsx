@@ -1,14 +1,8 @@
-import { Clock, ClockCheck, Plus, Tag, Tags, TextAlignStart, Trash2 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { Clock, ClockCheck, Tag, Tags, TextAlignStart, Trash2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { cn, fitTextarea } from '../lib/misc'
-import { CATEGORY_COLORS, nextCategoryColor } from '../lib/palette'
-import { addBlankCategory, categoriesToSave } from '../lib/settingsDraft'
 import { DAYS, DAY_SHORT, STEP, formatDuration } from '../lib/time'
-import type { Activity, DayIndex, GridSettings, Category, TimeRange } from '../types'
-import { CategoriesEditor } from './CategoriesEditor'
-import { ColorPalettePicker } from './ColorPalettePicker'
+import type { DayIndex, GridSettings, Category, TimeRange } from '../types'
 import { AnchoredPopover } from './AnchoredPopover'
 import { Select } from './Select'
 import { TimeField } from './TimeField'
@@ -44,10 +38,8 @@ type Props = {
   getAnchor: () => Element | null
   /** Avisa mudanças de dia/horário (para os blocos provisórios acompanharem); `days` = todos os dias. */
   onRangeChange?: (range: TimeRange, days: DayIndex[]) => void
-  /** Salva as categorias organizadas na tela "Categorias" do próprio popover. */
-  onSaveCategories: (categories: Category[]) => void
-  /** Todas as atividades (para avisar ao excluir uma categoria em uso). */
-  activities: Activity[]
+  /** Abre o modal "Gerenciar categorias" (o popover continua aberto embaixo dele). */
+  onManageCategories: () => void
   /**
    * Cria na hora uma categoria (que depois chega em `selectCategoryId`). Sem cor (criada pela lista suspensa), fica com a
    * próxima cor livre da paleta.
@@ -75,8 +67,7 @@ export function ActivityPopover({
   onClose,
   getAnchor,
   onRangeChange,
-  onSaveCategories,
-  activities,
+  onManageCategories,
   onCreateCategory,
   selectCategoryId,
   open = true,
@@ -147,57 +138,6 @@ export function ActivityPopover({
   const categoryId = categories.some((c) => c.id === values.categoryId) ? values.categoryId : ''
   const canSave = !error && categoryId !== ''
 
-  /*
-   * Tela "Categorias" dentro do popover (no lugar do formulário, com uma transição deslizando para o lado), aberta pelo
-   * lápis ao lado do campo Categoria: "Nova categoria" no topo e a lista para renomear, trocar a cor, excluir e
-   * reordenar, num rascunho salvo ao sair da tela (‹, Esc ou fechando o popover).
-   */
-  const [view, setView] = useState<'form' | 'categories'>('form')
-  /**
-   * Tela cujo conteúdo está à mostra: só muda quando a anterior termina de sair (a troca espera a saída). O rodapé
-   * segue esta, e não `view`, para aparecer/sumir junto com o conteúdo: assim o popover não muda de altura no meio.
-   */
-  const [shownView, setShownView] = useState<'form' | 'categories'>('form')
-  /** Nome digitado no campo "Nova categoria". */
-  const [newName, setNewName] = useState('')
-  /** Cor escolhida para a nova categoria (undefined = a sugerida, a próxima livre da paleta). */
-  const [newColor, setNewColor] = useState<string | undefined>()
-  const [categoriesDraft, setCategoriesDraft] = useState<Category[]>([])
-  const [savedCategoryIds, setSavedCategoryIds] = useState<ReadonlySet<string>>(new Set())
-  // A tela de categorias fica com a mesma altura do formulário (o popover não muda de tamanho ao trocar);
-  // com muitas categorias, a lista rola por dentro.
-  const formRef = useRef<HTMLFormElement>(null)
-  const [formHeight, setFormHeight] = useState<number | undefined>()
-  /** Altura do rodapé do formulário: a tela de categorias não tem rodapé e ocupa o lugar dele. */
-  const [footerHeight, setFooterHeight] = useState(0)
-  const isNewCategory = (c: Category) => !savedCategoryIds.has(c.id)
-  /** Abre a tela Categorias com um rascunho da lista atual. */
-  function openCategories() {
-    setFormHeight(formRef.current?.offsetHeight)
-    // (o rodapé é o elemento logo depois da área rolável que contém o formulário)
-    const footer = formRef.current?.parentElement?.parentElement?.nextElementSibling
-    setFooterHeight(footer instanceof HTMLElement ? footer.offsetHeight : 0)
-    setNewName('')
-    setNewColor(undefined)
-    setCategoriesDraft(categories.map((c) => ({ ...c })))
-    setSavedCategoryIds(new Set(categories.map((c) => c.id)))
-    setView('categories')
-  }
-  /** Salva o rascunho (só se algo mudou). Categorias que já existiam e ficaram sem nome mantêm o nome anterior. */
-  const commitCategories = () => {
-    const next = categoriesToSave(categoriesDraft, isNewCategory, categories)
-    const changed =
-      next.length !== categories.length ||
-      next.some((c, i) => c.id !== categories[i].id || c.name !== categories[i].name || c.color !== categories[i].color)
-    if (changed) onSaveCategories(next)
-    return next
-  }
-  /** Salva e volta ao formulário; se alguma categoria foi criada, a última criada passa a ser a escolhida. */
-  const leaveCategories = () => {
-    const created = commitCategories().filter(isNewCategory).at(-1)
-    if (created) setValues((v) => ({ ...v, categoryId: created.id }))
-    setView('form')
-  }
   const categoryOptions = categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))
 
   // Ajusta a altura da descrição ao conteúdo (uma linha quando vazia).
@@ -248,7 +188,6 @@ export function ActivityPopover({
   const form = (
     <form
       id="activity-form"
-      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault()
         submit()
@@ -370,112 +309,17 @@ export function ActivityPopover({
     </form>
   )
 
-  /**
-   * Campo "Nova categoria": uma caixa preenchida (diferente das linhas sublinhadas das categorias já criadas, para ler
-   * como "adicionar"), com a bolinha da cor (abre a paleta; começa na cor sugerida), o nome e o botão +. Com o foco, a
-   * caixa fica branca com o contorno na cor de destaque. Fica fixa no topo enquanto a lista rola.
-   */
-  const categoryNameField = (
-    value: string,
-    setValue: (v: string) => void,
-    color: string,
-    setColor: (color: string) => void,
-    submit: () => void,
-  ) => (
-    <div className="sticky top-0 z-10 -mx-1 bg-white px-1 pb-3">
-      <div className="flex items-center gap-2 rounded-xl bg-slate-100 p-1.5 pl-2 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-(--theme-accent)">
-        <ColorPalettePicker
-          colors={CATEGORY_COLORS}
-          value={color}
-          onChange={(next) => next && setColor(next)}
-          heading="Cor da categoria"
-          label="Cor da nova categoria"
-          triggerClassName="size-7 shrink-0 cursor-pointer rounded-full ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-slate-500 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-1"
-          trigger={<span className="block size-full rounded-full" style={{ backgroundColor: color }} aria-hidden />}
-        />
-        <input
-          className="h-8 min-w-0 flex-1 bg-transparent text-sm text-(--theme-text-900) outline-none placeholder:text-(--theme-text-500)"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            e.preventDefault()
-            submit()
-          }}
-          autoFocus
-          data-autofocus
-          maxLength={60}
-          placeholder="Nova categoria"
-          aria-label="Nome da nova categoria"
-        />
-        {/* Botão principal redondo só com o + */}
-        <TooltipButton
-          onClick={submit}
-          disabled={!value.trim()}
-          content="Adicionar categoria (Enter)"
-          side="bottom"
-          aria-label="Adicionar categoria"
-          className="btn btn-primary size-8 min-h-8 shrink-0 px-0"
-        >
-          <Plus size={16} />
-        </TooltipButton>
-      </div>
-    </div>
-  )
-
-  // "Nova categoria" no topo, com o botão + (Enter também adiciona).
-  const addNewCategory = () => {
-    const name = newName.trim()
-    if (!name) return
-    setCategoriesDraft((list) => addBlankCategory(list, name, newColor))
-    setNewName('')
-    // A próxima volta a sugerir a próxima cor livre.
-    setNewColor(undefined)
-  }
-  const newCategoryField = categoryNameField(
-    newName,
-    setNewName,
-    newColor ?? nextCategoryColor(categoriesDraft),
-    setNewColor,
-    addNewCategory,
-  )
-  const categoriesContent = (
-    // Alinhado ao formulário: mesmo início no topo e nas laterais. O -m-1/p-1 só dá espaço para o anel de foco não ser
-    // cortado pela rolagem (os +8px na altura compensam a margem negativa, para não mudar o tamanho do popover).
-    <div
-      className="-m-1 overflow-y-auto p-1"
-      style={{ height: formHeight === undefined ? undefined : formHeight + 8 + footerHeight }}
-    >
-      {newCategoryField}
-      <CategoriesEditor
-        draft={categoriesDraft}
-        setDraft={setCategoriesDraft}
-        isNew={isNewCategory}
-        activities={activities}
-      />
-    </div>
-  )
-  const inCategories = view === 'categories'
   return (
     <AnchoredPopover
       open={open}
       onClosed={onClosed}
-      label={inCategories ? 'Categorias' : label}
-      onClose={() => {
-        if (inCategories) commitCategories()
-        onClose()
-      }}
+      label={label}
+      onClose={onClose}
       getAnchor={getAnchor}
-      back={
-        inCategories
-          ? // Só o ‹ (salva e volta ao formulário) e o título, sem o ×.
-            { title: 'Categorias', onBack: leaveCategories, hideClose: true }
-          : undefined
-      }
       actions={
         <>
           <TooltipButton
-            onClick={openCategories}
+            onClick={onManageCategories}
             content="Gerenciar categorias"
             side="bottom"
             className="btn-icon"
@@ -496,49 +340,9 @@ export function ActivityPopover({
           )}
         </>
       }
-      footer={shownView === 'form' && <div className="flex w-full flex-wrap items-center gap-2">{formFooter}</div>}
+      footer={<div className="flex w-full flex-wrap items-center gap-2">{formFooter}</div>}
     >
-      <Slide view={view} onExitComplete={() => setShownView(view)}>
-        {inCategories ? categoriesContent : form}
-      </Slide>
+      {form}
     </AnchoredPopover>
-  )
-}
-
-/** Direção da transição: indo para "Categorias" desliza para a esquerda; voltando, para a direita. */
-const slideVariants = {
-  enter: (dir: number) => ({ x: dir * 24, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: -dir * 24, opacity: 0 }),
-}
-
-/** Troca animada do conteúdo interno do popover (formulário ⇄ categorias). */
-function Slide({
-  view,
-  className,
-  onExitComplete,
-  children,
-}: {
-  view: 'form' | 'categories'
-  className?: string
-  onExitComplete?: () => void
-  children: ReactNode
-}) {
-  const dir = view === 'categories' ? 1 : -1
-  return (
-    <AnimatePresence mode="wait" initial={false} custom={dir} onExitComplete={onExitComplete}>
-      <motion.div
-        key={view}
-        custom={dir}
-        variants={slideVariants}
-        initial="enter"
-        animate="center"
-        exit="exit"
-        transition={{ duration: 0.09, ease: 'easeOut' }}
-        className={className}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
   )
 }

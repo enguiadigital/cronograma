@@ -5,14 +5,16 @@ import {
   CalendarRange,
   ChartPie,
   ChevronDown,
-  Clock,
-  Copy,
+  Info,
+  Layers,
   MapPin,
-  MousePointerClick,
   Plus,
   Printer,
   Settings,
+  Sparkles,
+  Star,
   Tags,
+  Users,
   Video,
 } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
@@ -43,6 +45,7 @@ export function Landing({ onCreate, themeMenu }: Props & { themeMenu: ReactNode 
       <main>
         <Hero onCreate={onCreate} />
         <Features />
+        <VersionsShowcase />
         <FinalCta onCreate={onCreate} />
       </main>
       <footer className="px-6 py-10 text-center text-sm text-(--theme-text-500)">
@@ -88,7 +91,8 @@ function Hero({ onCreate }: Props) {
         <span className="text-(--theme-text-500)">e uma semana que funciona de verdade.</span>
       </h1>
       <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-(--theme-text-600)">
-        Monte o cronograma semanal da sua equipe e acompanhe todos horários na agenda. Faça agendamentos de atendimentos e reuniões e mantenha todos alinhados durante a semana.
+        Monte o cronograma semanal da sua equipe e acompanhe todos horários na agenda. Faça agendamentos de atendimentos
+        e reuniões e mantenha todos alinhados durante a semana.
       </p>
       <div className="mt-9 flex flex-col items-center gap-3">
         <CreateButton className="btn-primary" onClick={onCreate} />
@@ -269,14 +273,14 @@ const rowMinutes = (row: number) => PREVIEW_START + row * STEP
 /** Linhas da grade: o início de cada meia hora. */
 const PREVIEW_ROWS = Array.from({ length: (PREVIEW_END - PREVIEW_START) / STEP }, (_, i) => rowMinutes(i))
 
-/** Sombra dos painéis brancos do app (grade e Resumo). */
+/** Sombra dos painéis brancos do app (grade e "Mais detalhes"). */
 const panelShadow = 'shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
 
 /**
  * Prévia do app, com a mesma estrutura e o mesmo visual dele: barra lateral (o logo, que abre a agenda, uma bolinha por
- * cronograma, o "+" e, embaixo, a engrenagem), título do cronograma no meio com o botão do Resumo à direita, a grade
- * (cabeçalho dos dias, horários, atividades e o rodapé com o total de cada dia) e o painel "Resumo". Clicar numa bolinha
- * troca o cronograma; o botão do relógio abre e fecha o Resumo (começa fechado); o logo mostra a agenda da semana (é por ela que a prévia começa).
+ * cronograma, o "+" e, embaixo, a engrenagem), título do cronograma no meio com o botão "Mais detalhes" à direita, a grade
+ * (cabeçalho dos dias, horários, atividades e o rodapé com o total de cada dia) e o painel "Mais detalhes". Clicar numa bolinha
+ * troca o cronograma; o botão de informação abre e fecha o painel (começa fechado); o logo mostra a agenda da semana (é por ela que a prévia começa).
  */
 function GridPreview() {
   const [view, setView] = useState<'grid' | 'agenda'>('agenda')
@@ -355,7 +359,7 @@ function GridPreview() {
           <AgendaPreview />
         ) : (
           <div className="flex min-w-0 flex-1 flex-col pr-3 pb-3">
-            {/* Header: nome do cronograma no meio e, à direita, o botão do Resumo. */}
+            {/* Header: nome do cronograma no meio e, à direita, o botão "Mais detalhes". */}
             <div className="-mr-3 grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
               <div />
               <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg">
@@ -365,8 +369,8 @@ function GridPreview() {
                 {/* (o painel só cabe em telas largas, como no app) */}
                 <button
                   type="button"
-                  title={summaryOpen ? 'Ocultar resumo' : 'Resumo'}
-                  aria-label="Resumo"
+                  title={summaryOpen ? 'Ocultar detalhes' : 'Mais detalhes'}
+                  aria-label="Mais detalhes"
                   aria-pressed={summaryOpen}
                   onClick={() => setSummaryOpen((open) => !open)}
                   className={cn(
@@ -374,7 +378,7 @@ function GridPreview() {
                     summaryOpen ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
                   )}
                 >
-                  <Clock size={18} />
+                  <Info size={18} />
                 </button>
               </div>
             </div>
@@ -480,7 +484,7 @@ function GridPreview() {
                 </div>
               </div>
 
-              {/* Painel "Resumo": abre e fecha animando a largura, como no app (só em telas largas). */}
+              {/* Painel "Mais detalhes": abre e fecha animando a largura, como no app (só em telas largas). */}
               <AnimatePresence initial={false}>
                 {summaryOpen && (
                   <motion.div
@@ -492,15 +496,20 @@ function GridPreview() {
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
                   >
                     <aside
-                      aria-label="Resumo"
+                      aria-label="Mais detalhes"
                       className={cn(
                         'theme-neutral flex w-80 shrink-0 flex-col rounded-xl bg-(--theme-bg)',
                         panelShadow,
                       )}
                     >
-                      <h3 className="border-b border-(--theme-border-strong) py-2 text-center text-sm font-semibold text-(--theme-text-700)">
-                        Resumo
-                      </h3>
+                      {/* As abas do app ("Detalhes" aberta; "Versões" só de enfeite na prévia). */}
+                      <div className="flex border-b border-(--theme-border-strong) text-center text-sm font-semibold">
+                        <span className="relative flex-1 py-2 text-(--theme-text-900)">
+                          Detalhes
+                          <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-(--theme-accent)" />
+                        </span>
+                        <span className="flex-1 py-2 text-(--theme-text-500)">Versões</span>
+                      </div>
                       <div className="p-4">
                         <dl className="mb-4 grid grid-cols-2 gap-3 border-b border-(--theme-border) pb-4">
                           <div>
@@ -709,49 +718,49 @@ function PreviewChip({ icon, children }: { icon?: ReactNode; children: ReactNode
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   {
-    icon: <MousePointerClick size={20} />,
-    title: 'Clique e arraste para criar',
-    text: 'Marque o horário direto na grade, inclusive em vários dias de uma vez. Mova e estique as atividades arrastando.',
+    icon: <CalendarRange size={20} />,
+    title: 'Monte a escala em minutos',
+    text: 'Marque os horários de cada pessoa direto na semana e repita a mesma rotina nos outros dias.',
   },
   {
     icon: <CalendarDays size={20} />,
-    title: 'Agenda com os horários livres',
-    text: 'Veja, dia a dia, os horários de todos os cronogramas numa só lista, de hoje, da semana ou do período que quiser. Filtre por pessoa, categoria, livres ou agendados.',
+    title: 'Saiba quem está livre',
+    text: 'Os horários livres de toda a equipe numa só agenda, dia a dia. Encontre um horário sem trocar mensagens.',
   },
   {
     icon: <CalendarCheck size={20} />,
-    title: 'Agende em segundos',
-    text: 'Clique num horário livre e dê um título, uma descrição e o local ou o link da chamada. Mudanças no cronograma não mexem no que já foi agendado.',
+    title: 'Agende atendimentos e reuniões',
+    text: 'Reserve um horário livre com o assunto e o local ou o link da chamada. Todo mundo sabe onde e quando.',
   },
   {
     icon: <CalendarPlus size={20} />,
-    title: 'Agendamentos fora da grade',
-    text: 'Precisa de um horário que não está no cronograma? Crie um agendamento avulso com a data e a hora que quiser.',
+    title: 'Encaixes de última hora',
+    text: 'Surgiu um compromisso fora da rotina? Agende na data e no horário que precisar.',
+  },
+  {
+    icon: <Users size={20} />,
+    title: 'Um cronograma para cada pessoa',
+    text: 'Cada pessoa ou equipe com os seus dias e horários, e todos reunidos na mesma agenda.',
   },
   {
     icon: <Tags size={20} />,
-    title: 'Categorias com cores',
-    text: 'Reuniões, atendimento, almoço: cada tipo de atividade com a sua cor, para entender a semana num olhar.',
+    title: 'A semana fácil de entender',
+    text: 'Atendimento, reunião, almoço: cada tipo de atividade com a sua cor, para ler a rotina num olhar.',
   },
   {
     icon: <ChartPie size={20} />,
-    title: 'Resumo das horas',
-    text: 'Veja quantas horas cada categoria ocupa na semana e o total de cada dia.',
-  },
-  {
-    icon: <CalendarRange size={20} />,
-    title: 'Um cronograma por pessoa ou equipe',
-    text: 'Crie quantos cronogramas precisar, cada um com os seus dias e horários, e troque entre eles num clique.',
-  },
-  {
-    icon: <Copy size={20} />,
-    title: 'Copiar, colar e desfazer',
-    text: 'Selecione várias atividades, copie para outro dia e desfaça qualquer mudança com Ctrl+Z.',
+    title: 'Horas bem distribuídas',
+    text: 'Veja quanto tempo cada pessoa dedica a atendimentos, reuniões e intervalos ao longo da semana.',
   },
   {
     icon: <Printer size={20} />,
-    title: 'Imprima ou leve no celular',
-    text: 'Imprima a semana para o mural ou use pelo celular, com a agenda e os cronogramas a um toque.',
+    title: 'No mural ou no celular',
+    text: 'Imprima a semana para deixar à vista de todos ou consulte a agenda pelo celular.',
+  },
+  {
+    icon: <Sparkles size={20} />,
+    title: 'Grátis e sem cadastro',
+    text: 'Abra e comece a usar. Seus cronogramas ficam salvos no seu navegador.',
   },
 ]
 
@@ -778,6 +787,113 @@ function Features() {
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+/** Versões de exemplo da prévia: nome, atividades e horas. */
+const SHOWCASE_VERSIONS = [
+  { id: 'atual', name: 'Escala atual', stats: '24 atividades · 32h' },
+  { id: 'ferias', name: 'Férias de julho', stats: '18 atividades · 24h' },
+  { id: 'novo', name: 'Novo horário de atendimento', stats: '26 atividades · 35h' },
+]
+
+/**
+ * Seção das versões do cronograma: texto e, ao lado, uma prévia da aba "Versões" do app. Clicar numa
+ * versão da prévia faz dela a principal (estrela) e muda o que a "agenda" de exemplo mostra.
+ */
+function VersionsShowcase() {
+  const [mainId, setMainId] = useState(SHOWCASE_VERSIONS[0].id)
+  const main = SHOWCASE_VERSIONS.find((v) => v.id === mainId)!
+  return (
+    <section className="mx-auto max-w-6xl px-6 py-20">
+      <div className="grid items-center gap-12 lg:grid-cols-2">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-medium text-(--theme-text-700) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]">
+            <Layers size={15} className="text-(--theme-icon)" /> Versões
+          </span>
+          <h2 className="mt-4 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+            Faça mudanças sem afetar a agenda
+          </h2>
+          <p className="mt-4 text-lg text-pretty text-(--theme-text-600)">
+            Planeje a próxima escala enquanto a atual continua valendo. Crie versões para editar à vontade e, quando
+            estiver tudo certo, escolha qual será a principal.
+          </p>
+        </div>
+
+        {/* Prévia da aba "Versões", no mesmo card do painel "Mais detalhes" do app. */}
+        <div className="theme-neutral mx-auto w-full max-w-md">
+          <div className={cn('rounded-2xl bg-(--theme-bg) p-2', panelShadow)}>
+            <h3 className="border-b border-(--theme-border-strong) py-2 text-center text-sm font-semibold text-(--theme-text-900)">
+              Versões
+            </h3>
+            <ul className="space-y-1 p-2 pt-3">
+              {SHOWCASE_VERSIONS.map((v) => {
+                const isMain = v.id === mainId
+                return (
+                  <li key={v.id}>
+                    <button
+                      type="button"
+                      onClick={() => setMainId(v.id)}
+                      aria-pressed={isMain}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
+                        isMain ? 'bg-(--theme-accent)/10' : 'hover:bg-slate-100',
+                      )}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-sm font-medium text-(--theme-text-900)">{v.name}</span>
+                          <AnimatePresence initial={false}>
+                            {isMain && (
+                              <motion.span
+                                key="star"
+                                initial={{ scale: 0, rotate: -45 }}
+                                animate={{ scale: 1, rotate: 0 }}
+                                exit={{ scale: 0 }}
+                                transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+                                className="shrink-0 text-(--theme-accent)"
+                              >
+                                <Star size={14} aria-hidden className="fill-current" />
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
+                        </span>
+                        <span className="block truncate text-xs text-(--theme-text-500)">{v.stats}</span>
+                      </span>
+                      {!isMain && (
+                        <span className="hidden shrink-0 text-xs font-medium text-(--theme-text-500) sm:inline">
+                          Usar na agenda
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="m-2 mt-1 flex items-center justify-center gap-1.5 rounded-full border border-dashed border-(--theme-border-strong) py-2 text-sm font-medium text-(--theme-text-600)">
+              <Plus size={15} /> Nova versão
+            </div>
+          </div>
+          {/* O que a agenda usa: muda junto com a principal. */}
+          <p className="mt-4 flex items-center justify-center gap-2 text-sm text-(--theme-text-600)">
+            <CalendarCheck size={16} className="text-(--theme-icon)" />
+            Na agenda agora:
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={main.id}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.15 }}
+                className="font-semibold text-(--theme-text-900)"
+              >
+                {main.name}
+              </motion.span>
+            </AnimatePresence>
+          </p>
+        </div>
+      </div>
     </section>
   )
 }

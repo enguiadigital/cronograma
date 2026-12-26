@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
-import { Check, Palette, Settings } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Palette, Tags } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
 import { THEME_COLORS, tailwindShade } from '../lib/palette'
 import { ActionMenu } from './ActionMenu'
 import type { MenuEntry } from './ActionMenu'
@@ -11,18 +11,41 @@ import { TooltipButton } from './Tooltip'
  * Logo do app (nas cores do tema), no canto superior esquerdo. Clique (ou botão direito) abre o menu com os
  * temas: "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ no atual). O tema vale para o app todo.
  * `variant="button"`: botão "Tema" com ícone (ex.: no header da landing page), menu abrindo abaixo.
- * `variant="gear"`: engrenagem (ex.: no fim da barra lateral), menu abrindo à direita.
+ * Com `onManageCategories`, o menu do logo (celular) também ganha "Gerenciar categorias", no fim (abre o modal
+ * "Configurações" na seção Categorias).
  */
 export function ThemeMenu({
   value,
   onChange,
   variant = 'square',
+  onManageCategories,
 }: {
   value: string | undefined
   onChange: (theme: string | undefined) => void
-  variant?: 'square' | 'button' | 'gear'
+  variant?: 'square' | 'button'
+  /** Abre o modal "Configurações" na seção Categorias. */
+  onManageCategories?: () => void
 }) {
   const [open, setOpen] = useState(false)
+  /** "Gerenciar categorias" leva o foco para o modal: ao fechar, o menu não devolve o foco ao botão. */
+  const toModalRef = useRef(false)
+  const finalFocus = useCallback(() => {
+    const keep = !toModalRef.current
+    toModalRef.current = false
+    return keep
+  }, [])
+  const categoriesItem: MenuEntry[] = onManageCategories
+    ? [
+        {
+          label: 'Gerenciar categorias',
+          icon: <Tags size={15} />,
+          onSelect: () => {
+            toModalRef.current = true
+            onManageCategories()
+          },
+        },
+      ]
+    : []
   const items: MenuEntry[] = [{ key: undefined, name: 'Padrão' }, ...THEME_COLORS].map((theme) => ({
     label: theme.name,
     icon: (
@@ -47,25 +70,14 @@ export function ThemeMenu({
     )
   }
 
-  if (variant === 'gear') {
-    return (
-      <ActionMenu open={open} onOpenChange={setOpen} heading="Tema" items={items}>
-        <TooltipButton
-          render={<Menu.Trigger />}
-          content="Configurações"
-          side="right"
-          tooltipDisabled={open}
-          aria-label="Configurações"
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-(--theme-text-500) outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) data-popup-open:bg-white data-popup-open:text-(--theme-icon) print:hidden"
-        >
-          <Settings size={18} />
-        </TooltipButton>
-      </ActionMenu>
-    )
-  }
-
   return (
-    <ActionMenu open={open} onOpenChange={setOpen} heading="Tema" items={items}>
+    <ActionMenu
+      open={open}
+      onOpenChange={setOpen}
+      heading="Tema"
+      items={onManageCategories ? [...items, 'separator', ...categoriesItem] : items}
+      finalFocus={finalFocus}
+    >
       <TooltipButton
         render={<Menu.Trigger />}
         content="Tema"

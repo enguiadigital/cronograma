@@ -2,14 +2,10 @@ import { Drawer } from '@base-ui/react/drawer'
 import type { ReactNode } from 'react'
 import { drawerBackdropClass, drawerHandleClass, drawerPopupClass, drawerViewportClass } from './drawerStyles'
 
-type Props = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  children: ReactNode
-}
+type Props = { open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode }
 
 /**
- * "Resumo" em telas menores: painel que sobe de baixo (Drawer do Base UI). Fecha arrastando para baixo,
+ * "Mais detalhes" em telas menores: painel que sobe de baixo (Drawer do Base UI). Fecha arrastando para baixo,
  * com Esc ou tocando fora (sem botão de fechar).
  */
 export function SummaryDrawer({ open, onOpenChange, children }: Props) {
@@ -26,7 +22,9 @@ export function SummaryDrawer({ open, onOpenChange, children }: Props) {
             {/* Alça: indica que dá para arrastar para baixo e fechar. */}
             <div aria-hidden className={drawerHandleClass} />
             <Drawer.Content className="mx-auto min-h-0 w-full max-w-lg flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-6">
-              <Drawer.Title className="mb-4 text-base font-semibold text-(--theme-text-900)">Resumo</Drawer.Title>
+              <Drawer.Title className="mb-4 text-base font-semibold text-(--theme-text-900)">
+                Mais detalhes
+              </Drawer.Title>
               {children}
             </Drawer.Content>
           </Drawer.Popup>

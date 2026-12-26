@@ -9,6 +9,7 @@ import { parseAppData } from './validation'
 const activity = (id: string, day: Activity['day'], start: number, end: number, scheduleId = 't1'): Activity => ({
   id,
   scheduleId,
+  versionId: 'v',
   categoryId: 'atendimento',
   day,
   startMinutes: start,
@@ -44,7 +45,7 @@ describe('fitsGrid / validateActivity com grade', () => {
   })
 
   it('mensagens usam o período configurado', () => {
-    const base = { scheduleId: 't1' }
+    const base = { scheduleId: 't1', versionId: 'v' }
     expect(validateActivity([], { ...base, day: 5, startMinutes: 480, endMinutes: 540 }, undefined, weekdays7to12)).toMatch(/Sábado/)
     expect(validateActivity([], { ...base, day: 0, startMinutes: 690, endMinutes: 750 }, undefined, weekdays7to12)).toMatch(
       /07:00 e 12:00/,
@@ -58,8 +59,8 @@ describe('applyScheduleGrid', () => {
     const data = {
       ...createDefaultData(),
       schedules: [
-        { id: 't1', name: 'Ana', grid: defaultGrid() },
-        { id: 't2', name: 'Bruno', grid: defaultGrid() },
+        { id: 't1', name: 'Ana', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
+        { id: 't2', name: 'Bruno', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
       ],
       activities: [
         activity('in', 0, 480, 540),
@@ -73,7 +74,7 @@ describe('applyScheduleGrid', () => {
     expect(activitiesOutsideGrid(own, grid).map((a) => a.id)).toEqual(['sab', 'tarde'])
     const out = applyScheduleGrid(data, 't1', grid)
     expect(out.activities.map((a) => a.id)).toEqual(['in', 'outra'])
-    expect(out.schedules[0]).toEqual({ id: 't1', name: 'Ana', grid: { days: [0, 1, 2, 3, 4], startMinutes: 420, endMinutes: 720 } })
+    expect(out.schedules[0]).toMatchObject({ id: 't1', name: 'Ana', grid: { days: [0, 1, 2, 3, 4], startMinutes: 420, endMinutes: 720 } })
     expect(out.schedules[1]).toEqual(data.schedules[1])
   })
 })

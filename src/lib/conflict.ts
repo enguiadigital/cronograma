@@ -11,9 +11,9 @@ export function rangesOverlap(a: Range, b: Range): boolean {
   return a.startMinutes < b.endMinutes && b.startMinutes < a.endMinutes
 }
 
-type ActivityCandidate = TimeRange & { scheduleId: string }
+type ActivityCandidate = TimeRange & { scheduleId: string; versionId: string }
 
-/** Atividades do mesmo cronograma e do mesmo dia que conflitam com o candidato. */
+/** Atividades do mesmo cronograma, da mesma versão e do mesmo dia que conflitam com o candidato. */
 export function findConflicts(
   activities: readonly Activity[],
   candidate: ActivityCandidate,
@@ -23,6 +23,7 @@ export function findConflicts(
     (a) =>
       a.id !== ignoreId &&
       a.scheduleId === candidate.scheduleId &&
+      a.versionId === candidate.versionId &&
       a.day === candidate.day &&
       rangesOverlap(a, candidate),
   )

@@ -12,7 +12,7 @@ import { TooltipButton } from './Tooltip'
 
 type Props = {
   schedules: Schedule[]
-  /** Atividades do cronograma (para mostrar quantas e quantas horas cada cronograma tem). */
+  /** Atividades da versão principal de cada cronograma (para mostrar quantas e quantas horas cada um tem). */
   activities: Activity[]
   /** Cronograma aberto por último (destacado na lista). */
   selectedId: string | null

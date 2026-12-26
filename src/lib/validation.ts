@@ -1,4 +1,13 @@
-import type { DayIndex, AppData, GridSettings, Activity, Appointment, Category, Schedule } from '../types'
+import type {
+  DayIndex,
+  AppData,
+  GridSettings,
+  Activity,
+  Appointment,
+  Category,
+  Schedule,
+  ScheduleVersion,
+} from '../types'
 import { normalizeHex } from './color'
 import { isISODate } from './dates'
 import { findConflicts, isWithinBounds } from './conflict'
@@ -26,7 +35,7 @@ export function parseAppData(raw: unknown): AppData {
       throw new Error(`Cronograma #${i + 1} inválido (precisa de "id", "name" e "grid").`)
     }
     try {
-      return { id: a.id, name: a.name, grid: parseGrid(a.grid) }
+      return { id: a.id, name: a.name, grid: parseGrid(a.grid), ...parseVersions(a.id, a.versions, a.mainVersionId) }
     } catch (error) {
       throw new Error(`Cronograma "${a.name}": ${(error as Error).message}`)
     }
@@ -42,15 +51,20 @@ export function parseAppData(raw: unknown): AppData {
 
   assertUniqueIds(schedules, 'cronogramas')
   assertUniqueIds(categories, 'categorias')
-  const gridBySchedule = new Map(schedules.map((a) => [a.id, a.grid]))
+  const scheduleById = new Map(schedules.map((a) => [a.id, a]))
   const categoryIds = new Set(categories.map((c) => c.id))
 
   const activities: Activity[] = []
   asArray(input.activities, 'activities').forEach((a, i) => {
     const label = `Atividade #${i + 1}`
     if (!isObject(a) || !nonEmptyString(a.id)) throw new Error(`${label} inválida.`)
-    const grid = typeof a.scheduleId === 'string' ? gridBySchedule.get(a.scheduleId) : undefined
-    if (typeof a.scheduleId !== 'string' || !grid) throw new Error(`${label}: cronograma inexistente.`)
+    const schedule = typeof a.scheduleId === 'string' ? scheduleById.get(a.scheduleId) : undefined
+    if (typeof a.scheduleId !== 'string' || !schedule) throw new Error(`${label}: cronograma inexistente.`)
+    const grid = schedule.grid
+    // Sem versão (dados de antes das versões): fica na principal.
+    const versionId = a.versionId === undefined ? schedule.mainVersionId : a.versionId
+    if (typeof versionId !== 'string' || !schedule.versions.some((v) => v.id === versionId))
+      throw new Error(`${label}: versão inexistente.`)
     if (typeof a.categoryId !== 'string' || !categoryIds.has(a.categoryId))
       throw new Error(`${label}: categoria inexistente.`)
     if (!isDayIndex(a.day)) throw new Error(`${label}: dia inválido (use 0 = segunda … 6 = domingo).`)
@@ -67,6 +81,7 @@ export function parseAppData(raw: unknown): AppData {
     const activity: Activity = {
       id: a.id,
       scheduleId: a.scheduleId,
+      versionId,
       categoryId: a.categoryId,
       day: a.day,
       startMinutes: a.startMinutes,
@@ -180,6 +195,31 @@ function parseAppointments(
   })
   assertUniqueIds(appointments, 'agendamentos')
   return appointments
+}
+
+/**
+ * Versões do cronograma e a principal. Dados de antes das versões (sem o campo) ganham uma só, "Versão 1", que fica
+ * como principal (as atividades sem versão vão para ela).
+ */
+function parseVersions(
+  scheduleId: string,
+  value: unknown,
+  mainVersionId: unknown,
+): Pick<Schedule, 'versions' | 'mainVersionId'> {
+  if (value === undefined) {
+    const id = `${scheduleId}:v1`
+    return { versions: [{ id, name: 'Versão 1' }], mainVersionId: id }
+  }
+  const versions: ScheduleVersion[] = asArray(value, 'versions').map((v, i) => {
+    if (!isObject(v) || !nonEmptyString(v.id) || !nonEmptyString(v.name)) {
+      throw new Error(`versão #${i + 1} inválida (precisa de "id" e "name").`)
+    }
+    return { id: v.id, name: v.name }
+  })
+  if (versions.length === 0) throw new Error('precisa de pelo menos uma versão.')
+  assertUniqueIds(versions, 'versões')
+  const main = versions.find((v) => v.id === mainVersionId) ?? versions[0]
+  return { versions, mainVersionId: main.id }
 }
 
 /** Grade (dias e período), obrigatória. */

@@ -1,13 +1,29 @@
 export type DayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 // 0 = segunda ... 5 = sábado, 6 = domingo
 
-/** Cronograma, com a própria grade (dias e período em que as atividades dele podem ficar). */
-export type Schedule = { id: string; name: string; grid: GridSettings }
+/**
+ * Cronograma, com a própria grade (dias e período em que as atividades dele podem ficar) e as versões dele: cada versão
+ * é um conjunto de atividades na mesma grade. A principal (`mainVersionId`) é a que vale na agenda.
+ */
+export type Schedule = {
+  id: string
+  name: string
+  grid: GridSettings
+  /** Versões, em ordem de criação (pelo menos uma). */
+  versions: ScheduleVersion[]
+  /** Versão usada na agenda. */
+  mainVersionId: string
+}
+
+/** Versão de um cronograma (as atividades dela apontam para ela por `versionId`). */
+export type ScheduleVersion = { id: string; name: string }
 
 export type Category = { id: string; name: string; color: string }
 
 export type Activity = {
   id: string
   scheduleId: string
+  /** Versão do cronograma a que a atividade pertence. */
+  versionId: string
   categoryId: string
   day: DayIndex
   startMinutes: number // minutos desde 00:00, ex.: 480 = 08:00

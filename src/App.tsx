@@ -1,4 +1,4 @@
-import { ChevronLeft, ClipboardPaste, Clock, Copy, Pencil, Plus, Printer, Scissors, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ClipboardPaste, Copy, Info, Settings, Star, Pencil, Plus, Printer, Scissors, Trash2, X } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { TooltipButton } from './components/Tooltip'
 import { ActionMenu } from './components/ActionMenu'
@@ -6,7 +6,8 @@ import { useConfirm } from './hooks/useConfirm'
 import type { MenuEntry } from './components/ActionMenu'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Summary } from './components/Summary'
+import { ScheduleDetails } from './components/ScheduleDetails'
+import type { DetailsTab } from './components/ScheduleDetails'
 import { Legend } from './components/Legend'
 import { ScheduleGrid } from './components/ScheduleGrid'
 import type { CellLocator } from './components/ScheduleGrid'
@@ -19,7 +20,8 @@ import { Landing } from './landing/Landing'
 import { NewSchedulePage } from './components/NewSchedulePage'
 import { SMALL_SCREEN } from './components/drawerStyles'
 import { ScheduleEditDialog } from './components/ScheduleEditDialog'
-import { AppointmentPanel } from './components/AppointmentPanel'
+import { SettingsDialog } from './components/SettingsDialog'
+import type { SettingsSection } from './components/SettingsDialog'
 import { AppointmentPopover } from './components/AppointmentPopover'
 import type { AppointmentValues } from './hooks/useAppointmentForm'
 import { AgendaPage } from './components/AgendaPage'
@@ -51,7 +53,17 @@ import { slotKey, slotSnapshot } from './lib/agenda'
 import type { DatedSlot } from './lib/agenda'
 import { nextCategoryColor } from './lib/palette'
 import { DAYS, DEFAULT_GRID, STEP, formatRange } from './lib/time'
-import type { Activity, AppData, Appointment, Category, DayIndex, GridSettings, Schedule, TimeRange } from './types'
+import type {
+  Activity,
+  AppData,
+  Appointment,
+  Category,
+  DayIndex,
+  GridSettings,
+  Schedule,
+  ScheduleVersion,
+  TimeRange,
+} from './types'
 
 /** Popover de atividade aberto: criando (com chave estável e intervalo atual) ou editando. */
 type EditorState =
@@ -74,7 +86,7 @@ type EditorState =
 type Toast = { id: number; message: string; tone: 'info' | 'error' }
 
 /**
- * Painel "Resumo", à direita da grade (só em telas grandes; nas menores é um drawer). Card igual ao da
+ * Painel "Mais detalhes", à direita da grade (só em telas grandes; nas menores é um drawer). Card igual ao da
  * grade: branco e neutro, sem borda, canto superior esquerdo arredondado, sombra bem sutil e colado nas bordas
  * direita e de baixo da tela.
  */
@@ -215,13 +227,26 @@ export default function App() {
   // Popover de agendamento: de um horário da agenda (`slot`) ou avulso novo (`slot: null`).
   const [slotDialog, setSlotDialog] = useState<{ key: string; slot: DatedSlot | null } | null>(null)
   // O popover só cuida dos horários da lista e, em telas menores, do avulso novo (no computador, ele abre no painel).
-  const slotPresence = usePresence(slotDialog && (slotDialog.slot || compactSummary) ? slotDialog : null)
+  const slotPresence = usePresence(slotDialog)
 
   // Se o cronograma preferido não existe mais (excluído ou desfeito), cai no primeiro.
   const schedule = data.schedules.find((a) => a.id === preferredScheduleId) ?? data.schedules[0] ?? null
   const scheduleId = schedule?.id ?? null
   /** Grade (dias e período) do cronograma aberto. */
   const grid = schedule?.grid ?? DEFAULT_GRID
+  /**
+   * Versão aberta na grade, por cronograma (não fica salva: ao abrir o app, cada cronograma mostra a principal). Se a
+   * escolhida não existe mais (excluída ou desfeita), vale a principal.
+   */
+  const [openVersions, setOpenVersions] = useState<Record<string, string>>({})
+  const version = schedule
+    ? (schedule.versions.find((v) => v.id === openVersions[schedule.id]) ??
+      schedule.versions.find((v) => v.id === schedule.mainVersionId) ??
+      schedule.versions[0])
+    : null
+  const versionId = version?.id ?? null
+  /** Aba aberta em "Mais detalhes". */
+  const [detailsTab, setDetailsTab] = useState<DetailsTab>('details')
 
   useEffect(() => {
     if (loaded) saveSelectedScheduleId(scheduleId)
@@ -238,11 +263,20 @@ export default function App() {
     else delete html.dataset.theme
     saveTheme(theme)
   }, [theme])
-  const themeMenu = <ThemeMenu value={theme} onChange={setTheme} />
+  /** Modal "Gerenciar categorias" aberto (pela engrenagem; no celular, pelo menu do logo). */
+  /**
+   * Modal "Configurações" aberto, na seção dada: pela engrenagem (Tema), pelo botão de etiquetas do popover da atividade
+   * e, no celular, pelo menu do logo (Categorias).
+   */
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null)
+  const settingsPresence = usePresence(settingsSection)
+  const themeMenu = (
+    <ThemeMenu value={theme} onChange={setTheme} onManageCategories={() => setSettingsSection('categories')} />
+  )
 
   const scheduleActivities = useMemo(
-    () => data.activities.filter((a) => a.scheduleId === scheduleId),
-    [data.activities, scheduleId],
+    () => data.activities.filter((a) => a.scheduleId === scheduleId && a.versionId === versionId),
+    [data.activities, scheduleId, versionId],
   )
   const categoryMap = useMemo(() => new Map(data.categories.map((c) => [c.id, c])), [data.categories])
   const activityCounts = useMemo(() => {
@@ -269,8 +303,8 @@ export default function App() {
    */
   const confirmOverwrite = useCallback(
     async (ranges: TimeRange[], keepIds: ReadonlySet<string> = new Set()): Promise<boolean> => {
-      if (!scheduleId) return false
-      const { effects } = ops.overwriteRanges(data.activities, scheduleId, ranges, keepIds)
+      if (!scheduleId || !versionId) return false
+      const { effects } = ops.overwriteRanges(data.activities, scheduleId, versionId, ranges, keepIds)
       if (effects.length === 0) return true
       const manyDays = new Set(effects.map((e) => e.activity.day)).size > 1
       return confirm({
@@ -301,13 +335,15 @@ export default function App() {
         confirmLabel: 'Aplicar mesmo assim',
       })
     },
-    [scheduleId, data.activities, categoryMap, confirm],
+    [scheduleId, versionId, data.activities, categoryMap, confirm],
   )
   /** Receita que abre espaço para `ranges` (ver `confirmOverwrite`), para compor com a alteração num passo de desfazer. */
   const clearRanges =
     (ranges: TimeRange[], keepIds: ReadonlySet<string> = new Set()) =>
     (d: AppData): AppData =>
-      scheduleId ? { ...d, activities: ops.overwriteRanges(d.activities, scheduleId, ranges, keepIds).activities } : d
+      scheduleId && versionId
+        ? { ...d, activities: ops.overwriteRanges(d.activities, scheduleId, versionId, ranges, keepIds).activities }
+        : d
 
   /**
    * Clique ou arraste numa área vazia: já abre o popover de criação com a área (no celular, o drawer). A área fica
@@ -559,7 +595,7 @@ export default function App() {
   }
 
   const saveActivity = async (values: ActivityFormValues) => {
-    if (!scheduleId) return
+    if (!scheduleId || !versionId) return
     // Conflito com outras atividades (em qualquer dia escolhido): pergunta antes e, aplicando, abre espaço para a nova.
     const ranges = (values.days ?? [values.day]).map((day) => ({
       day,
@@ -574,6 +610,7 @@ export default function App() {
       const created: Activity[] = values.days.map((day) => ({
         id: createId(),
         scheduleId,
+        versionId,
         categoryId: values.categoryId,
         day,
         startMinutes: values.startMinutes,
@@ -594,6 +631,7 @@ export default function App() {
       const updated: Activity = {
         id: editingActivity.id,
         scheduleId: editingActivity.scheduleId,
+        versionId: editingActivity.versionId,
         categoryId: values.categoryId,
         day: values.day,
         startMinutes: values.startMinutes,
@@ -619,6 +657,7 @@ export default function App() {
     const activity: Activity = {
       id: editingActivity?.id ?? createId(),
       scheduleId,
+      versionId,
       categoryId: values.categoryId,
       day: values.day,
       startMinutes: values.startMinutes,
@@ -630,7 +669,7 @@ export default function App() {
     setEditor(null)
   }
 
-  /** Categorias editadas dentro do popover da atividade (tela "Categorias"): um passo de desfazer. */
+  /** Categorias salvas no modal "Configurações" (seção Categorias): um passo de desfazer. */
   const saveCategories = (categories: Category[]) => {
     // (atividades de categorias excluídas saem junto; o popover avisou antes de excluir uma categoria em uso)
     apply((d) => ops.replaceCategories(d, categories))
@@ -662,7 +701,14 @@ export default function App() {
 
   /** Cria o cronograma escolhido na tela "Novo cronograma" (nome e grade) e abre a página dele. */
   const createSchedule = ({ name, grid }: { name: string; grid: GridSettings }) => {
-    const newSchedule: Schedule = { id: createId(), name: uniqueName(name), grid }
+    const firstVersion = { id: createId(), name: 'Versão 1' }
+    const newSchedule: Schedule = {
+      id: createId(),
+      name: uniqueName(name),
+      grid,
+      versions: [firstVersion],
+      mainVersionId: firstVersion.id,
+    }
     apply((d) => ops.upsertSchedule(d, newSchedule))
     selectSchedule(newSchedule.id)
     if (mobile) openMobileSchedule()
@@ -688,6 +734,9 @@ export default function App() {
       id: createId(),
       name: uniqueName(`${source.name} (cópia)`, (n) => `${source.name} (cópia ${n})`),
       grid: { ...source.grid, days: [...source.grid.days] },
+      // (as versões vêm de `ops.duplicateSchedule`, com outros ids)
+      versions: [],
+      mainVersionId: '',
     }
     apply((d) => ops.duplicateSchedule(ops.upsertSchedule(d, copy), source.id, copy.id))
     selectSchedule(copy.id)
@@ -707,6 +756,62 @@ export default function App() {
     notify('Cronograma excluído.')
     // Celular: excluído o cronograma aberto, volta para a lista.
     if (mobile && mobileView === 'schedule' && schedule.id === scheduleId) backToMobileHome()
+  }
+
+  /* ---------- Versões ---------- */
+
+  /** Abre a versão do cronograma aberto na grade (a seleção e o popover são da versão anterior: fecham). */
+  const openVersion = (id: string) => {
+    if (!schedule) return
+    setOpenVersions((open) => ({ ...open, [schedule.id]: id }))
+    selectOnly([])
+    setEditor(null)
+  }
+
+  /** Nova versão: cópia das atividades da versão aberta, chamada "Versão N"; abre na grade (não vira a principal). */
+  const createVersion = () => {
+    if (!schedule || !version) return
+    const names = new Set(schedule.versions.map((v) => v.name))
+    let n = schedule.versions.length + 1
+    while (names.has(`Versão ${n}`)) n++
+    const created: ScheduleVersion = { id: createId(), name: `Versão ${n}` }
+    apply((d) => ops.addVersion(d, schedule.id, created, version.id))
+    openVersion(created.id)
+    notify(`“${created.name}” criada como cópia de “${version.name}”.`)
+  }
+
+  const renameVersion = (id: string, name: string) => {
+    if (!schedule) return
+    apply((d) => ops.renameVersion(d, schedule.id, id, name))
+  }
+
+  const setMainVersion = (id: string) => {
+    if (!schedule) return
+    apply((d) => ops.setMainVersion(d, schedule.id, id))
+    const name = schedule.versions.find((v) => v.id === id)?.name
+    notify(`“${name}” agora é a versão principal: a agenda passa a usar ela.`)
+  }
+
+  /** Exclui a versão (não a principal) e as atividades dela, depois de confirmar. */
+  const removeVersion = async (target: ScheduleVersion) => {
+    if (!schedule || target.id === schedule.mainVersionId) return
+    const count = data.activities.filter((a) => a.scheduleId === schedule.id && a.versionId === target.id).length
+    const ok = await confirm({
+      title: 'Excluir versão?',
+      message: `A versão “${target.name}”${count ? ` e suas ${count} atividade(s) serão excluídas` : ' será excluída'}.`,
+      confirmLabel: 'Excluir',
+      danger: true,
+    })
+    if (!ok) return
+    apply((d) => ops.removeVersion(d, schedule.id, target.id))
+    notify('Versão excluída.')
+  }
+
+  /** Abre "Mais detalhes" (painel ou, em telas menores, o drawer) na aba dada. */
+  const openDetails = (tab: DetailsTab) => {
+    setDetailsTab(tab)
+    if (compactSummary) setSummaryDrawerOpen(true)
+    else setSummaryOpen(true)
   }
 
   /* ---------- Agendas ---------- */
@@ -823,9 +928,13 @@ export default function App() {
         categories={data.categories}
         grid={grid}
         // Só a grade impede salvar; conflito com outras atividades vira um aviso (ao salvar, pergunta se aplica).
-        validate={(range) => (scheduleId ? validateActivity([], { ...range, scheduleId }, undefined, grid) : null)}
+        validate={(range) =>
+          scheduleId && versionId ? validateActivity([], { ...range, scheduleId, versionId }, undefined, grid) : null
+        }
         countConflicts={(range) =>
-          scheduleId ? findConflicts(scheduleActivities, { ...range, scheduleId }, editingActivity?.id).length : 0
+          scheduleId && versionId
+            ? findConflicts(scheduleActivities, { ...range, scheduleId, versionId }, editingActivity?.id).length
+            : 0
         }
         onSave={saveActivity}
         onDelete={editingActivity ? () => deleteActivity(editingActivity.id) : undefined}
@@ -835,8 +944,7 @@ export default function App() {
             editor.mode === 'edit' ? `[data-activity-id="${editor.activityId}"]` : '[data-activity-draft]',
           )
         }
-        onSaveCategories={saveCategories}
-        activities={data.activities}
+        onManageCategories={() => setSettingsSection('categories')}
         onCreateCategory={createCategory}
         selectCategoryId={categoryToSelect}
         pickedRange={editor.mode === 'create' ? editor.picked : undefined}
@@ -844,12 +952,28 @@ export default function App() {
       />
     )
 
-  /** À direita do nome do cronograma: liga/desliga o painel "Resumo" (ativo enquanto ele está aberto). */
+  /** "Mais detalhes" do cronograma aberto (painel ao lado da grade e drawer do celular). */
+  const detailsProps = schedule &&
+    versionId && {
+      schedule,
+      versionId,
+      activities: data.activities.filter((a) => a.scheduleId === schedule.id),
+      categories: data.categories,
+      tab: detailsTab,
+      onTabChange: setDetailsTab,
+      onOpenVersion: openVersion,
+      onCreateVersion: createVersion,
+      onRenameVersion: renameVersion,
+      onSetMainVersion: setMainVersion,
+      onRemoveVersion: (v: ScheduleVersion) => void removeVersion(v),
+    }
+
+  /** À direita do nome do cronograma: liga/desliga o painel "Mais detalhes" (ativo enquanto ele está aberto). */
   const toolbar = (
     <TooltipButton
-      content={summaryShown ? 'Ocultar resumo' : 'Resumo'}
+      content={summaryShown ? 'Ocultar detalhes' : 'Mais detalhes'}
       side="left"
-      aria-label="Resumo"
+      aria-label="Mais detalhes"
       aria-pressed={summaryShown}
       onClick={() => (compactSummary ? setSummaryDrawerOpen((open) => !open) : setSummaryOpen((open) => !open))}
       // Botão redondo; aberto, fica com o fundo branco e o ícone na cor do tema.
@@ -858,7 +982,7 @@ export default function App() {
         summaryShown ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
       )}
     >
-      <Clock size={18} />
+      <Info size={18} />
     </TooltipButton>
   )
 
@@ -895,7 +1019,7 @@ export default function App() {
    * do grupo vai para a célula sob o mouse; fora da grade, logo depois do grupo original.
    */
   const pasteActivities = async (at?: { day: DayIndex; startMinutes: number }) => {
-    if (!schedule) return
+    if (!schedule || !versionId) return
     if (clipboard.length === 0) {
       notify('Nada para colar. Selecione uma atividade e use Ctrl+C.', 'error')
       return
@@ -924,10 +1048,10 @@ export default function App() {
       // Valida contra as atividades existentes e as já colocadas nos outros dias em foco.
       const existing = [
         ...data.activities,
-        ...placements.map((p, i) => ({ ...source[i], ...p, scheduleId: schedule.id })),
+        ...placements.map((p, i) => ({ ...source[i], ...p, scheduleId: schedule.id, versionId })),
       ]
       // Com um destino, sobrepor outras atividades é permitido (pergunta abaixo); sem destino, procura um horário livre.
-      const placed = ops.placeGroup(existing, schedule.id, items, target, schedule.grid, target !== null)
+      const placed = ops.placeGroup(existing, schedule.id, versionId, items, target, schedule.grid, target !== null)
       if (!placed) {
         notify(
           !target
@@ -947,6 +1071,7 @@ export default function App() {
       ...placements[i],
       id: createId(),
       scheduleId: schedule.id,
+      versionId,
     }))
     const ranges = copies.map(({ day, startMinutes, endMinutes }) => ({ day, startMinutes, endMinutes }))
     if (!(await confirmOverwrite(ranges))) return
@@ -1123,7 +1248,7 @@ export default function App() {
           {mobile && mobileView === 'home' ? (
             <MobileHome
               schedules={data.schedules}
-              activities={data.activities}
+              activities={ops.mainActivities(data)}
               selectedId={scheduleId}
               onOpen={(id) => {
                 selectSchedule(id)
@@ -1150,13 +1275,25 @@ export default function App() {
                   scheduleActions={scheduleActions}
                   menuFinalFocus={scheduleMenuFinalFocus}
                   onReorder={reorderSchedules}
-                  themeMenu={<ThemeMenu value={theme} onChange={setTheme} variant="gear" />}
+                  themeMenu={
+                    // Engrenagem no fim da barra lateral: abre o modal "Configurações".
+                    <TooltipButton
+                      onClick={() => setSettingsSection('theme')}
+                      content="Configurações"
+                      side="right"
+                      aria-label="Configurações"
+                      aria-pressed={!!settingsSection}
+                      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-(--theme-text-500) outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) aria-pressed:bg-white aria-pressed:text-(--theme-icon) print:hidden"
+                    >
+                      <Settings size={18} />
+                    </TooltipButton>
+                  }
                   agendaActive={agendaShown}
                   onOpenAgenda={openAgenda}
                 />
               )}
               {/*
-              Desktop: a grade (e o Resumo) não encostam na direita nem embaixo — 12px de espaço, cantos arredondados.
+              Desktop: a grade (e o painel "Mais detalhes") não encostam na direita nem embaixo — 12px de espaço, cantos arredondados.
               Com o rodapé da seleção, ele ocupa o espaço de baixo (o padding anima junto).
             */}
               <div
@@ -1175,20 +1312,6 @@ export default function App() {
                       setSlotDialog((open) => (open && !open.slot ? null : { key: createId(), slot: null }))
                     }
                     newAppointmentOpen={!!slotDialog && !slotDialog.slot}
-                    sidePanel={
-                      // No computador, o agendamento avulso novo abre num painel à direita da lista (como o "Resumo");
-                      // em telas menores, no popover/drawer.
-                      slotDialog && !slotDialog.slot && !compactSummary ? (
-                        <AppointmentPanel
-                          key={slotDialog.key}
-                          slot={null}
-                          schedules={data.schedules}
-                          categories={data.categories}
-                          onSave={saveAppointment}
-                          onClose={() => setSlotDialog(null)}
-                        />
-                      ) : null
-                    }
                     onOpenSlot={(slot) =>
                       // Clicar de novo no horário aberto fecha o popover.
                       setSlotDialog((open) =>
@@ -1203,7 +1326,7 @@ export default function App() {
                     {schedule ? (
                       <>
                         {/* Header: nome do cronograma no meio e, à direita, o resumo. */}
-                        {/* (no desktop, -mr-3 desfaz o espaço da direita: o botão do Resumo fica alinhado à borda da grade) */}
+                        {/* (no desktop, -mr-3 desfaz o espaço da direita: o botão "Mais detalhes" fica alinhado à borda da grade) */}
                         <div
                           className={cn(
                             'grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:mr-0 print:px-0',
@@ -1229,13 +1352,39 @@ export default function App() {
                             <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
                               {schedule.name}
                             </h2>
+                            {/*
+                              Com mais de uma versão: qual está aberta (abre a aba "Versões"). A principal aparece só como
+                              a estrela (o nome no tooltip); as outras, pelo nome.
+                            */}
+                            {version &&
+                              schedule.versions.length > 1 &&
+                              (version.id === schedule.mainVersionId ? (
+                                <TooltipButton
+                                  onClick={() => openDetails('versions')}
+                                  content={version.name}
+                                  side="bottom"
+                                  aria-label={`${version.name} (principal)`}
+                                  className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-(--theme-accent) outline-none hover:opacity-70 focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
+                                >
+                                  <Star size={14} aria-hidden className="fill-current" />
+                                </TooltipButton>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openDetails('versions')}
+                                  className="max-w-48 shrink-0 cursor-pointer truncate rounded-full bg-slate-900/5 px-2.5 py-0.5 text-xs font-medium text-(--theme-text-600) outline-none hover:bg-slate-900/10 focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
+                                >
+                                  {version.name}
+                                </button>
+                              ))}
                           </div>
                           <div className="flex justify-end">{toolbar}</div>
                         </div>
                         <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
                           <ScheduleGrid
-                            key={schedule.id}
+                            key={`${schedule.id}|${versionId}`}
                             scheduleId={schedule.id}
+                            versionId={versionId!}
                             activities={scheduleActivities}
                             categories={categoryMap}
                             grid={grid}
@@ -1270,7 +1419,7 @@ export default function App() {
                             sidePanelOpen={summaryOpen && !compactSummary}
                             onMarqueeSelect={handleMarqueeSelect}
                           />
-                          {/* Painel "Resumo" à direita da grade (em telas menores, o drawer abaixo) */}
+                          {/* Painel "Mais detalhes" à direita da grade (em telas menores, o drawer abaixo) */}
                           {/*
                           Abre e fecha animando a largura (a grade acompanha) com fade; a margem negativa compensa o
                           gap-3 quando fechado, para não haver salto no fim. Sem animação na primeira carga e com
@@ -1292,33 +1441,25 @@ export default function App() {
                                 <aside
                                   // No desktop o painel não encosta na direita nem embaixo: todos os cantos arredondados.
                                   className={cn(sidePanelClass, !mobile && 'rounded-xl')}
-                                  aria-labelledby="summary-panel-title"
+                                  aria-label="Mais detalhes"
                                 >
-                                  {/* Cabeçalho no mesmo padrão do dos dias da grade (altura, texto e linha de baixo). */}
-                                  <h2
-                                    id="summary-panel-title"
-                                    className="sticky top-0 z-10 shrink-0 border-b border-(--theme-border-strong) bg-(--theme-bg) py-2 text-center text-sm font-semibold text-(--theme-text-700)"
-                                  >
-                                    Resumo
-                                  </h2>
-                                  <div className="p-4">
-                                    <Summary
-                                      scheduleId={schedule.id}
-                                      activities={data.activities}
-                                      categories={data.categories}
+                                  {detailsProps && (
+                                    <ScheduleDetails
+                                      {...detailsProps}
+                                      // Abas no mesmo padrão do cabeçalho dos dias da grade (altura, texto e linha de baixo).
+                                      headerClassName="sticky top-0 z-10 shrink-0 bg-(--theme-bg)"
+                                      panelClassName="p-4"
                                     />
-                                  </div>
+                                  )}
                                 </aside>
                               </motion.div>
                             )}
                           </AnimatePresence>
                           {compactSummary && (
                             <SummaryDrawer open={summaryDrawerOpen} onOpenChange={setSummaryDrawerOpen}>
-                              <Summary
-                                scheduleId={schedule.id}
-                                activities={data.activities}
-                                categories={data.categories}
-                              />
+                              {detailsProps && (
+                                <ScheduleDetails {...detailsProps} headerClassName="-mx-5 px-5" panelClassName="pt-4" />
+                              )}
                             </SummaryDrawer>
                           )}
                         </div>
@@ -1461,8 +1602,7 @@ export default function App() {
               onSave={() => {}}
               onClose={() => {}}
               getAnchor={() => document.querySelector(closingPopover.selector)}
-              onSaveCategories={() => {}}
-              activities={[]}
+              onManageCategories={() => {}}
               onCreateCategory={() => {}}
             />
           )}
@@ -1491,6 +1631,24 @@ export default function App() {
       )}
 
       {/* Modais */}
+      {settingsPresence.shown && (
+        <SettingsDialog
+          open={settingsPresence.open}
+          onClosed={settingsPresence.onClosed}
+          initialSection={settingsPresence.shown}
+          theme={theme}
+          onThemeChange={setTheme}
+          categories={data.categories}
+          activities={data.activities}
+          onSaveCategories={(next) => {
+            saveCategories(next)
+            // Aberto pelo popover da atividade: a última categoria criada passa a ser a escolhida nele.
+            const created = next.filter((c) => !data.categories.some((old) => old.id === c.id)).at(-1)
+            if (created && editor) setCategoryToSelect(created.id)
+          }}
+          onClose={() => setSettingsSection(null)}
+        />
+      )}
       {editPresence.shown && (
         <ScheduleEditDialog
           key={editPresence.shown.id}

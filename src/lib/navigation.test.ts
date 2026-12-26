@@ -3,7 +3,7 @@ import type { Activity, DayIndex } from '../types'
 import { moveDraft, neighborActivity } from './navigation'
 
 const act = (id: string, day: DayIndex, start: number, end: number): Activity =>
-  ({ id, scheduleId: 's', categoryId: 'c', day, startMinutes: start, endMinutes: end })
+  ({ id, scheduleId: 's', versionId: 'v', categoryId: 'c', day, startMinutes: start, endMinutes: end })
 
 const list = [
   act('a', 0, 480, 540),

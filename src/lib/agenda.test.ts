@@ -25,14 +25,14 @@ const activity = (
   day: DayIndex,
   start: number,
   end: number,
-): Activity => ({ id, scheduleId, categoryId, day, startMinutes: start, endMinutes: end })
+): Activity => ({ id, scheduleId, versionId: 'v', categoryId, day, startMinutes: start, endMinutes: end })
 
 // Bianca e Elton têm almoço e reuniões; Ana só reuniões.
 const data = (): AppData => ({
   schedules: [
-    { id: 'bianca', name: 'Bianca', grid: defaultGrid() },
-    { id: 'elton', name: 'Elton', grid: defaultGrid() },
-    { id: 'ana', name: 'Ana', grid: defaultGrid() },
+    { id: 'bianca', name: 'Bianca', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
+    { id: 'elton', name: 'Elton', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
+    { id: 'ana', name: 'Ana', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
   ],
   categories: [
     { id: 'almoco', name: 'Almoço', color: '#cbd5e1' },

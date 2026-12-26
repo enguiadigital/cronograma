@@ -1,6 +1,5 @@
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Check, ChevronDown, MapPin, NotebookPen, Plus, Video } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadAgendaPrefs, saveAgendaPrefs } from '../data/scheduleRepository'
@@ -25,8 +24,6 @@ type Props = {
   onNewAppointment: () => void
   /** O formulário do agendamento avulso novo está aberto (o botão fica marcado). */
   newAppointmentOpen: boolean
-  /** Painel à direita da lista (ex.: o formulário do agendamento avulso, no computador); `null`, fechado. */
-  sidePanel?: ReactNode
   /** À esquerda do título (no celular, o menu do tema). */
   headerStart?: ReactNode
 }
@@ -61,10 +58,8 @@ export function AgendaPage({
   onOpenSlot,
   onNewAppointment,
   newAppointmentOpen,
-  sidePanel,
   headerStart,
 }: Props) {
-  const reduceMotion = useReducedMotion()
   const today = todayISO()
   // Período, datas escolhidas e filtros ficam salvos (voltam como estavam).
   const [saved] = useState(loadAgendaPrefs)
@@ -118,7 +113,7 @@ export function AgendaPage({
         </TooltipButton>
       </div>
 
-      {/* A lista e, à direita, o painel (se houver), como a grade e o "Resumo". */}
+      {/* A lista dos dias. */}
       <div className="flex min-h-0 flex-1 gap-3">
         <div
           className={cn(
@@ -141,26 +136,6 @@ export function AgendaPage({
             />
           )}
         </div>
-        {/*
-          Abre e fecha animando a largura (a lista acompanha) com fade, como o "Resumo"; a margem negativa compensa o
-          gap-3 quando fechado. `overflow-clip` com margem: corta o conteúdo durante a animação sem cortar a sombra.
-       */}
-        <AnimatePresence initial={false}>
-          {sidePanel && (
-            <motion.div
-              key="agenda-side-panel"
-              // Conteúdo preso à direita: enquanto a largura anima, o que sobra fica cortado à esquerda (e não passa da
-              // borda da tela, o que fazia a página ganhar rolagem por um instante).
-              className="flex shrink-0 justify-end overflow-clip [overflow-clip-margin:4px] print:hidden"
-              initial={{ width: 0, marginLeft: -12, opacity: 0 }}
-              animate={{ width: 320, marginLeft: 0, opacity: 1 }}
-              exit={{ width: 0, marginLeft: -12, opacity: 0 }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-            >
-              {sidePanel}
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     </main>
   )

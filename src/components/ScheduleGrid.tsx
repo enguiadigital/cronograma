@@ -5,7 +5,17 @@ import { useMarqueeSelect } from '../hooks/useMarqueeSelect'
 import { validateActivity } from '../lib/conflict'
 import { cn } from '../lib/misc'
 import { lastPointerWasTouch } from '../lib/pointer'
-import { DAYS, DAY_SHORT, ROW_HEIGHT, STEP, cellAtOffset, formatDuration, formatMinutes, rowCount, todayIndex } from '../lib/time'
+import {
+  DAYS,
+  DAY_SHORT,
+  ROW_HEIGHT,
+  STEP,
+  cellAtOffset,
+  formatDuration,
+  formatMinutes,
+  rowCount,
+  todayIndex,
+} from '../lib/time'
 import type { CSSProperties } from 'react'
 import type { DayIndex, GridSettings, Activity, Category, TimeRange } from '../types'
 import { Plus } from 'lucide-react'
@@ -14,7 +24,9 @@ import { TooltipButton } from './Tooltip'
 
 type Props = {
   scheduleId: string
-  /** Atividades do cronograma selecionado. */
+  /** Versão do cronograma aberta na grade. */
+  versionId: string
+  /** Atividades da versão aberta. */
   activities: Activity[]
   categories: Map<string, Category>
   /** Dias exibidos e período da grade. */
@@ -57,7 +69,7 @@ type Props = {
   focusedDays?: ReadonlySet<DayIndex>
   /** Seleção por área (Ctrl/⌘ + arrastar num espaço vazio): nova seleção de atividades. */
   onMarqueeSelect?: (ids: ReadonlySet<string>) => void
-  /** Painel à direita aberto ("Resumo"): o card também arredonda o canto superior direito. */
+  /** Painel à direita aberto ("Mais detalhes"): o card também arredonda o canto superior direito. */
   sidePanelOpen?: boolean
   /** A grade não encosta na direita nem no fim da tela (desktop): todos os cantos arredondados. */
   roundedBottom?: boolean
@@ -77,6 +89,7 @@ const PRINT_GRID_HEIGHT = 780
  */
 export function ScheduleGrid({
   scheduleId,
+  versionId,
   activities,
   categories,
   grid,
@@ -149,10 +162,7 @@ export function ScheduleGrid({
       for (const day of days) {
         const r = columnRefs.current[day]?.getBoundingClientRect()
         if (r && r.width > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
-          return {
-            day,
-            startMinutes: cellAtOffset(y - r.top, rowHeight, grid.startMinutes, grid.endMinutes),
-          }
+          return { day, startMinutes: cellAtOffset(y - r.top, rowHeight, grid.startMinutes, grid.endMinutes) }
         }
       }
       return null
@@ -164,6 +174,7 @@ export function ScheduleGrid({
 
   const { preview, startCreate, startActivityDrag } = useGridDrag({
     scheduleId,
+    versionId,
     rowHeight,
     grid,
     activities,
@@ -221,12 +232,7 @@ export function ScheduleGrid({
 
       <div
         ref={scrollRef}
-        style={
-          {
-            '--row-h': `${rowHeight}px`,
-            '--print-row-h': `${printRowHeight}px`,
-          } as CSSProperties
-        }
+        style={{ '--row-h': `${rowHeight}px`, '--print-row-h': `${printRowHeight}px` } as CSSProperties}
         className={cn(
           'schedule-scroll theme-neutral relative [-webkit-touch-callout:none] min-h-0 flex-1 overflow-auto overscroll-contain rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
           // No desktop o painel fica ao lado (no celular ele vai para baixo da grade).
@@ -266,7 +272,9 @@ export function ScheduleGrid({
                 aria-pressed={focusedDays.has(day)}
                 className={cn(
                   'min-w-0 flex-1 cursor-pointer items-center justify-center border-r border-(--theme-border) py-2 text-sm font-semibold transition-colors outline-none last:border-r-0 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset print:cursor-default',
-                  focusedDays.has(day) ? 'bg-(--theme-accent) text-white' : 'text-(--theme-text-700) hover:bg-slate-900/5',
+                  focusedDays.has(day)
+                    ? 'bg-(--theme-accent) text-white'
+                    : 'text-(--theme-text-700) hover:bg-slate-900/5',
                   visibility(day),
                 )}
               >
@@ -289,7 +297,9 @@ export function ScheduleGrid({
                     className={cn(
                       'border-t pr-1.5 pt-0.5 text-right text-sm tabular-nums',
                       // Só as horas cheias têm rótulo (e linha) na régua; as meias horas ficam em branco.
-                      fullHour ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)' : 'border-transparent',
+                      fullHour
+                        ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)'
+                        : 'border-transparent',
                     )}
                     style={{ height: 'var(--row-h)' }}
                   >
@@ -315,7 +325,9 @@ export function ScheduleGrid({
                 onPointerMove={(e) => {
                   // Só com mouse e fora de atividades, botões e arrastes; células ocupadas não ficam realçadas.
                   const blocked =
-                    e.pointerType !== 'mouse' || e.buttons !== 0 || (e.target as Element).closest('[data-activity], button')
+                    e.pointerType !== 'mouse' ||
+                    e.buttons !== 0 ||
+                    (e.target as Element).closest('[data-activity], button')
                   if (blocked) {
                     if (hoverCell) setHoverCell(null)
                     return
@@ -420,7 +432,9 @@ export function ScheduleGrid({
                 {draft && !preview && draft.day !== day && draftDays?.includes(day) && (
                   <ActivityGhost
                     range={{ ...draft, day }}
-                    valid={validateActivity(activities, { ...draft, day, scheduleId }, undefined, grid) === null}
+                    valid={
+                      validateActivity(activities, { ...draft, day, scheduleId, versionId }, undefined, grid) === null
+                    }
                     dayStart={startMinutes}
                     color={undefined}
                   />
@@ -435,7 +449,12 @@ export function ScheduleGrid({
                     <ActivityGhost
                       range={{ ...editCopies.range, day }}
                       valid={
-                        validateActivity(activities, { ...editCopies.range, day, scheduleId }, editingId, grid) === null
+                        validateActivity(
+                          activities,
+                          { ...editCopies.range, day, scheduleId, versionId },
+                          editingId,
+                          grid,
+                        ) === null
                       }
                       dayStart={startMinutes}
                       color={undefined}
@@ -444,12 +463,7 @@ export function ScheduleGrid({
 
                 {/* Criando em vários dias (arraste na horizontal): a mesma faixa de horário nos outros dias. */}
                 {preview?.mode === 'create' && preview.day !== day && preview.days?.includes(day) && (
-                  <ActivityGhost
-                    range={{ ...preview, day }}
-                    valid
-                    dayStart={startMinutes}
-                    color={undefined}
-                  />
+                  <ActivityGhost range={{ ...preview, day }} valid dayStart={startMinutes} color={undefined} />
                 )}
                 {preview && preview.day === day && (
                   <ActivityGhost
@@ -476,9 +490,7 @@ export function ScheduleGrid({
             ))}
           </div>
           {/* Rodapé fixo (embaixo, como o cabeçalho em cima): a quantidade de atividades e o total de horas de cada dia, com a altura e as divisórias do cabeçalho. */}
-          <div
-            className="sticky bottom-0 z-30 flex border-t border-(--theme-border-strong) bg-(--theme-bg) select-none print:hidden"
-          >
+          <div className="sticky bottom-0 z-30 flex border-t border-(--theme-border-strong) bg-(--theme-bg) select-none print:hidden">
             <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
             {days.map((day) => (
               <div

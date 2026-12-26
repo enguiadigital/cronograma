@@ -5,6 +5,7 @@ import { findConflicts, isWithinBounds, rangesOverlap, validateActivity } from '
 const activity = (id: string, day: Activity['day'], start: number, end: number, scheduleId = 't1'): Activity => ({
   id,
   scheduleId,
+  versionId: 'v',
   categoryId: 'atendimento',
   day,
   startMinutes: start,
@@ -47,30 +48,30 @@ describe('findConflicts', () => {
   ]
 
   it('encontra conflitos no mesmo dia e mesmo cronograma', () => {
-    const c = findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 510, endMinutes: 630 })
+    const c = findConflicts(activities, { scheduleId: 't1', versionId: 'v', day: 0, startMinutes: 510, endMinutes: 630 })
     expect(c.map((a) => a.id).sort()).toEqual(['a', 'b'])
   })
 
   it('ignora outros dias', () => {
-    expect(findConflicts(activities, { scheduleId: 't1', day: 2, startMinutes: 480, endMinutes: 540 })).toHaveLength(0)
+    expect(findConflicts(activities, { scheduleId: 't1', versionId: 'v', day: 2, startMinutes: 480, endMinutes: 540 })).toHaveLength(0)
   })
 
   it('ignora outros cronogramas', () => {
-    const c = findConflicts(activities, { scheduleId: 't2', day: 0, startMinutes: 600, endMinutes: 660 })
+    const c = findConflicts(activities, { scheduleId: 't2', versionId: 'v', day: 0, startMinutes: 600, endMinutes: 660 })
     expect(c).toEqual([])
   })
 
   it('ignora a própria atividade (ao mover/redimensionar)', () => {
     expect(
-      findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 480, endMinutes: 570 }, 'a'),
+      findConflicts(activities, { scheduleId: 't1', versionId: 'v', day: 0, startMinutes: 480, endMinutes: 570 }, 'a'),
     ).toHaveLength(0)
     expect(
-      findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 480, endMinutes: 630 }, 'a'),
+      findConflicts(activities, { scheduleId: 't1', versionId: 'v', day: 0, startMinutes: 480, endMinutes: 630 }, 'a'),
     ).toHaveLength(1)
   })
 
   it('permite encostar em atividades vizinhas', () => {
-    expect(findConflicts(activities, { scheduleId: 't1', day: 0, startMinutes: 540, endMinutes: 600 })).toHaveLength(0)
+    expect(findConflicts(activities, { scheduleId: 't1', versionId: 'v', day: 0, startMinutes: 540, endMinutes: 600 })).toHaveLength(0)
   })
 })
 
@@ -87,21 +88,21 @@ describe('validateActivity', () => {
   const activities = [activity('a', 0, 480, 540)]
 
   it('aceita uma atividade válida', () => {
-    expect(validateActivity(activities, { scheduleId: 't1', day: 0, startMinutes: 540, endMinutes: 600 })).toBeNull()
+    expect(validateActivity(activities, { scheduleId: 't1', versionId: 'v', day: 0, startMinutes: 540, endMinutes: 600 })).toBeNull()
   })
 
   it('aceita horários livres (fora da meia hora)', () => {
-    expect(validateActivity(activities, { scheduleId: 't1', day: 0, startMinutes: 547, endMinutes: 625 })).toBeNull()
+    expect(validateActivity(activities, { scheduleId: 't1', versionId: 'v', day: 0, startMinutes: 547, endMinutes: 625 })).toBeNull()
   })
 
   it('rejeita conflito', () => {
-    expect(validateActivity(activities, { scheduleId: 't1', day: 0, startMinutes: 510, endMinutes: 600 })).toMatch(
+    expect(validateActivity(activities, { scheduleId: 't1', versionId: 'v', day: 0, startMinutes: 510, endMinutes: 600 })).toMatch(
       /Conflito/,
     )
   })
 
   it('rejeita fora da grade', () => {
-    expect(validateActivity(activities, { scheduleId: 't1', day: 1, startMinutes: 1200, endMinutes: 1290 })).toMatch(
+    expect(validateActivity(activities, { scheduleId: 't1', versionId: 'v', day: 1, startMinutes: 1200, endMinutes: 1290 })).toMatch(
       /08:00 e 21:00/,
     )
   })

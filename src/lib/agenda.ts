@@ -97,7 +97,9 @@ export function formatDateRange({ start, end }: DateRange, now = new Date()): st
   return `${formatDateShort(start, now)} a ${formatDateShort(end, now)}`
 }
 
-/** Horários da semana: as atividades de todos os cronogramas, por dia, início e ordem dos cronogramas. */
+/**
+ * Horários da semana: as atividades da versão principal de cada cronograma, por dia, início e ordem dos cronogramas.
+ */
 function weeklySlots(data: Pick<AppData, 'schedules' | 'categories' | 'activities'>): WeeklySlot[] {
   const schedules = new Map(data.schedules.map((s) => [s.id, s]))
   const categories = new Map(data.categories.map((c) => [c.id, c]))
@@ -105,6 +107,7 @@ function weeklySlots(data: Pick<AppData, 'schedules' | 'categories' | 'activitie
   const slots: WeeklySlot[] = []
   for (const activity of data.activities) {
     const schedule = schedules.get(activity.scheduleId)
+    if (schedule?.mainVersionId !== activity.versionId) continue
     const category = categories.get(activity.categoryId)
     if (schedule && category) slots.push({ activity, schedule, category })
   }
