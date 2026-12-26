@@ -313,3 +313,31 @@ export function placeGroup(
   }
   return null
 }
+
+/**
+ * Novas posições de duas atividades que trocam de lugar (cada uma mantém a duração):
+ * - em dias diferentes: cada uma vai para o dia e o horário de início da outra;
+ * - no mesmo dia: a que vinha depois passa a começar no início da primeira, e a primeira passa a terminar onde a
+ *   segunda terminava (o espaço entre elas se mantém e as duas não se sobrepõem, mesmo com durações diferentes).
+ */
+export function swapPlacements(a: Placement, b: Placement): [Placement, Placement] {
+  const duration = (p: Placement) => p.endMinutes - p.startMinutes
+  if (a.day !== b.day) {
+    return [
+      { day: b.day, startMinutes: b.startMinutes, endMinutes: b.startMinutes + duration(a) },
+      { day: a.day, startMinutes: a.startMinutes, endMinutes: a.startMinutes + duration(b) },
+    ]
+  }
+  const [first, second] = a.startMinutes <= b.startMinutes ? [a, b] : [b, a]
+  const movedSecond = {
+    day: first.day,
+    startMinutes: first.startMinutes,
+    endMinutes: first.startMinutes + duration(second),
+  }
+  const movedFirst = {
+    day: first.day,
+    startMinutes: second.endMinutes - duration(first),
+    endMinutes: second.endMinutes,
+  }
+  return first === a ? [movedFirst, movedSecond] : [movedSecond, movedFirst]
+}

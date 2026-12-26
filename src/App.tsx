@@ -1,11 +1,22 @@
-import { ChevronLeft, ClipboardPaste, Copy, Info, Settings, Star, Pencil, Plus, Printer, Scissors, Trash2, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ClipboardPaste,
+  Copy,
+  Info,
+  Settings,
+  Star,
+  Pencil,
+  Plus,
+  Printer,
+  Scissors,
+  Trash2,
+} from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { TooltipButton } from './components/Tooltip'
 import { ActionMenu } from './components/ActionMenu'
 import { useConfirm } from './hooks/useConfirm'
 import type { MenuEntry } from './components/ActionMenu'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { ScheduleDetails } from './components/ScheduleDetails'
 import type { DetailsTab } from './components/ScheduleDetails'
 import { Legend } from './components/Legend'
@@ -44,7 +55,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { usePresence } from './hooks/usePresence'
 import { useScheduleStore } from './hooks/useScheduleStore'
-import { findConflicts, validateActivity } from './lib/conflict'
+import { findConflicts, fitsGrid, validateActivity } from './lib/conflict'
 import { moveDraft, neighborActivity } from './lib/navigation'
 import type { ArrowDirection } from './lib/navigation'
 import { cn, createId } from './lib/misc'
@@ -402,6 +413,26 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [apply, selectOnly, confirmOverwrite],
   )
+
+  /**
+   * Bolinha de uma selecionada solta em outra: as duas trocam de lugar (ver `ops.swapPlacements`), num passo de
+   * desfazer. Se não couberem na grade, avisa; se cobrirem outras atividades, pergunta antes (como ao mover).
+   */
+  const handleSwap = async (fromId: string, toId: string) => {
+    const from = scheduleActivities.find((a) => a.id === fromId)
+    const to = scheduleActivities.find((a) => a.id === toId)
+    if (!from || !to) return
+    const [fromRange, toRange] = ops.swapPlacements(from, to)
+    if (!fitsGrid(fromRange, grid) || !fitsGrid(toRange, grid)) {
+      notify('Não dá para trocar: uma delas ficaria fora do período da grade.', 'error')
+      return
+    }
+    const keep = new Set([fromId, toId])
+    const ranges = [fromRange, toRange]
+    if (!(await confirmOverwrite(ranges, keep))) return
+    apply((d) => ops.updateActivity(ops.updateActivity(clearRanges(ranges, keep)(d), fromId, fromRange), toId, toRange))
+    notify('Atividades trocadas de lugar.')
+  }
 
   /** Várias selecionadas arrastadas juntas com Alt: uma cópia de cada (as originais ficam no lugar). */
   const handleCopyGroup = useCallback(
@@ -1175,11 +1206,6 @@ export default function App() {
   const shortcut = (key: string) => (
     <kbd className="font-sans text-xs text-(--theme-text-400)">{IS_MAC ? `⌘${key}` : `Ctrl+${key}`}</kbd>
   )
-  /** Atividades selecionadas no cronograma aberto (para o rodapé de ações). */
-  const selectedActivities = scheduleActivities.filter((a) => selectedIds.has(a.id))
-  // Só com mais de uma selecionada (com uma, as ações ficam na própria atividade: ✎, menu do botão direito).
-  const selectionBarShown = selectedActivities.length > 1 && !editor && !mobile
-
   const activityMenuItems: MenuEntry[] = menuActivity
     ? [
         ...(menuTargets.length === 1
@@ -1294,15 +1320,8 @@ export default function App() {
               )}
               {/*
               Desktop: a grade (e o painel "Mais detalhes") não encostam na direita nem embaixo — 12px de espaço, cantos arredondados.
-              Com o rodapé da seleção, ele ocupa o espaço de baixo (o padding anima junto).
             */}
-              <div
-                className={cn(
-                  'flex min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-out lg:flex-row print:p-0',
-                  !mobile && 'pr-3',
-                  !mobile && !selectionBarShown && 'pb-3',
-                )}
-              >
+              <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row print:p-0', !mobile && 'pr-3 pb-3')}>
                 {agendaShown ? (
                   <AgendaPage
                     data={data}
@@ -1418,6 +1437,7 @@ export default function App() {
                             focusedDays={focusedDays}
                             sidePanelOpen={summaryOpen && !compactSummary}
                             onMarqueeSelect={handleMarqueeSelect}
+                            onSwap={handleSwap}
                           />
                           {/* Painel "Mais detalhes" à direita da grade (em telas menores, o drawer abaixo) */}
                           {/*
@@ -1496,59 +1516,6 @@ export default function App() {
       {!showLanding && mobile && mobileView !== 'schedule' && (
         <MobileTabBar value={mobileView} onChange={setMobileView} />
       )}
-
-      {/*
-        Rodapé da seleção: com mais de uma atividade selecionada (e nenhum popover aberto), a página ganha uma faixa
-        embaixo (a grade sobe, com o canto inferior arredondado) com quantas são e as ações: recortar, copiar, excluir e
-        limpar a seleção. Entra e sai crescendo/encolhendo.
-      */}
-      <AnimatePresence initial={false}>
-        {selectionBarShown && (
-          <motion.footer
-            key="selection-bar"
-            role="toolbar"
-            aria-label="Ações das atividades selecionadas"
-            initial={{ height: 0, opacity: 0 }}
-            // 60px: a mesma altura do header e a mesma largura da barra lateral (w-15), moldura uniforme.
-            animate={{ height: 60, opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="flex shrink-0 items-center justify-center gap-1 overflow-hidden px-3 text-sm whitespace-nowrap text-(--theme-text-700) print:hidden"
-          >
-            {/* "× N selecionadas": mostra quantas e, clicando, limpa a seleção. Depois, as ações. */}
-            <TooltipButton
-              content="Limpar seleção (Esc)"
-              side="top"
-              aria-label={`${selectedActivities.length} selecionadas — limpar seleção`}
-              onClick={() => selectOnly([])}
-              // Mesmo estilo dos botões de ação da barra (SelectionBarButton).
-              className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 font-medium outline-none hover:bg-white hover:text-(--theme-text-900) focus-visible:ring-2 focus-visible:ring-slate-400"
-            >
-              <X size={15} />
-              {selectedActivities.length} selecionadas
-            </TooltipButton>
-            <SelectionBarButton
-              label="Recortar"
-              hint={IS_MAC ? '⌘X' : 'Ctrl+X'}
-              icon={<Scissors size={15} />}
-              onClick={() => cutActivities(selectedActivities.map((a) => a.id))}
-            />
-            <SelectionBarButton
-              label="Copiar"
-              hint={IS_MAC ? '⌘C' : 'Ctrl+C'}
-              icon={<Copy size={15} />}
-              onClick={() => copyActivities(selectedActivities.map((a) => a.id))}
-            />
-            <SelectionBarButton
-              label="Excluir"
-              hint="Delete"
-              icon={<Trash2 size={15} />}
-              danger
-              onClick={() => deleteActivities(selectedActivities.map((a) => a.id))}
-            />
-          </motion.footer>
-        )}
-      </AnimatePresence>
 
       {/* Menu de contexto da atividade (botão direito), aberto no ponto do clique. */}
       {activityMenu && (
@@ -1700,8 +1667,7 @@ export default function App() {
               transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
               className={cn(
                 'fixed left-1/2 z-60 -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm font-medium shadow-lg print:hidden',
-                // Com o rodapé da seleção à mostra, o toast sobe para não ficar por cima dele.
-                selectionBarShown ? 'bottom-18' : 'bottom-4',
+                'bottom-4',
                 toast.tone === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white',
               )}
             >
@@ -1711,35 +1677,5 @@ export default function App() {
         </AnimatePresence>
       </MotionConfig>
     </div>
-  )
-}
-
-/** Botão do rodapé da seleção: ícone e rótulo; o atalho aparece no tooltip. */
-function SelectionBarButton({
-  label,
-  hint,
-  icon,
-  danger,
-  onClick,
-}: {
-  label: string
-  hint: string
-  icon: ReactNode
-  danger?: boolean
-  onClick: () => void
-}) {
-  return (
-    <TooltipButton
-      content={`${label} (${hint})`}
-      side="top"
-      onClick={onClick}
-      className={cn(
-        'flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-slate-400',
-        danger ? 'text-red-600 hover:bg-red-50' : 'hover:bg-white hover:text-(--theme-text-900)',
-      )}
-    >
-      {icon}
-      {label}
-    </TooltipButton>
   )
 }

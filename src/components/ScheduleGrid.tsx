@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { useGridDrag } from '../hooks/useGridDrag'
 import { useMarqueeSelect } from '../hooks/useMarqueeSelect'
 import { validateActivity } from '../lib/conflict'
+import { contrastText } from '../lib/color'
 import { cn } from '../lib/misc'
 import { lastPointerWasTouch } from '../lib/pointer'
 import {
@@ -13,6 +14,7 @@ import {
   cellAtOffset,
   formatDuration,
   formatMinutes,
+  formatRange,
   rowCount,
   todayIndex,
 } from '../lib/time'
@@ -71,6 +73,8 @@ type Props = {
   onMarqueeSelect?: (ids: ReadonlySet<string>) => void
   /** Painel à direita aberto ("Mais detalhes"): o card também arredonda o canto superior direito. */
   sidePanelOpen?: boolean
+  /** Bolinha de uma selecionada solta em outra selecionada: as duas trocam de lugar. */
+  onSwap?: (fromId: string, toId: string) => void
   /** A grade não encosta na direita nem no fim da tela (desktop): todos os cantos arredondados. */
   roundedBottom?: boolean
 }
@@ -114,6 +118,7 @@ export function ScheduleGrid({
   focusedDays = NO_DAYS,
   sidePanelOpen = false,
   roundedBottom = false,
+  onSwap,
   onMarqueeSelect,
 }: Props) {
   const { days, startMinutes } = grid
@@ -189,6 +194,60 @@ export function ScheduleGrid({
     onActivityClick,
     onDragStart,
   })
+  // Troca de lugar: a bolinha de uma selecionada arrastada até outra selecionada. Uma cópia do bloco
+  // acompanha o ponteiro; soltar em cima da outra troca as duas, soltar fora ou Esc cancela.
+  const [swap, setSwap] = useState<{
+    fromId: string
+    toId: string | null
+    x: number
+    y: number
+    grab: { width: number; height: number; offsetX: number; offsetY: number }
+  } | null>(null)
+
+  const startSwap = (e: ReactPointerEvent, fromId: string) => {
+    const block = (e.currentTarget as HTMLElement).closest('[data-activity-id]')
+    const rect = block?.getBoundingClientRect()
+    if (!rect) return
+    const grab = {
+      width: rect.width,
+      height: rect.height,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+    }
+    const targetAt = (x: number, y: number) => {
+      const id = document.elementFromPoint(x, y)?.closest('[data-activity-id]')?.getAttribute('data-activity-id')
+      return id && id !== fromId && selectedIds.has(id) ? id : null
+    }
+    setSwap({ fromId, toId: null, x: e.clientX, y: e.clientY, grab })
+    const stop = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey, true)
+      setSwap(null)
+    }
+    const onMove = (ev: PointerEvent) =>
+      setSwap({ fromId, toId: targetAt(ev.clientX, ev.clientY), x: ev.clientX, y: ev.clientY, grab })
+    const onUp = (ev: PointerEvent) => {
+      const toId = targetAt(ev.clientX, ev.clientY)
+      stop()
+      if (toId) onSwap?.(fromId, toId)
+    }
+    const onCancel = () => stop()
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return
+      ev.preventDefault()
+      ev.stopPropagation()
+      stop()
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey, true)
+  }
+  const swapActivity = swap ? activities.find((a) => a.id === swap.fromId) : undefined
+  const swapCategory = swapActivity ? categories.get(swapActivity.categoryId) : undefined
+
   const { marquee, startMarquee } = useMarqueeSelect({
     contentRef,
     selectedIds,
@@ -414,6 +473,14 @@ export function ScheduleGrid({
                       }
                       onEdit={() => onActivityEdit(activity)}
                       onContextMenu={(x, y) => onActivityContextMenu?.(activity, x, y)}
+                      onSwapStart={
+                        onSwap && selectedIds.size > 1 && selectedIds.has(activity.id) && !preview
+                          ? (e) => startSwap(e, activity.id)
+                          : undefined
+                      }
+                      swapRole={
+                        swap?.fromId === activity.id ? 'source' : swap?.toId === activity.id ? 'target' : undefined
+                      }
                     />
                   ))}
 
@@ -516,6 +583,26 @@ export function ScheduleGrid({
               </div>
             ))}
           </div>
+          {/* Cópia do bloco acompanhando o ponteiro durante a troca de lugar */}
+          {swap && swapActivity && (
+            <div
+              aria-hidden
+              className="pointer-events-none fixed z-50 flex flex-col overflow-hidden rounded-md px-1.5 py-1 text-sm leading-tight shadow-lg ring-2 ring-(--theme-accent) ring-offset-1"
+              style={{
+                left: swap.x - swap.grab.offsetX,
+                top: swap.y - swap.grab.offsetY,
+                width: swap.grab.width,
+                height: swap.grab.height,
+                backgroundColor: swapCategory?.color ?? '#64748b',
+                color: contrastText(swapCategory?.color ?? '#64748b'),
+              }}
+            >
+              <span className="truncate font-semibold">{swapCategory?.name ?? 'Categoria removida'}</span>
+              <span className="truncate text-xs opacity-80">
+                {formatRange(swapActivity.startMinutes, swapActivity.endMinutes)}
+              </span>
+            </div>
+          )}
           {/* Retângulo da seleção por área */}
           {marquee && (
             <div

@@ -73,6 +73,10 @@ type Props = {
   onEdit: () => void
   /** Clique com o botão direito: abre o menu de ações no ponto (x, y) da tela. */
   onContextMenu?: (x: number, y: number) => void
+  /** Com duas ou mais selecionadas: bolinha no meio que, arrastada até outra selecionada, troca as duas de lugar. */
+  onSwapStart?: (e: ReactPointerEvent) => void
+  /** Durante a troca: a arrastada ('source') ou a que está sob o ponteiro ('target'). */
+  swapRole?: 'source' | 'target'
 }
 
 /**
@@ -90,6 +94,8 @@ export function ActivityBlock({
   onEdit,
   onContextMenu,
   dimmed,
+  onSwapStart,
+  swapRole,
 }: Props) {
   const color = category?.color ?? FALLBACK_COLOR
   const text = contrastText(color)
@@ -131,9 +137,11 @@ export function ActivityBlock({
       }}
       className={cn(
         'group absolute inset-x-px z-10 cursor-grab touch-pan-y overflow-hidden rounded-md px-1.5 shadow-sm outline-none',
-        'transition-[box-shadow,opacity] active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-1',
+        'transition-[box-shadow,opacity,scale,filter] active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-1',
         selected && 'ring-2 ring-(--theme-accent) ring-offset-1',
         dimmed && 'opacity-35',
+        swapRole === 'source' && 'opacity-60',
+        swapRole === 'target' && 'scale-[0.96] brightness-95',
       )}
       style={{ top, height, backgroundColor: color, color: text }}
     >
@@ -155,6 +163,30 @@ export function ActivityBlock({
             <span className="mt-0.5 line-clamp-3 whitespace-pre-line opacity-95">{activity.description}</span>
           )}
         </div>
+      )}
+
+      {/* Bolinha de troca: arrastar até outra selecionada troca as duas de lugar. */}
+      {onSwapStart && (
+        <span
+          aria-hidden
+          title="Arraste até outra atividade selecionada para trocar as duas de lugar"
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
+            e.stopPropagation()
+            e.preventDefault()
+            onSwapStart(e)
+          }}
+          className="group/swap pointer-events-auto absolute top-1/2 left-1/2 z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none place-items-center active:cursor-grabbing"
+        >
+          <span
+            className={cn(
+              'grid size-4 place-items-center rounded-full border-[1.5px] border-current transition-opacity group-hover/swap:opacity-90',
+              swapRole === 'source' ? 'opacity-90' : 'opacity-60',
+            )}
+          >
+            <span className="size-1.5 rounded-full bg-current" />
+          </span>
+        </span>
       )}
 
       {/* Botão ✎ (abre o popover): só na atividade em foco (a única selecionada), com o popover dela fechado. */}
@@ -217,13 +249,7 @@ export function ActivityGhost({ range, color, valid, dayStart, draft, onAdd }: G
       )}
       style={
         valid
-          ? {
-              top,
-              height,
-              borderColor: base,
-              backgroundColor: withAlpha(base, 0.28),
-              color: '#0f172a',
-            }
+          ? { top, height, borderColor: base, backgroundColor: withAlpha(base, 0.28), color: '#0f172a' }
           : { top, height }
       }
     >
