@@ -1,17 +1,18 @@
-import { CalendarDays, LayoutGrid } from 'lucide-react'
+import { CalendarDays, LayoutGrid, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 
-export type MobileTab = 'agenda' | 'home'
+export type MobileTab = 'agenda' | 'home' | 'settings'
 
 const TABS: { value: MobileTab; label: string; icon: ReactNode }[] = [
   { value: 'agenda', label: 'Agenda', icon: <CalendarDays size={22} /> },
   { value: 'home', label: 'Cronogramas', icon: <LayoutGrid size={22} /> },
+  { value: 'settings', label: 'Configurações', icon: <Settings size={22} /> },
 ]
 
 /**
- * Celular: barra de abas embaixo da tela, na largura toda (ícone em cima, nome embaixo), para trocar entre a agenda e
- * a lista de cronogramas. A aba ativa fica na cor do tema.
+ * Celular: barra de abas embaixo da tela, na largura toda (ícone em cima, nome embaixo), para trocar entre a agenda, a
+ * lista de cronogramas e as configurações. A aba ativa fica na cor do tema.
  */
 export function MobileTabBar({ value, onChange }: { value: MobileTab; onChange: (tab: MobileTab) => void }) {
   return (

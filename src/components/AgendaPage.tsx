@@ -13,6 +13,7 @@ import type { AppData, Category, Schedule } from '../types'
 import { PeriodPicker } from './PeriodPicker'
 import type { PeriodPreset } from './PeriodPicker'
 import { TooltipButton } from './Tooltip'
+import { PageHeader } from './PageHeader'
 
 type Props = {
   data: AppData
@@ -24,7 +25,7 @@ type Props = {
   onNewAppointment: () => void
   /** O formulário do agendamento avulso novo está aberto (o botão fica marcado). */
   newAppointmentOpen: boolean
-  /** À esquerda do título (no celular, o menu do tema). */
+  /** À esquerda do título (no celular, o logo). */
   headerStart?: ReactNode
 }
 
@@ -93,25 +94,25 @@ export function AgendaPage({
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* Header: no meio, "Agenda" (no celular, à esquerda o menu do tema). */}
-      <div className="grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
-        <div className="flex justify-self-start">{headerStart}</div>
-        <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg">
-          Agenda
-        </h2>
-        {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão). */}
-        <TooltipButton
-          data-new-appointment
-          onClick={onNewAppointment}
-          content="Novo agendamento"
-          side="bottom"
-          aria-label="Novo agendamento"
-          aria-expanded={newAppointmentOpen}
-          className={cn('btn-icon -mr-1 justify-self-end', newAppointmentOpen && 'bg-white text-(--theme-icon)')}
-        >
-          <Plus size={20} />
-        </TooltipButton>
-      </div>
+      {/* Header: no meio, "Agenda" (no celular, à esquerda o logo). */}
+      {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão). */}
+      <PageHeader
+        title="Agenda"
+        start={headerStart}
+        end={
+          <TooltipButton
+            data-new-appointment
+            onClick={onNewAppointment}
+            content="Novo agendamento"
+            side="bottom"
+            aria-label="Novo agendamento"
+            aria-expanded={newAppointmentOpen}
+            className={cn('btn-icon -mr-1', newAppointmentOpen && 'bg-white text-(--theme-icon)')}
+          >
+            <Plus size={20} />
+          </TooltipButton>
+        }
+      />
 
       {/* A lista dos dias. */}
       <div className="flex min-h-0 flex-1 gap-3">

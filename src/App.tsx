@@ -27,6 +27,7 @@ import type { ActivityFormValues } from './components/ActivityPopover'
 import { SummaryDrawer } from './components/SummaryDrawer'
 import { MobileHome } from './components/MobileHome'
 import { MobileTabBar } from './components/MobileTabBar'
+import { MobileSettings } from './components/MobileSettings'
 import { Landing } from './landing/Landing'
 import { NewSchedulePage } from './components/NewSchedulePage'
 import { SMALL_SCREEN } from './components/drawerStyles'
@@ -38,6 +39,7 @@ import type { AppointmentValues } from './hooks/useAppointmentForm'
 import { AgendaPage } from './components/AgendaPage'
 import { ScheduleSidebar } from './components/ScheduleSidebar'
 import { ThemeMenu } from './components/ThemeMenu'
+import { Logo } from './components/Logo'
 import {
   loadSelectedScheduleId,
   loadSummaryOpen,
@@ -195,14 +197,14 @@ export default function App() {
   const summaryShown = compactSummary ? summaryDrawerOpen : summaryOpen
 
   /**
-   * Celular: no lugar da barra lateral, duas abas numa barra embaixo — a agenda (`agenda`, a página
-   * principal) e a lista de cronogramas (`home`); tocar num cronograma abre a página dele (`schedule`, sem a barra).
+   * Celular: no lugar da barra lateral, três abas numa barra embaixo — a agenda (`agenda`, a página
+   * principal), a lista de cronogramas (`home`) e as configurações (`settings`, no lugar do modal do desktop); tocar num cronograma abre a página dele (`schedule`, sem a barra).
    * Abrir um cronograma entra no histórico do navegador, para o botão "voltar" do aparelho trazer de volta à lista.
    * A página do cronograma fica salva: ao voltar ao app, abre de novo o cronograma que estava aberto (o cronograma
    * escolhido já é salvo à parte); senão, abre na agenda.
    */
   const mobile = useMediaQuery(SMALL_SCREEN)
-  const [mobileView, setMobileView] = useState<'home' | 'schedule' | 'agenda'>(() =>
+  const [mobileView, setMobileView] = useState<'home' | 'schedule' | 'agenda' | 'settings'>(() =>
     loadMobileScheduleOpen() ? 'schedule' : 'agenda',
   )
   useEffect(() => saveMobileScheduleOpen(mobileView === 'schedule'), [mobileView])
@@ -281,9 +283,8 @@ export default function App() {
    */
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null)
   const settingsPresence = usePresence(settingsSection)
-  const themeMenu = (
-    <ThemeMenu value={theme} onChange={setTheme} onManageCategories={() => setSettingsSection('categories')} />
-  )
+  /** Celular: o logo (só a marca, como no desktop) no topo da lista, da agenda e das configurações. */
+  const mobileLogo = <Logo className="size-9 shrink-0" />
 
   const scheduleActivities = useMemo(
     () => data.activities.filter((a) => a.scheduleId === scheduleId && a.versionId === versionId),
@@ -1266,12 +1267,21 @@ export default function App() {
         <div className="flex min-h-0 flex-1 flex-col">
           <Landing
             onCreate={() => setNewScheduleOpen(true)}
-            themeMenu={<ThemeMenu value={theme} onChange={setTheme} variant="button" />}
+            themeMenu={<ThemeMenu value={theme} onChange={setTheme} />}
           />
         </div>
       ) : (
         <div className="flex min-h-0 flex-1">
-          {mobile && mobileView === 'home' ? (
+          {mobile && mobileView === 'settings' ? (
+            <MobileSettings
+              theme={theme}
+              onThemeChange={setTheme}
+              categories={data.categories}
+              activities={data.activities}
+              onSaveCategories={saveCategories}
+              headerStart={mobileLogo}
+            />
+          ) : mobile && mobileView === 'home' ? (
             <MobileHome
               schedules={data.schedules}
               activities={ops.mainActivities(data)}
@@ -1283,7 +1293,7 @@ export default function App() {
               onCreate={() => setNewScheduleOpen(true)}
               scheduleActions={scheduleActions}
               onReorder={reorderSchedules}
-              themeMenu={themeMenu}
+              headerStart={mobileLogo}
             />
           ) : (
             <>
@@ -1337,7 +1347,7 @@ export default function App() {
                         open?.slot && slotKey(open.slot) === slotKey(slot) ? null : { key: createId(), slot },
                       )
                     }
-                    headerStart={mobile ? themeMenu : undefined}
+                    headerStart={mobile ? mobileLogo : undefined}
                   />
                 ) : (
                   /* Grade */
@@ -1512,7 +1522,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Celular: abas da agenda e da lista de cronogramas (some na página de um cronograma). */}
+      {/* Celular: abas da agenda, da lista de cronogramas e das configurações (some na página de um cronograma). */}
       {!showLanding && mobile && mobileView !== 'schedule' && (
         <MobileTabBar value={mobileView} onChange={setMobileView} />
       )}

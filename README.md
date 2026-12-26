@@ -80,10 +80,11 @@ no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cro
 sombra bem sutil, sem bordas), sem linhas separando a barra
 lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
 cronograma e, à direita, o botão **Mais detalhes** (ícone de informação; liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
-No topo da barra lateral fica o logo, que abre a **agenda**; no fim dela, a **engrenagem**, que abre o modal **Configurações**: uma barra lateral (no celular, abas no topo) com **Tema** (a cor do app, aplicada na hora) e **Categorias** (a lista das categorias, com Salvar e Cancelar).
-No celular, a página principal é a **agenda**, e uma barra de abas embaixo da tela (largura toda, ícone e nome) troca entre **Agenda** e
-**Cronogramas** (a lista; tocar num cronograma abre a página dele, sem a barra, com ‹ para voltar). O logo, à esquerda
-do título da agenda e da lista, abre o menu de tema.
+No topo da barra lateral fica o logo, que abre a **agenda**; no fim dela, a **engrenagem**, que abre o modal **Configurações**: uma barra lateral com **Tema** (a cor do app, aplicada na hora) e **Categorias** (a lista das categorias, com Salvar e Cancelar).
+No celular, a página principal é a **agenda**, e uma barra de abas embaixo da tela (largura toda, ícone e nome) troca entre **Agenda**,
+**Cronogramas** (a lista; tocar num cronograma abre a página dele, sem a barra, com ‹ para voltar) e **Configurações** (uma
+página no lugar do modal do desktop: Tema e Categorias em abas no topo; em Categorias, Salvar e Cancelar aparecem quando
+algo muda). O logo fica à esquerda do título de cada aba.
 
 - **Novo cronograma:** o botão **+** da barra lateral (no celular, "Novo cronograma" na lista) abre uma tela inteira em branco
   com o nome e a grade (dias e período, começando na padrão). **Criar cronograma** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
@@ -93,7 +94,7 @@ do título da agenda e da lista, abre o menu de tema.
   (início e fim, de 00:00 a 24:00, de 30 em 30 minutos: digitado, arredonda para a meia hora mais próxima) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
   Se alguma atividade dele ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.
   Ao colar atividades em outro cronograma, vale a grade do cronograma de destino.
-- **Tema** (engrenagem no fim da barra lateral → Configurações → Tema; no celular, o menu do logo): os temas são "Padrão" (fundo cinza claro, `neutral-100`, e destaques escuros) e as
+- **Tema** (engrenagem no fim da barra lateral → Configurações → Tema; no celular, a aba Configurações): os temas são "Padrão" (fundo cinza claro, `neutral-100`, e destaques escuros) e as
   famílias de cor do Tailwind, cada uma com a bolinha no tom 700 e ✓ na atual. A escolha vale na hora para o app todo (todos os
   cronogramas) e é lembrada (preferência `cronograma:theme`, fora dos dados e do desfazer). A página toda segue o tema, na escala do Tailwind: ícone e destaques no tom 700, fundo no 50,
   bordas no 200 (linhas suaves no 100 e as das horas cheias no 300) e textos no 950 com opacidade (títulos 100%, rótulos 80%,
@@ -172,7 +173,7 @@ do título da agenda e da lista, abre o menu de tema.
 - **Escolher a categoria de uma atividade:** no popover, o campo "Categoria" é uma lista suspensa com busca (sem diferenciar
   maiúsculas nem acentos; ✓ na atual). Se nada for encontrado, "Criar categoria …" (ou Enter) cria na hora uma categoria com o
   texto buscado (com a próxima cor livre da paleta) e já a escolhe.
-- **Gerenciar categorias** (Reunião, Intervalo/Almoço…): no modal **Configurações**, seção **Categorias** (pela engrenagem; no celular, por "Gerenciar categorias" no menu do logo)
+- **Gerenciar categorias** (Reunião, Intervalo/Almoço…): no modal **Configurações**, seção **Categorias** (pela engrenagem; no celular, na aba **Configurações**)
   ou pelo botão de etiquetas no cabeçalho do popover da atividade (ao lado da lixeira; o popover continua aberto embaixo e,
   ao salvar, a última categoria criada passa a ser a escolhida nele). A seção tem **Salvar** e **Cancelar** (Cancelar,
   Esc ou fechar descartam; trocar para a seção Tema não perde o que foi editado; salvar é um passo de desfazer). Crie (campo “Nova categoria” no topo, com a bolinha da cor — abre a paleta e já vem com a próxima
@@ -269,13 +270,16 @@ src/
 │   ├── GridSettingsEditor.tsx  # campos da grade: dias da semana e período
 │   ├── ScheduleSidebar.tsx     # barra lateral de ícones: agenda, bolinhas dos cronogramas e + novo
 │   ├── AgendaPage.tsx          # tela da agenda: período (hoje, semana, escolher período), botões Cronograma e Categoria, situação e horários dia a dia (clique para agendar)
+│   ├── PageHeader.tsx          # header das páginas (agenda; no celular, também Cronogramas e Configurações): título no meio, logo à esquerda, ação à direita
 │   ├── AppointmentPopover.tsx  # popover de agendar (num horário ou avulso; drawer no celular): título, descrição, local…
 │   ├── AppointmentFields.tsx   # campos com ícone e opções presencial/online do formulário de agendamento
 │   ├── MobileHome.tsx          # celular: aba "Cronogramas" (lista dos cronogramas)
-│   ├── MobileTabBar.tsx        # celular: barra de abas para trocar entre Agenda e Cronogramas
+│   ├── MobileTabBar.tsx        # celular: barra de abas para trocar entre Agenda, Cronogramas e Configurações
+│   ├── MobileSettings.tsx      # celular: página Configurações (Tema e Categorias em abas)
+│   ├── settingsSections.tsx    # seções das configurações (Tema, Categorias), do modal e da página
 │   ├── NewSchedulePage.tsx     # tela de novo cronograma (nome e grade)
 │   ├── Logo.tsx                # logo do app (blocos nas cores do tema) com a animação de hover e clique
-│   ├── ThemeMenu.tsx           # menu de temas (Padrão + cores do Tailwind) do logo no celular e da landing; no celular, também "Gerenciar categorias"
+│   ├── ThemeMenu.tsx           # botão "Tema" da landing (Padrão + cores do Tailwind)
 │   ├── Tooltip.tsx             # botão com tooltip (Base UI)
 │   ├── ColorPalettePicker.tsx  # paleta de cores (popover da cor da categoria)
 │   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades

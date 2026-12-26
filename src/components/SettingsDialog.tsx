@@ -1,14 +1,15 @@
-import { Check, Palette, Tags } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 import { THEME_COLORS, nextCategoryColor, tailwindShade } from '../lib/palette'
 import { addBlankCategory, categoriesToSave } from '../lib/settingsDraft'
 import type { Activity, Category } from '../types'
 import { CategoriesEditor, NewCategoryField } from './CategoriesEditor'
 import { Modal } from './Modal'
+import { SETTINGS_SECTIONS } from './settingsSections'
+import type { SettingsSection } from './settingsSections'
 
-export type SettingsSection = 'theme' | 'categories'
+export type { SettingsSection }
 
 type Props = {
   /** Aberto (false = animando a saída; ao terminar, `onClosed`). */
@@ -26,14 +27,9 @@ type Props = {
   onClose: () => void
 }
 
-const SECTIONS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
-  { id: 'theme', label: 'Tema', icon: <Palette size={16} /> },
-  { id: 'categories', label: 'Categorias', icon: <Tags size={16} /> },
-]
-
 /**
- * Modal "Configurações" (engrenagem da barra lateral; também pelo botão de etiquetas do popover da atividade e, no
- * celular, pelo menu do logo), com uma barra lateral para trocar de seção (no celular, abas no topo):
+ * Modal "Configurações" (engrenagem da barra lateral; também pelo botão de etiquetas do popover da atividade — no
+ * celular, a aba "Configurações" do rodapé é uma página, ver MobileSettings), com uma barra lateral para trocar de seção (no celular, abas no topo):
  * - **Tema:** a cor do app, aplicada na hora.
  * - **Categorias:** "Nova categoria" e a lista para renomear, trocar a cor, reordenar e excluir, num rascunho:
  *   "Salvar" aplica tudo de uma vez (um passo de desfazer); "Cancelar", Esc ou fechar descartam.
@@ -67,7 +63,7 @@ export function SettingsDialog({
         className="flex shrink-0 gap-1 border-b border-(--theme-border) px-4 pb-3 sm:w-52 sm:flex-col sm:border-r sm:border-b-0 sm:bg-slate-50 sm:px-3 sm:py-4"
       >
         <p className="hidden px-2.5 pb-3 text-base font-semibold text-(--theme-text-900) sm:block">Configurações</p>
-        {SECTIONS.map((s) => (
+        {SETTINGS_SECTIONS.map((s) => (
           <button
             key={s.id}
             type="button"
@@ -106,29 +102,34 @@ export function SettingsDialog({
   )
 }
 
-/** Título da seção, à esquerda do × do modal (que flutua no canto). */
-function SectionHeader({ title, description }: { title: string; description: string }) {
+/** Título da seção, à esquerda do × do modal (que flutua no canto). Na página (celular), sem o espaço do ×. */
+function SectionHeader({ title, description, page }: { title: string; description: string; page?: boolean }) {
   return (
-    <div className="shrink-0 px-6 pt-5 pr-14 pb-4">
+    <div className={cn('shrink-0', page ? 'px-4 pt-4 pb-3' : 'px-6 pt-5 pr-14 pb-4')}>
       <h3 className="text-base font-semibold text-(--theme-text-900)">{title}</h3>
       <p className="mt-0.5 text-sm text-(--theme-text-500)">{description}</p>
     </div>
   )
 }
 
-/** Temas: "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ no atual). Aplica na hora. */
-function ThemeSection({
+/**
+ * Temas: "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ no atual). Aplica na hora.
+ * `page`: na página do celular (sem rolagem própria; quem rola é a página).
+ */
+export function ThemeSection({
   value,
   onChange,
+  page,
 }: {
   value: string | undefined
   onChange: (theme: string | undefined) => void
+  page?: boolean
 }) {
   const themes = [{ key: undefined, name: 'Padrão' }, ...THEME_COLORS]
   return (
     <>
-      <SectionHeader title="Tema" description="A cor do app, para todos os cronogramas." />
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+      <SectionHeader title="Tema" description="A cor do app, para todos os cronogramas." page={page} />
+      <div className={page ? 'px-4 pb-4' : 'min-h-0 flex-1 overflow-y-auto px-6 pb-6'}>
         <ul className="grid grid-cols-2 gap-2 pt-0.5 sm:grid-cols-3">
           {themes.map((t) => {
             const selected = value === t.key
@@ -162,17 +163,22 @@ function ThemeSection({
   )
 }
 
-/** Categorias num rascunho, com "Salvar" e "Cancelar" no rodapé da seção. */
-function CategoriesSection({
+/**
+ * Categorias num rascunho, com "Salvar" e "Cancelar" no rodapé da seção.
+ * `page`: na página do celular — sem rolagem própria, e o rodapé (fixo embaixo da tela) só aparece com alguma mudança.
+ */
+export function CategoriesSection({
   categories,
   activities,
   onSave,
   onCancel,
+  page,
 }: {
   categories: Category[]
   activities: Activity[]
   onSave: (categories: Category[]) => void
   onCancel: () => void
+  page?: boolean
 }) {
   const [draft, setDraft] = useState<Category[]>(() => categories.map((c) => ({ ...c })))
   const [savedIds] = useState<ReadonlySet<string>>(() => new Set(categories.map((c) => c.id)))
@@ -189,19 +195,16 @@ function CategoriesSection({
     setNewColor(undefined)
   }
 
-  const save = () => {
-    const next = categoriesToSave(draft, isNew, categories)
-    const changed =
-      next.length !== categories.length ||
-      next.some((c, i) => c.id !== categories[i].id || c.name !== categories[i].name || c.color !== categories[i].color)
-    if (changed) onSave(next)
-    else onCancel()
-  }
+  const next = categoriesToSave(draft, isNew, categories)
+  const changed =
+    next.length !== categories.length ||
+    next.some((c, i) => c.id !== categories[i].id || c.name !== categories[i].name || c.color !== categories[i].color)
+  const save = () => (changed ? onSave(next) : onCancel())
 
   return (
     <>
-      <SectionHeader title="Categorias" description="Os tipos de atividade, cada um com a sua cor." />
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
+      <SectionHeader title="Categorias" description="Os tipos de atividade, cada um com a sua cor." page={page} />
+      <div className={page ? 'px-4 pb-4' : 'min-h-0 flex-1 overflow-y-auto px-6 pb-4'}>
         <NewCategoryField
           value={newName}
           onChange={setNewName}
@@ -211,14 +214,23 @@ function CategoriesSection({
         />
         <CategoriesEditor draft={draft} setDraft={setDraft} isNew={isNew} activities={activities} />
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-2 px-6 py-3">
-        <button type="button" onClick={onCancel} className="btn btn-secondary">
-          Cancelar
-        </button>
-        <button type="button" onClick={save} className="btn btn-primary">
-          Salvar
-        </button>
-      </div>
+      {(!page || changed) && (
+        <div
+          className={cn(
+            'flex shrink-0 items-center justify-end gap-2',
+            page
+              ? 'sticky bottom-0 rounded-b-xl border-t border-(--theme-border-soft) bg-white px-4 py-3'
+              : 'px-6 py-3',
+          )}
+        >
+          <button type="button" onClick={onCancel} className="btn btn-secondary">
+            Cancelar
+          </button>
+          <button type="button" onClick={save} className="btn btn-primary">
+            Salvar
+          </button>
+        </div>
+      )}
     </>
   )
 }

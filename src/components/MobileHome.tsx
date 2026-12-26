@@ -9,6 +9,7 @@ import type { Activity, Schedule } from '../types'
 import { ActionMenu } from './ActionMenu'
 import type { MenuEntry } from './ActionMenu'
 import { TooltipButton } from './Tooltip'
+import { PageHeader } from './PageHeader'
 
 type Props = {
   schedules: Schedule[]
@@ -24,8 +25,8 @@ type Props = {
   scheduleActions: (schedule: Schedule) => MenuEntry[]
   /** Nova ordem dos cronogramas (ids), ao concluir a organização. */
   onReorder: (ids: string[]) => void
-  /** Botão do tema (logo do app), no canto superior esquerdo, antes do título. */
-  themeMenu: ReactNode
+  /** Logo do app, no canto superior esquerdo, antes do título. */
+  headerStart: ReactNode
 }
 
 /**
@@ -40,7 +41,7 @@ export function MobileHome({
   onCreate,
   scheduleActions,
   onReorder,
-  themeMenu,
+  headerStart,
 }: Props) {
   /** Cronograma com o menu ⋯ aberto. */
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -63,95 +64,102 @@ export function MobileHome({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-(--theme-bg) print:hidden">
-      <main className="flex flex-col gap-3 px-3 pt-5 pb-6">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <div className="flex min-w-0 items-center gap-3">
-            {themeMenu}
-            <h1 className="text-lg font-semibold text-(--theme-text-900)">Cronogramas</h1>
-          </div>
-          {schedules.length > 1 && (
+    <div className="flex min-h-0 flex-1 flex-col bg-(--theme-bg) print:hidden">
+      <PageHeader
+        title="Cronogramas"
+        start={headerStart}
+        end={
+          schedules.length > 1 && (
             <button
               type="button"
               onClick={() => (organizing ? finishOrganizing() : setOrder(schedules))}
-              className="-my-1 rounded-lg px-2 py-1 text-sm font-medium text-(--theme-accent) outline-none active:bg-white focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
+              className="-mr-1 rounded-lg px-2 py-1.5 text-sm font-medium text-(--theme-accent) outline-none active:bg-white focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
             >
               {organizing ? 'Concluir' : 'Organizar'}
             </button>
-          )}
-        </div>
-        {organizing ? (
-          // Organizando: arraste pela alça (≡) para mudar a ordem.
-          <Reorder.Group
-            as="ul"
-            axis="y"
-            values={order}
-            onReorder={setOrder}
-            aria-label="Organizar cronogramas"
-            className={listClass}
-          >
-            {order.map((schedule) => (
-              <OrganizeRow key={schedule.id} schedule={schedule} />
-            ))}
-          </Reorder.Group>
-        ) : (
-          <ul className={listClass}>
-            {schedules.map((schedule) => (
-              <li key={schedule.id} className="flex items-center border-b border-(--theme-border-soft) last:border-b-0">
+          )
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <main className="flex flex-col gap-3 px-3 pb-6">
+          {organizing ? (
+            // Organizando: arraste pela alça (≡) para mudar a ordem.
+            <Reorder.Group
+              as="ul"
+              axis="y"
+              values={order}
+              onReorder={setOrder}
+              aria-label="Organizar cronogramas"
+              className={listClass}
+            >
+              {order.map((schedule) => (
+                <OrganizeRow key={schedule.id} schedule={schedule} />
+              ))}
+            </Reorder.Group>
+          ) : (
+            <ul className={listClass}>
+              {schedules.map((schedule) => (
+                <li
+                  key={schedule.id}
+                  className="flex items-center border-b border-(--theme-border-soft) last:border-b-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpen(schedule.id)}
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left outline-none active:bg-slate-50 focus-visible:bg-slate-50"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)',
+                        schedule.id === selectedId && 'ring-2 ring-(--theme-accent)',
+                      )}
+                    >
+                      {initials(schedule.name)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-(--theme-text-900)">
+                        {schedule.name}
+                      </span>
+                      <span className="block truncate text-xs text-(--theme-text-500)">{stats(schedule.id)}</span>
+                    </span>
+                  </button>
+                  <ActionMenu
+                    open={menuId === schedule.id}
+                    onOpenChange={(open) => setMenuId(open ? schedule.id : null)}
+                    heading={schedule.name}
+                    items={scheduleActions(schedule)}
+                    placement="below"
+                  >
+                    <TooltipButton
+                      render={<Menu.Trigger />}
+                      content="Opções"
+                      side="left"
+                      tooltipDisabled={menuId === schedule.id}
+                      className="mx-1 grid size-10 shrink-0 place-items-center rounded-full text-(--theme-text-500) outline-none active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-(--theme-accent) data-popup-open:bg-slate-100"
+                      aria-label={`Opções de ${schedule.name}`}
+                    >
+                      <MoreHorizontal size={18} />
+                    </TooltipButton>
+                  </ActionMenu>
+                </li>
+              ))}
+              <li>
                 <button
                   type="button"
-                  onClick={() => onOpen(schedule.id)}
-                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left outline-none active:bg-slate-50 focus-visible:bg-slate-50"
+                  onClick={onCreate}
+                  className="flex w-full items-center gap-3 p-3 text-left text-sm font-medium text-(--theme-accent) outline-none active:bg-slate-50 focus-visible:bg-slate-50"
                 >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)',
-                      schedule.id === selectedId && 'ring-2 ring-(--theme-accent)',
-                    )}
-                  >
-                    {initials(schedule.name)}
+                  <span className="grid size-9 place-items-center rounded-full border border-dashed border-current">
+                    <Plus size={16} />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-(--theme-text-900)">{schedule.name}</span>
-                    <span className="block truncate text-xs text-(--theme-text-500)">{stats(schedule.id)}</span>
-                  </span>
+                  Novo cronograma
                 </button>
-                <ActionMenu
-                  open={menuId === schedule.id}
-                  onOpenChange={(open) => setMenuId(open ? schedule.id : null)}
-                  heading={schedule.name}
-                  items={scheduleActions(schedule)}
-                  placement="below"
-                >
-                  <TooltipButton
-                    render={<Menu.Trigger />}
-                    content="Opções"
-                    side="left"
-                    tooltipDisabled={menuId === schedule.id}
-                    className="mx-1 grid size-10 shrink-0 place-items-center rounded-full text-(--theme-text-500) outline-none active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-(--theme-accent) data-popup-open:bg-slate-100"
-                    aria-label={`Opções de ${schedule.name}`}
-                  >
-                    <MoreHorizontal size={18} />
-                  </TooltipButton>
-                </ActionMenu>
               </li>
-            ))}
-            <li>
-              <button
-                type="button"
-                onClick={onCreate}
-                className="flex w-full items-center gap-3 p-3 text-left text-sm font-medium text-(--theme-accent) outline-none active:bg-slate-50 focus-visible:bg-slate-50"
-              >
-                <span className="grid size-9 place-items-center rounded-full border border-dashed border-current">
-                  <Plus size={16} />
-                </span>
-                Novo cronograma
-              </button>
-            </li>
-          </ul>
-        )}
-      </main>
+            </ul>
+          )}
+        </main>
+      </div>
     </div>
   )
 }
