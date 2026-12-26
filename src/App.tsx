@@ -4,7 +4,6 @@ import {
   Copy,
   Info,
   Settings,
-  Star,
   Pencil,
   Plus,
   Printer,
@@ -18,9 +17,9 @@ import { useConfirm } from './hooks/useConfirm'
 import type { MenuEntry } from './components/ActionMenu'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScheduleDetails } from './components/ScheduleDetails'
-import type { DetailsTab } from './components/ScheduleDetails'
 import { Legend } from './components/Legend'
 import { ScheduleGrid } from './components/ScheduleGrid'
+import { VersionTabs } from './components/VersionTabs'
 import type { CellLocator } from './components/ScheduleGrid'
 import { ActivityPopover } from './components/ActivityPopover'
 import type { ActivityFormValues } from './components/ActivityPopover'
@@ -268,7 +267,6 @@ export default function App() {
     : null
   const versionId = version?.id ?? null
   /** Aba aberta em "Mais detalhes". */
-  const [detailsTab, setDetailsTab] = useState<DetailsTab>('details')
 
   useEffect(() => {
     if (loaded) saveSelectedScheduleId(scheduleId)
@@ -855,9 +853,25 @@ export default function App() {
     apply((d) => ops.renameVersion(d, schedule.id, id, name))
   }
 
+  /**
+   * Versão que acabou de virar a principal: a grade (remontada ao trocar de versão) anima a estrela dela ao aparecer,
+   * em vez de mostrá-la parada.
+   */
+  const [starPopId, setStarPopId] = useState<string | null>(null)
+  /** Escolhe a versão usada na agenda e a abre na grade, se não for a aberta (sem `?version=`: a principal). */
   const setMainVersion = (id: string) => {
     if (!schedule) return
     apply((d) => ops.setMainVersion(d, schedule.id, id))
+    if (route === 'schedule') {
+      if (version?.id !== id) {
+        // A seleção e o popover são da versão anterior: fecham.
+        selectOnly([])
+        setEditor(null)
+        setStarPopId(id)
+        setTimeout(() => setStarPopId((current) => (current === id ? null : current)), 800)
+      }
+      void navigate({ to: '/schedules/$scheduleId', params: { scheduleId: schedule.id }, search: {}, replace: true })
+    }
     const name = schedule.versions.find((v) => v.id === id)?.name
     notify(`“${name}” agora é a versão principal: a agenda passa a usar ela.`)
   }
@@ -875,13 +889,6 @@ export default function App() {
     if (!ok) return
     apply((d) => ops.removeVersion(d, schedule.id, target.id))
     notify('Versão excluída.')
-  }
-
-  /** Abre "Mais detalhes" (painel ou, em telas menores, o drawer) na aba dada. */
-  const openDetails = (tab: DetailsTab) => {
-    setDetailsTab(tab)
-    if (compactSummary) setSummaryDrawerOpen(true)
-    else setSummaryOpen(true)
   }
 
   /* ---------- Agendas ---------- */
@@ -1023,17 +1030,10 @@ export default function App() {
   /** "Mais detalhes" do cronograma aberto (painel ao lado da grade e drawer do celular). */
   const detailsProps = schedule &&
     versionId && {
-      schedule,
       versionId,
+      days: schedule.grid.days,
       activities: data.activities.filter((a) => a.scheduleId === schedule.id),
       categories: data.categories,
-      tab: detailsTab,
-      onTabChange: setDetailsTab,
-      onOpenVersion: openVersion,
-      onCreateVersion: createVersion,
-      onRenameVersion: renameVersion,
-      onSetMainVersion: setMainVersion,
-      onRemoveVersion: (v: ScheduleVersion) => void removeVersion(v),
     }
 
   /** À direita do nome do cronograma: liga/desliga o painel "Mais detalhes" (ativo enquanto ele está aberto). */
@@ -1442,31 +1442,6 @@ export default function App() {
                             <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
                               {schedule.name}
                             </h2>
-                            {/*
-                              Com mais de uma versão: qual está aberta (abre a aba "Versões"). A principal aparece só como
-                              a estrela (o nome no tooltip); as outras, pelo nome.
-                            */}
-                            {version &&
-                              schedule.versions.length > 1 &&
-                              (version.id === schedule.mainVersionId ? (
-                                <TooltipButton
-                                  onClick={() => openDetails('versions')}
-                                  content={version.name}
-                                  side="bottom"
-                                  aria-label={`${version.name} (principal)`}
-                                  className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-(--theme-accent) outline-none hover:opacity-70 focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
-                                >
-                                  <Star size={14} aria-hidden className="fill-current" />
-                                </TooltipButton>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => openDetails('versions')}
-                                  className="max-w-48 shrink-0 cursor-pointer truncate rounded-full bg-slate-900/5 px-2.5 py-0.5 text-xs font-medium text-(--theme-text-600) outline-none hover:bg-slate-900/10 focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
-                                >
-                                  {version.name}
-                                </button>
-                              ))}
                           </div>
                           <div className="flex justify-end">{toolbar}</div>
                         </div>
@@ -1485,6 +1460,21 @@ export default function App() {
                             onCommitGroup={handleCommitGroup}
                             onCopyGroup={handleCopyGroup}
                             roundedBottom={!mobile}
+                            footer={
+                              version && (
+                                <VersionTabs
+                                  versions={schedule.versions}
+                                  mainVersionId={schedule.mainVersionId}
+                                  activeId={version.id}
+                                  onOpen={openVersion}
+                                  onCreate={createVersion}
+                                  onSetMain={setMainVersion}
+                                  onRename={renameVersion}
+                                  onRemove={removeVersion}
+                                  popStarId={starPopId}
+                                />
+                              )
+                            }
                             onActivityClick={handleActivityClick}
                             onActivityEdit={handleActivityEdit}
                             onActivityContextMenu={handleActivityContextMenu}
@@ -1537,7 +1527,7 @@ export default function App() {
                                   {detailsProps && (
                                     <ScheduleDetails
                                       {...detailsProps}
-                                      // Abas no mesmo padrão do cabeçalho dos dias da grade (altura, texto e linha de baixo).
+                                      // Cabeçalho no mesmo padrão do cabeçalho dos dias da grade (altura, texto e linha de baixo).
                                       headerClassName="sticky top-0 z-10 shrink-0 bg-(--theme-bg)"
                                       panelClassName="p-4"
                                     />

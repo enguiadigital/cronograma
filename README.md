@@ -121,19 +121,20 @@ algo muda). O logo fica à esquerda do título de cada aba.
   (classe `theme-neutral`). Os temas ficam em `index.css` (`[data-theme]`). Na impressão o fundo fica branco.
 - **Renomear cronograma:** menu do cronograma → Editar (o nome acima da grade não é editável).
 - **Mais detalhes** (ícone de informação à direita do nome): abre e fecha à direita o painel (no celular, um drawer que sobe de
-  baixo), em duas abas. A preferência de deixar aberto é lembrada.
-  - **Detalhes:** o total de horas e de atividades da semana e as horas por categoria, da versão aberta na grade.
-  - **Versões:** cada cronograma tem uma ou mais versões, todas na mesma grade (dias e período), cada uma com as suas
-    atividades. A **principal** (marcada com uma estrela) é a única usada na agenda e na contagem da lista do celular; as outras
-    servem para planejar mudanças sem afetar a agenda. Com uma só versão, a aba mostra uma explicação de para que
-    servem, com o botão **Nova versão**. **Nova versão** cria "Versão N" como cópia da versão aberta e abre ela
-    na grade (não vira a principal). Clicar numa versão abre ela na grade (a aberta fica destacada).
-    No ⋯ de cada versão: **Usar na agenda**, **Renomear** (o nome vira um campo: Enter ou sair salva, Esc cancela) e
-    **Excluir** (com confirmação, junto com as atividades dela; a principal não pode ser excluída, escolha outra antes).
-    Com mais de uma versão, a versão aberta aparece ao lado do nome do cronograma: a principal só como uma estrela (o nome dela no tooltip), as outras pelo nome;
-    clicar nele abre a aba Versões. A versão aberta não fica salva: ao abrir o app, cada cronograma mostra a principal.
-    Conflitos e colar valem dentro da versão aberta. Duplicar o cronograma copia todas as versões; mudar a grade vale
-    para todas. Dados de antes das versões ganham uma só, "Versão 1", como principal.
+  baixo), com o cabeçalho **Detalhes**: o total de horas e de atividades da semana, e, em abas, as horas **por categoria** ou, **por dia**, quantas
+  atividades e quantas horas (barra nas cores das categorias, proporcional ao dia mais cheio), da versão
+  aberta na grade. A preferência de deixar aberto é lembrada.
+- **Versões:** cada cronograma tem uma ou mais versões, todas na mesma grade (dias e período), cada uma com as suas
+  atividades. A **principal** (marcada com uma estrela) é a única usada na agenda e na contagem da lista do celular; as outras
+  servem para planejar mudanças sem afetar a agenda.
+  No rodapé da grade, as versões aparecem como **abas** (como as de uma planilha):
+  a aberta fica destacada, a principal tem a estrela, clicar numa a abre (dois cliques renomeiam) e o **+** cria uma nova versão
+  ("Versão N", cópia da aberta, que abre na grade sem virar a principal). A setinha de cada aba (ou o botão direito nela) abre o menu: **Usar na agenda**
+  (vira a principal), **Renomear** (o nome vira um campo na aba: Enter ou sair salva, Esc cancela) e **Excluir** (com confirmação, junto com as
+  atividades dela; a principal não pode ser excluída, escolha outra antes). A versão aberta fica na URL (`?version=`); sem ela, abre a
+  principal.
+  Conflitos e colar valem dentro da versão aberta. Duplicar o cronograma copia todas as versões; mudar a grade vale
+  para todas. Dados de antes das versões ganham uma só, "Versão 1", como principal.
 - **Excluir** (menu do cronograma): exclui o cronograma e as atividades dele, após confirmação (um Ctrl+Z desfaz).
 - **Agenda** (caderno de agendamento; o logo no topo da barra lateral; no celular, a aba **Agenda**,
   a página principal): uma visualização dos horários das atividades de todos os cronogramas, dia a dia, num
@@ -305,8 +306,11 @@ src/
 │   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades
 │   ├── Popover.tsx             # painel suspenso (Popover do Base UI; usado pela paleta de cores)
 │   ├── Legend.tsx              # legenda das categorias (na impressão)
-│   ├── ScheduleDetails.tsx     # "Mais detalhes": abas Detalhes (Summary) e Versões (criar, abrir, renomear, excluir, principal)
-│   ├── Summary.tsx             # horas e atividades por categoria da versão aberta (aba Detalhes)
+│   ├── ScheduleDetails.tsx     # "Mais detalhes": cabeçalho Detalhes e o Summary da versão aberta
+│   ├── VersionTabs.tsx         # rodapé da grade: as versões como abas (abrir, + nova versão, menu)
+│   ├── VersionMenu.tsx         # menu de uma versão: Usar na agenda, Renomear, Excluir (abas e Mais detalhes)
+│   ├── VersionRenameField.tsx  # campo de renomear versão (Enter salva, Esc cancela)
+│   ├── Summary.tsx             # horas e atividades da versão aberta, por categoria e por dia (Mais detalhes)
 │   ├── Select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── Modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
 ├── router.tsx                  # rotas (TanStack Router)

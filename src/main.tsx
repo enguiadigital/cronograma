@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { RouterProvider } from '@tanstack/react-router'
+import { MotionConfig } from 'motion/react'
 import { router } from './router'
 import { ConfirmProvider } from './components/ConfirmDialog'
 
@@ -12,8 +13,11 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ConfirmProvider>
-      <RouterProvider router={router} />
-    </ConfirmProvider>
+    {/* Com "reduzir movimento" no sistema, as animações do Motion ficam só no fade (sem mover, girar ou escalar). */}
+    <MotionConfig reducedMotion="user">
+      <ConfirmProvider>
+        <RouterProvider router={router} />
+      </ConfirmProvider>
+    </MotionConfig>
   </StrictMode>,
 )

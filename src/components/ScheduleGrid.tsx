@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react'
 import { useGridDrag } from '../hooks/useGridDrag'
 import { useMarqueeSelect } from '../hooks/useMarqueeSelect'
 import { validateActivity } from '../lib/conflict'
@@ -12,7 +12,6 @@ import {
   ROW_HEIGHT,
   STEP,
   cellAtOffset,
-  formatDuration,
   formatMinutes,
   formatRange,
   rowCount,
@@ -77,6 +76,8 @@ type Props = {
   onSwap?: (fromId: string, toId: string) => void
   /** A grade não encosta na direita nem no fim da tela (desktop): todos os cantos arredondados. */
   roundedBottom?: boolean
+  /** Embaixo da grade, dentro do card e fora da rolagem (as abas das versões). */
+  footer?: ReactNode
 }
 
 export type CellLocator = (clientX: number, clientY: number) => { day: DayIndex; startMinutes: number } | null
@@ -118,6 +119,7 @@ export function ScheduleGrid({
   focusedDays = NO_DAYS,
   sidePanelOpen = false,
   roundedBottom = false,
+  footer,
   onSwap,
   onMarqueeSelect,
 }: Props) {
@@ -142,9 +144,9 @@ export function ScheduleGrid({
     const container = scrollRef.current
     if (!container) return
     const update = () => {
-      // O rodapé tem a altura fixa do cabeçalho. Sem arredondar a altura das linhas (pode ter fração de px): assim
-      // não sobra espaço depois do rodapé e as divisórias das colunas vão até o fim.
-      const available = container.clientHeight - 2 * (headerRef.current?.offsetHeight ?? 0)
+      // Sem arredondar a altura das linhas (pode ter fração de px): assim não sobra espaço embaixo e as divisórias das
+      // colunas vão até o fim.
+      const available = container.clientHeight - (headerRef.current?.offsetHeight ?? 0)
       setRowHeight(Math.max(ROW_HEIGHT, available / rows))
     }
     update()
@@ -289,329 +291,309 @@ export function ScheduleGrid({
         })}
       </div>
 
+      {/* O card: a grade (que rola) e, embaixo dela, o rodapé (`footer`, ex.: as abas das versões), que não rola. */}
       <div
-        ref={scrollRef}
-        style={{ '--row-h': `${rowHeight}px`, '--print-row-h': `${printRowHeight}px` } as CSSProperties}
         className={cn(
-          'schedule-scroll theme-neutral relative [-webkit-touch-callout:none] min-h-0 flex-1 overflow-auto overscroll-contain rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
+          'theme-neutral flex min-h-0 flex-1 flex-col overflow-hidden rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
           // No desktop o painel fica ao lado (no celular ele vai para baixo da grade).
           sidePanelOpen && 'lg:rounded-tr-xl',
           roundedBottom && 'rounded-xl',
         )}
       >
         <div
-          ref={contentRef}
-          // Ctrl/⌘ ou Shift + arrastar começando no cabeçalho dos dias, no rodapé ou na coluna dos horários também
-          // faz a seleção por área (colunas e atividades tratam o próprio toque antes e não chegam aqui).
-          onPointerDown={(e) => {
-            if (onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)) startMarquee(e)
-          }}
-          className="relative min-w-full md:min-w-190"
+          ref={scrollRef}
+          style={{ '--row-h': `${rowHeight}px`, '--print-row-h': `${printRowHeight}px` } as CSSProperties}
+          className="schedule-scroll relative [-webkit-touch-callout:none] min-h-0 flex-1 overflow-auto overscroll-contain print:overflow-visible"
         >
-          {/* Cabeçalho fixo com os dias */}
           <div
-            ref={headerRef}
-            className="sticky top-0 z-30 flex border-b border-(--theme-border-strong) bg-(--theme-bg) select-none"
+            ref={contentRef}
+            // Ctrl/⌘ ou Shift + arrastar começando no cabeçalho dos dias ou na coluna dos horários também
+            // faz a seleção por área (colunas e atividades tratam o próprio toque antes e não chegam aqui).
+            onPointerDown={(e) => {
+              if (onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)) startMarquee(e)
+            }}
+            className="relative min-w-full md:min-w-190"
           >
-            <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
-            {days.map((day) => (
-              <TooltipButton
-                key={day}
-                content={`Selecionar as atividades de ${DAYS[day].toLowerCase()} (Ctrl ou Shift + clique adiciona à seleção)`}
-                side="bottom"
-                onClick={(e) => onDayHeaderClick?.(day, e.ctrlKey || e.metaKey || e.shiftKey)}
-                // Shift+clique: sem selecionar o texto da página.
-                onMouseDown={(e) => e.shiftKey && e.preventDefault()}
-                // No macOS, Ctrl+clique vira clique direito (sem evento "click"): trata como seleção aditiva.
-                onContextMenu={(e) => {
-                  if (!e.ctrlKey) return
-                  e.preventDefault()
-                  onDayHeaderClick?.(day, true)
-                }}
-                aria-pressed={focusedDays.has(day)}
-                className={cn(
-                  'min-w-0 flex-1 cursor-pointer items-center justify-center border-r border-(--theme-border) py-2 text-sm font-semibold transition-colors outline-none last:border-r-0 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset print:cursor-default',
-                  focusedDays.has(day)
-                    ? 'bg-(--theme-accent) text-white'
-                    : 'text-(--theme-text-700) hover:bg-slate-900/5',
-                  visibility(day),
-                )}
-              >
-                {DAYS[day]}
-              </TooltipButton>
-            ))}
-          </div>
-
-          <div className="flex">
-            {/* Coluna fixa de horários */}
+            {/* Cabeçalho fixo com os dias */}
             <div
-              className="sticky left-0 z-20 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)"
-              style={{ height: gridHeight }}
+              ref={headerRef}
+              className="sticky top-0 z-30 flex border-b border-(--theme-border-strong) bg-(--theme-bg) select-none"
             >
-              {rowStarts.map((m) => {
-                const fullHour = m % 60 === 0
-                return (
-                  <div
-                    key={m}
-                    className={cn(
-                      'border-t pr-1.5 pt-0.5 text-right text-sm tabular-nums',
-                      // Só as horas cheias têm rótulo (e linha) na régua; as meias horas ficam em branco.
-                      fullHour
-                        ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)'
-                        : 'border-transparent',
-                    )}
-                    style={{ height: 'var(--row-h)' }}
-                  >
-                    {fullHour && formatMinutes(m)}
-                  </div>
-                )
-              })}
+              <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
+              {days.map((day) => (
+                <TooltipButton
+                  key={day}
+                  content={`Selecionar as atividades de ${DAYS[day].toLowerCase()} (Ctrl ou Shift + clique adiciona à seleção)`}
+                  side="bottom"
+                  onClick={(e) => onDayHeaderClick?.(day, e.ctrlKey || e.metaKey || e.shiftKey)}
+                  // Shift+clique: sem selecionar o texto da página.
+                  onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+                  // No macOS, Ctrl+clique vira clique direito (sem evento "click"): trata como seleção aditiva.
+                  onContextMenu={(e) => {
+                    if (!e.ctrlKey) return
+                    e.preventDefault()
+                    onDayHeaderClick?.(day, true)
+                  }}
+                  aria-pressed={focusedDays.has(day)}
+                  className={cn(
+                    'min-w-0 flex-1 cursor-pointer items-center justify-center border-r border-(--theme-border) py-2 text-sm font-semibold transition-colors outline-none last:border-r-0 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset print:cursor-default',
+                    focusedDays.has(day)
+                      ? 'bg-(--theme-accent) text-white'
+                      : 'text-(--theme-text-700) hover:bg-slate-900/5',
+                    visibility(day),
+                  )}
+                >
+                  {DAYS[day]}
+                </TooltipButton>
+              ))}
             </div>
 
-            {/* Colunas dos dias */}
-            {days.map((day) => (
+            <div className="flex">
+              {/* Coluna fixa de horários */}
               <div
-                key={day}
-                ref={(el) => {
-                  columnRefs.current[day] = el
-                }}
-                data-day={day}
-                aria-label={`${DAYS[day]}: clique e arraste para criar uma atividade`}
-                // Ctrl/⌘ ou Shift + arrastar num espaço vazio: seleção por área (em vez de escolher um período).
-                onPointerDown={(e) =>
-                  onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey) ? startMarquee(e) : startCreate(e, day)
-                }
-                onPointerMove={(e) => {
-                  // Só com mouse e fora de atividades, botões e arrastes; células ocupadas não ficam realçadas.
-                  const blocked =
-                    e.pointerType !== 'mouse' ||
-                    e.buttons !== 0 ||
-                    (e.target as Element).closest('[data-activity], button')
-                  if (blocked) {
-                    if (hoverCell) setHoverCell(null)
-                    return
-                  }
-                  const offset = e.clientY - e.currentTarget.getBoundingClientRect().top
-                  const start = cellAtOffset(offset, rowHeight, grid.startMinutes, grid.endMinutes)
-                  const busy = activities.some(
-                    (a) => a.day === day && a.startMinutes < start + STEP && a.endMinutes > start,
-                  )
-                  const next = busy ? null : { day, startMinutes: start }
-                  if (next?.day !== hoverCell?.day || next?.startMinutes !== hoverCell?.startMinutes) setHoverCell(next)
-                }}
-                onPointerLeave={() => setHoverCell(null)}
-                onContextMenu={(e) => {
-                  // (o botão direito numa atividade é tratado por ela)
-                  if ((e.target as Element).closest('[data-activity]')) return
-                  e.preventDefault()
-                  if (e.ctrlKey) return // Ctrl+clique no macOS: não é botão direito
-                  if (lastPointerWasTouch()) return // celular: segurar o dedo é para escolher um período
-                  const offset = e.clientY - e.currentTarget.getBoundingClientRect().top
-                  const startMinutes = cellAtOffset(offset, rowHeight, grid.startMinutes, grid.endMinutes)
-                  onCellContextMenu?.({ day, startMinutes }, e.clientX, e.clientY)
-                }}
-                className={cn(
-                  'relative min-w-0 flex-1 cursor-cell touch-pan-y select-none flex-col border-r border-(--theme-border) last:border-r-0',
-                  focusedDays.has(day) &&
-                    // Coluna do dia em foco: contorno e um leve fundo na cor de destaque.
-                    'bg-(--theme-accent)/[0.04] shadow-[inset_0_0_0_2px_var(--theme-accent)] print:bg-transparent print:shadow-none',
-                  visibility(day),
-                )}
+                className="sticky left-0 z-20 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)"
                 style={{ height: gridHeight }}
               >
-                {rowStarts.map((m) => (
-                  <div
-                    key={m}
-                    aria-hidden
-                    className={cn(
-                      'pointer-events-none border-t',
-                      m % 60 === 0 ? 'border-(--theme-border-strong)' : 'border-dashed border-(--theme-border-soft)',
-                    )}
-                    style={{ height: 'var(--row-h)' }}
-                  />
-                ))}
+                {rowStarts.map((m) => {
+                  const fullHour = m % 60 === 0
+                  return (
+                    <div
+                      key={m}
+                      className={cn(
+                        'border-t pr-1.5 pt-0.5 text-right text-sm tabular-nums',
+                        // Só as horas cheias têm rótulo (e linha) na régua; as meias horas ficam em branco.
+                        fullHour
+                          ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)'
+                          : 'border-transparent',
+                      )}
+                      style={{ height: 'var(--row-h)' }}
+                    >
+                      {fullHour && formatMinutes(m)}
+                    </div>
+                  )
+                })}
+              </div>
 
-                {/* Hover numa célula vazia: realce com um + (clique ou arraste ali para adicionar). */}
-                {hoverCell?.day === day && !preview && (
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-x-px grid place-items-center rounded-md bg-slate-900/5 text-(--theme-text-400) print:hidden"
-                    style={{
-                      // (mesmo espaço dos blocos de atividade: ver `geometry` em ActivityBlock)
-                      top: `calc(var(--row-h) * ${(hoverCell.startMinutes - startMinutes) / STEP} + 2px)`,
-                      height: 'calc(var(--row-h) - 3px)',
-                    }}
-                  >
-                    <Plus size={14} className="opacity-70" />
-                  </div>
-                )}
-
-                {activities
-                  .filter((a) => a.day === day)
-                  .map((activity) => (
-                    <ActivityBlock
-                      key={activity.id}
-                      activity={activity}
-                      category={categories.get(activity.categoryId)}
-                      dayStart={startMinutes}
-                      selected={selectedIds.has(activity.id)}
-                      controls={selectedIds.size === 1 && selectedIds.has(activity.id)}
-                      editing={editingId === activity.id}
-                      // Movendo (não copiando), a original fica esmaecida no lugar — inclusive as do grupo.
-                      dimmed={
-                        !!preview &&
-                        !preview.copy &&
-                        (preview.activityId === activity.id ||
-                          !!preview.group?.some((g) => g.activityId === activity.id))
-                      }
-                      onPointerDown={(e, mode) =>
-                        // Ctrl/⌘ ou Shift: seleção por área começando em cima da atividade (só o clique, sem
-                        // arrastar, acrescenta ou tira ela da seleção). Senão, mover/esticar (Alt: copiar).
-                        onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)
-                          ? startMarquee(e, () => onActivityClick(activity, true))
-                          : startActivityDrag(e, activity, mode)
-                      }
-                      onEdit={() => onActivityEdit(activity)}
-                      onContextMenu={(x, y) => onActivityContextMenu?.(activity, x, y)}
-                      onSwapStart={
-                        onSwap && selectedIds.size > 1 && selectedIds.has(activity.id) && !preview
-                          ? (e) => startSwap(e, activity.id)
-                          : undefined
-                      }
-                      swapRole={
-                        swap?.fromId === activity.id ? 'source' : swap?.toId === activity.id ? 'target' : undefined
-                      }
+              {/* Colunas dos dias */}
+              {days.map((day) => (
+                <div
+                  key={day}
+                  ref={(el) => {
+                    columnRefs.current[day] = el
+                  }}
+                  data-day={day}
+                  aria-label={`${DAYS[day]}: clique e arraste para criar uma atividade`}
+                  // Ctrl/⌘ ou Shift + arrastar num espaço vazio: seleção por área (em vez de escolher um período).
+                  onPointerDown={(e) =>
+                    onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey) ? startMarquee(e) : startCreate(e, day)
+                  }
+                  onPointerMove={(e) => {
+                    // Só com mouse e fora de atividades, botões e arrastes; células ocupadas não ficam realçadas.
+                    const blocked =
+                      e.pointerType !== 'mouse' ||
+                      e.buttons !== 0 ||
+                      (e.target as Element).closest('[data-activity], button')
+                    if (blocked) {
+                      if (hoverCell) setHoverCell(null)
+                      return
+                    }
+                    const offset = e.clientY - e.currentTarget.getBoundingClientRect().top
+                    const start = cellAtOffset(offset, rowHeight, grid.startMinutes, grid.endMinutes)
+                    const busy = activities.some(
+                      (a) => a.day === day && a.startMinutes < start + STEP && a.endMinutes > start,
+                    )
+                    const next = busy ? null : { day, startMinutes: start }
+                    if (next?.day !== hoverCell?.day || next?.startMinutes !== hoverCell?.startMinutes)
+                      setHoverCell(next)
+                  }}
+                  onPointerLeave={() => setHoverCell(null)}
+                  onContextMenu={(e) => {
+                    // (o botão direito numa atividade é tratado por ela)
+                    if ((e.target as Element).closest('[data-activity]')) return
+                    e.preventDefault()
+                    if (e.ctrlKey) return // Ctrl+clique no macOS: não é botão direito
+                    if (lastPointerWasTouch()) return // celular: segurar o dedo é para escolher um período
+                    const offset = e.clientY - e.currentTarget.getBoundingClientRect().top
+                    const startMinutes = cellAtOffset(offset, rowHeight, grid.startMinutes, grid.endMinutes)
+                    onCellContextMenu?.({ day, startMinutes }, e.clientX, e.clientY)
+                  }}
+                  className={cn(
+                    'relative min-w-0 flex-1 cursor-cell touch-pan-y select-none flex-col border-r border-(--theme-border) last:border-r-0',
+                    focusedDays.has(day) &&
+                      // Coluna do dia em foco: contorno e um leve fundo na cor de destaque.
+                      'bg-(--theme-accent)/[0.04] shadow-[inset_0_0_0_2px_var(--theme-accent)] print:bg-transparent print:shadow-none',
+                    visibility(day),
+                  )}
+                  style={{ height: gridHeight }}
+                >
+                  {rowStarts.map((m) => (
+                    <div
+                      key={m}
+                      aria-hidden
+                      className={cn(
+                        'pointer-events-none border-t',
+                        m % 60 === 0 ? 'border-(--theme-border-strong)' : 'border-dashed border-(--theme-border-soft)',
+                      )}
+                      style={{ height: 'var(--row-h)' }}
                     />
                   ))}
 
-                {/* Bloco provisório (área selecionada): não é arrastável; clicar ou arrastar por cima faz uma nova seleção. */}
-                {draft && !preview && draft.day === day && (
-                  <ActivityGhost
-                    range={draft}
-                    valid
-                    dayStart={startMinutes}
-                    color={undefined}
-                    draft
-                    onAdd={onDraftAdd}
-                  />
-                )}
-                {/* Demais dias escolhidos ao criar em vários dias (vermelho se houver conflito naquele dia). */}
-                {draft && !preview && draft.day !== day && draftDays?.includes(day) && (
-                  <ActivityGhost
-                    range={{ ...draft, day }}
-                    valid={
-                      validateActivity(activities, { ...draft, day, scheduleId, versionId }, undefined, grid) === null
-                    }
-                    dayStart={startMinutes}
-                    color={undefined}
-                  />
-                )}
+                  {/* Hover numa célula vazia: realce com um + (clique ou arraste ali para adicionar). */}
+                  {hoverCell?.day === day && !preview && (
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-px grid place-items-center rounded-md bg-slate-900/5 text-(--theme-text-400) print:hidden"
+                      style={{
+                        // (mesmo espaço dos blocos de atividade: ver `geometry` em ActivityBlock)
+                        top: `calc(var(--row-h) * ${(hoverCell.startMinutes - startMinutes) / STEP} + 2px)`,
+                        height: 'calc(var(--row-h) - 3px)',
+                      }}
+                    >
+                      <Plus size={14} className="opacity-70" />
+                    </div>
+                  )}
 
-                {/* Editando com vários dias: prévia de onde a atividade e as cópias vão ficar (fora do dia atual dela). */}
-                {editCopies &&
-                  !preview &&
-                  editCopies.days.length > 1 &&
-                  editCopies.days.includes(day) &&
-                  !activities.some((a) => a.id === editingId && a.day === day) && (
+                  {activities
+                    .filter((a) => a.day === day)
+                    .map((activity) => (
+                      <ActivityBlock
+                        key={activity.id}
+                        activity={activity}
+                        category={categories.get(activity.categoryId)}
+                        dayStart={startMinutes}
+                        selected={selectedIds.has(activity.id)}
+                        controls={selectedIds.size === 1 && selectedIds.has(activity.id)}
+                        editing={editingId === activity.id}
+                        // Movendo (não copiando), a original fica esmaecida no lugar — inclusive as do grupo.
+                        dimmed={
+                          !!preview &&
+                          !preview.copy &&
+                          (preview.activityId === activity.id ||
+                            !!preview.group?.some((g) => g.activityId === activity.id))
+                        }
+                        onPointerDown={(e, mode) =>
+                          // Ctrl/⌘ ou Shift: seleção por área começando em cima da atividade (só o clique, sem
+                          // arrastar, acrescenta ou tira ela da seleção). Senão, mover/esticar (Alt: copiar).
+                          onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)
+                            ? startMarquee(e, () => onActivityClick(activity, true))
+                            : startActivityDrag(e, activity, mode)
+                        }
+                        onEdit={() => onActivityEdit(activity)}
+                        onContextMenu={(x, y) => onActivityContextMenu?.(activity, x, y)}
+                        onSwapStart={
+                          onSwap && selectedIds.size > 1 && selectedIds.has(activity.id) && !preview
+                            ? (e) => startSwap(e, activity.id)
+                            : undefined
+                        }
+                        swapRole={
+                          swap?.fromId === activity.id ? 'source' : swap?.toId === activity.id ? 'target' : undefined
+                        }
+                      />
+                    ))}
+
+                  {/* Bloco provisório (área selecionada): não é arrastável; clicar ou arrastar por cima faz uma nova seleção. */}
+                  {draft && !preview && draft.day === day && (
                     <ActivityGhost
-                      range={{ ...editCopies.range, day }}
+                      range={draft}
+                      valid
+                      dayStart={startMinutes}
+                      color={undefined}
+                      draft
+                      onAdd={onDraftAdd}
+                    />
+                  )}
+                  {/* Demais dias escolhidos ao criar em vários dias (vermelho se houver conflito naquele dia). */}
+                  {draft && !preview && draft.day !== day && draftDays?.includes(day) && (
+                    <ActivityGhost
+                      range={{ ...draft, day }}
                       valid={
-                        validateActivity(
-                          activities,
-                          { ...editCopies.range, day, scheduleId, versionId },
-                          editingId,
-                          grid,
-                        ) === null
+                        validateActivity(activities, { ...draft, day, scheduleId, versionId }, undefined, grid) === null
                       }
                       dayStart={startMinutes}
                       color={undefined}
                     />
                   )}
 
-                {/* Criando em vários dias (arraste na horizontal): a mesma faixa de horário nos outros dias. */}
-                {preview?.mode === 'create' && preview.day !== day && preview.days?.includes(day) && (
-                  <ActivityGhost range={{ ...preview, day }} valid dayStart={startMinutes} color={undefined} />
-                )}
-                {preview && preview.day === day && (
-                  <ActivityGhost
-                    range={preview}
-                    // Criando (seleção de um período): o estilo não muda ao passar por cima de outras atividades.
-                    valid={preview.mode === 'create' || preview.valid}
-                    dayStart={startMinutes}
-                    color={preview.categoryId ? categories.get(preview.categoryId)?.color : undefined}
-                  />
-                )}
-                {/* Movendo várias juntas: a prévia de cada uma das outras. */}
-                {preview?.group
-                  ?.filter((g) => g.day === day)
-                  .map((g) => (
+                  {/* Editando com vários dias: prévia de onde a atividade e as cópias vão ficar (fora do dia atual dela). */}
+                  {editCopies &&
+                    !preview &&
+                    editCopies.days.length > 1 &&
+                    editCopies.days.includes(day) &&
+                    !activities.some((a) => a.id === editingId && a.day === day) && (
+                      <ActivityGhost
+                        range={{ ...editCopies.range, day }}
+                        valid={
+                          validateActivity(
+                            activities,
+                            { ...editCopies.range, day, scheduleId, versionId },
+                            editingId,
+                            grid,
+                          ) === null
+                        }
+                        dayStart={startMinutes}
+                        color={undefined}
+                      />
+                    )}
+
+                  {/* Criando em vários dias (arraste na horizontal): a mesma faixa de horário nos outros dias. */}
+                  {preview?.mode === 'create' && preview.day !== day && preview.days?.includes(day) && (
+                    <ActivityGhost range={{ ...preview, day }} valid dayStart={startMinutes} color={undefined} />
+                  )}
+                  {preview && preview.day === day && (
                     <ActivityGhost
-                      key={g.activityId}
-                      range={g}
-                      valid={preview.valid}
+                      range={preview}
+                      // Criando (seleção de um período): o estilo não muda ao passar por cima de outras atividades.
+                      valid={preview.mode === 'create' || preview.valid}
                       dayStart={startMinutes}
-                      color={categories.get(g.categoryId)?.color}
+                      color={preview.categoryId ? categories.get(preview.categoryId)?.color : undefined}
                     />
-                  ))}
-              </div>
-            ))}
-          </div>
-          {/* Rodapé fixo (embaixo, como o cabeçalho em cima): a quantidade de atividades e o total de horas de cada dia, com a altura e as divisórias do cabeçalho. */}
-          <div className="sticky bottom-0 z-30 flex border-t border-(--theme-border-strong) bg-(--theme-bg) select-none print:hidden">
-            <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
-            {days.map((day) => (
-              <div
-                key={day}
-                className={cn(
-                  'min-w-0 flex-1 truncate border-r border-(--theme-border) py-2 pr-2 pl-3 text-center text-sm tabular-nums transition-colors last:border-r-0',
-                  // Dia em foco (cabeçalho clicado): o rodapé da coluna também fica na cor de destaque.
-                  focusedDays.has(day) ? 'bg-(--theme-accent) text-white' : 'text-(--theme-text-500)',
-                  visibility(day),
-                )}
-              >
-                {(() => {
-                  const own = activities.filter((a) => a.day === day)
-                  const minutes = own.reduce((sum, a) => sum + a.endMinutes - a.startMinutes, 0)
-                  if (own.length === 0) return <span aria-label={`${DAYS[day]}: nenhuma atividade`}>—</span>
-                  const count = `${own.length} ${own.length === 1 ? 'atividade' : 'atividades'}`
-                  return (
-                    <span aria-label={`${DAYS[day]}: ${count}, ${formatDuration(minutes)}`}>
-                      {count} · {formatDuration(minutes)}
-                    </span>
-                  )
-                })()}
-              </div>
-            ))}
-          </div>
-          {/* Cópia do bloco acompanhando o ponteiro durante a troca de lugar */}
-          {swap && swapActivity && (
-            <div
-              aria-hidden
-              className="pointer-events-none fixed z-50 flex flex-col overflow-hidden rounded-md px-1.5 py-1 text-sm leading-tight shadow-lg ring-2 ring-(--theme-accent) ring-offset-1"
-              style={{
-                left: swap.x - swap.grab.offsetX,
-                top: swap.y - swap.grab.offsetY,
-                width: swap.grab.width,
-                height: swap.grab.height,
-                backgroundColor: swapCategory?.color ?? '#64748b',
-                color: contrastText(swapCategory?.color ?? '#64748b'),
-              }}
-            >
-              <span className="truncate font-semibold">{swapCategory?.name ?? 'Categoria removida'}</span>
-              <span className="truncate text-xs opacity-80">
-                {formatRange(swapActivity.startMinutes, swapActivity.endMinutes)}
-              </span>
+                  )}
+                  {/* Movendo várias juntas: a prévia de cada uma das outras. */}
+                  {preview?.group
+                    ?.filter((g) => g.day === day)
+                    .map((g) => (
+                      <ActivityGhost
+                        key={g.activityId}
+                        range={g}
+                        valid={preview.valid}
+                        dayStart={startMinutes}
+                        color={categories.get(g.categoryId)?.color}
+                      />
+                    ))}
+                </div>
+              ))}
             </div>
-          )}
-          {/* Retângulo da seleção por área */}
-          {marquee && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute z-40 rounded-sm border border-(--theme-accent) bg-(--theme-accent)/10"
-              style={marquee}
-            />
-          )}
+            {/* Cópia do bloco acompanhando o ponteiro durante a troca de lugar */}
+            {swap && swapActivity && (
+              <div
+                aria-hidden
+                className="pointer-events-none fixed z-50 flex flex-col overflow-hidden rounded-md px-1.5 py-1 text-sm leading-tight shadow-lg ring-2 ring-(--theme-accent) ring-offset-1"
+                style={{
+                  left: swap.x - swap.grab.offsetX,
+                  top: swap.y - swap.grab.offsetY,
+                  width: swap.grab.width,
+                  height: swap.grab.height,
+                  backgroundColor: swapCategory?.color ?? '#64748b',
+                  color: contrastText(swapCategory?.color ?? '#64748b'),
+                }}
+              >
+                <span className="truncate font-semibold">{swapCategory?.name ?? 'Categoria removida'}</span>
+                <span className="truncate text-xs opacity-80">
+                  {formatRange(swapActivity.startMinutes, swapActivity.endMinutes)}
+                </span>
+              </div>
+            )}
+            {/* Retângulo da seleção por área */}
+            {marquee && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute z-40 rounded-sm border border-(--theme-accent) bg-(--theme-accent)/10"
+                style={marquee}
+              />
+            )}
+          </div>
         </div>
+        {footer}
       </div>
     </div>
   )
