@@ -37,11 +37,19 @@ type Props = {
   onCreate: () => void
 }
 
-export function Landing({ onCreate, themeMenu }: Props & { themeMenu: ReactNode }) {
+export function Landing({
+  onCreate,
+  themeMenu,
+  onOpenApp,
+}: Props & {
+  themeMenu: ReactNode
+  /** Já há cronogramas (landing aberta por `/landing`): "Abrir o app", no header, volta para ele. */
+  onOpenApp?: () => void
+}) {
   return (
     // Rola por conta própria (o app ocupa a altura da tela, sem rolagem da página).
     <div className="min-h-0 flex-1 overflow-y-auto bg-(--theme-bg) text-(--theme-text-900)">
-      <Nav themeMenu={themeMenu} />
+      <Nav themeMenu={themeMenu} onOpenApp={onOpenApp} />
       <main>
         <Hero onCreate={onCreate} />
         <Features />
@@ -73,12 +81,19 @@ function Brand() {
   )
 }
 
-/** Header: logo à esquerda e o botão "Tema" (o mesmo menu de temas do app) à direita. */
-function Nav({ themeMenu }: { themeMenu: ReactNode }) {
+/** Header: logo à esquerda e, à direita, o botão "Tema" (o mesmo menu de temas do app) e, com cronogramas, "Abrir o app". */
+function Nav({ themeMenu, onOpenApp }: { themeMenu: ReactNode; onOpenApp?: () => void }) {
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
       <Brand />
-      {themeMenu}
+      <div className="flex items-center gap-2">
+        {themeMenu}
+        {onOpenApp && (
+          <button type="button" onClick={onOpenApp} className="btn btn-primary print:hidden">
+            Abrir o app
+          </button>
+        )}
+      </div>
     </header>
   )
 }

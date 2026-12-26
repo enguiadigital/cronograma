@@ -1,7 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
+import { RouterProvider } from '@tanstack/react-router'
+import { router } from './router'
 import { ConfirmProvider } from './components/ConfirmDialog'
 
 // O Safari do iOS ignora `user-scalable=no` no gesto de pinça: bloqueia o zoom por gesto diretamente.
@@ -12,7 +13,7 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ConfirmProvider>
-      <App />
+      <RouterProvider router={router} />
     </ConfirmProvider>
   </StrictMode>,
 )

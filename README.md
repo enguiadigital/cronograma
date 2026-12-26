@@ -14,7 +14,7 @@ cronograma (Cancelar volta para a landing); com o primeiro cronograma criado, ap
 valendo na landing (desfaz a exclusão do último cronograma).
 
 **Stack:** React 19 + TypeScript + Vite, Tailwind CSS v4, Base UI (`@base-ui/react`: Combobox, Dialog, Menu, Popover, Tooltip), Motion (animação ao reordenar as
-categorias), Vitest. O arraste usa pointer events
+categorias), TanStack Router (rotas), Vitest. O arraste usa pointer events
 próprios (sem biblioteca), o que funciona com mouse, caneta e toque.
 
 ## Como rodar
@@ -31,7 +31,7 @@ Outros comandos:
 ```bash
 npm test           # testes unitários (uma execução)
 npm run test:watch # testes em modo observação
-npm run build      # checagem de tipos + build de produção em dist/
+npm run build      # checagem de tipos + build de produção em dist/ (com 404.html = index.html, para o GitHub Pages)
 npm run preview    # serve o build de produção
 npm run lint       # oxlint
 ```
@@ -40,6 +40,25 @@ No primeiro acesso não há nenhum cronograma nem categoria: o app abre a tela "
 fica aberta até um ser criado (as categorias são criadas depois, no campo Categoria da atividade).
 Para recomeçar do zero, limpe o localStorage do site.
 Os dados ficam na chave `cronograma:data`.
+
+## Rotas
+
+Feitas com o TanStack Router (`src/router.tsx`, histórico do navegador). O `App` é o layout raiz e escolhe a tela pela
+rota (`src/hooks/useAppRoute.ts`); as rotas só dão a URL e os parâmetros.
+
+| URL | Tela |
+| --- | --- |
+| `/` | Landing (sem cronogramas); com cronogramas, vai para a última tela usada (agenda ou o cronograma aberto) |
+| `/landing` | Landing, sempre (com cronogramas, o header ganha "Abrir o app"; os atalhos de teclado ficam desligados) |
+| `/agenda` | Agenda |
+| `/schedules` | Lista de cronogramas (celular); no desktop, vai para o cronograma aberto |
+| `/schedules/new` | Tela "Novo cronograma" (fechar volta para onde estava) |
+| `/schedules/:id` | Grade do cronograma; `?version=<id>` abre uma versão que não é a principal (trocar de versão não cria entrada no histórico) |
+| `/settings` | Celular: a página Configurações; desktop: o modal, sobre a agenda |
+
+Endereço desconhecido volta para `/`; cronograma que não existe (excluído) leva a outro (no celular, à lista). Em
+produção o app fica em `/cronograma/` (`basepath` do router = `base` do Vite). Como o GitHub Pages não tem fallback de
+SPA, o build copia o `index.html` para `404.html`: um link direto (ex.: `/cronograma/schedules/<id>`) abre o app na rota certa.
 
 ## Como usar
 
@@ -250,6 +269,7 @@ src/
 │   ├── defaults.ts             # dados iniciais (vazios) e dados de exemplo (testes)
 │   └── scheduleRepository.test.ts
 ├── hooks/
+│   ├── useAppRoute.ts          # a rota ativa (tela, cronograma e versão pedidos na URL)
 │   ├── usePresence.ts          # mantém modais montados enquanto animam a saída
 │   ├── useScheduleStore.ts     # estado + histórico de desfazer/refazer + persistência
 │   ├── useGridDrag.ts          # criar / mover / redimensionar com pointer events
@@ -289,6 +309,7 @@ src/
 │   ├── Summary.tsx             # horas e atividades por categoria da versão aberta (aba Detalhes)
 │   ├── Select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── Modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
+├── router.tsx                  # rotas (TanStack Router)
 └── App.tsx
 ```
 

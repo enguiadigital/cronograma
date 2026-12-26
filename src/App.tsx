@@ -57,6 +57,8 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { usePresence } from './hooks/usePresence'
 import { useScheduleStore } from './hooks/useScheduleStore'
+import { useAppRoute } from './hooks/useAppRoute'
+import { useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
 import { findConflicts, fitsGrid, validateActivity } from './lib/conflict'
 import { moveDraft, neighborActivity } from './lib/navigation'
 import type { ArrowDirection } from './lib/navigation'
@@ -118,7 +120,20 @@ export default function App() {
   /** Confirmações com o diálogo do app (no lugar do `confirm()` nativo). */
   const confirm = useConfirm()
   const { data, loaded, apply, undo, redo } = useScheduleStore(scheduleRepository)
+  /** Tela pedida pela URL (TanStack Router, ver `src/router.tsx`). */
+  const { route, scheduleId: routeScheduleId, versionId: routeVersionId } = useAppRoute()
+  const navigate = useNavigate()
+  const router = useRouter()
+  const canGoBack = useCanGoBack()
+  /** Cronograma aberto por último (fica salvo): o da URL, quando há um; senão, o da última vez. */
   const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(loadSelectedScheduleId)
+  // Abriu um cronograma pela URL: ele passa a ser o preferido (ajuste durante a renderização, sem efeito).
+  if (
+    route === 'schedule' &&
+    routeScheduleId !== preferredScheduleId &&
+    data.schedules.some((a) => a.id === routeScheduleId)
+  )
+    setPreferredScheduleId(routeScheduleId)
   /** Atividades selecionadas (Ctrl/⌘ ou Shift + clique adiciona ou remove da seleção). */
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
   /** Dias em foco: cabeçalhos clicados (Ctrl/⌘ ou Shift acumula). Destino do Ctrl+V sem o mouse na grade. */
@@ -151,8 +166,8 @@ export default function App() {
     initial: ActivityFormValues
     selector: string
   } | null>(null)
-  /** Tela "Novo cronograma" aberta (pelo +). Sem nenhum cronograma, ela fica aberta de qualquer jeito. */
-  const [newScheduleOpen, setNewScheduleOpen] = useState(false)
+  /** Tela "Novo cronograma" aberta (rota `/schedules/new`, pelo +). */
+  const newScheduleOpen = route === 'new'
   /** Cronograma sendo editado (modal "Editar": nome e grade). */
   const [editScheduleId, setEditScheduleId] = useState<string | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -197,45 +212,36 @@ export default function App() {
   const summaryShown = compactSummary ? summaryDrawerOpen : summaryOpen
 
   /**
-   * Celular: no lugar da barra lateral, três abas numa barra embaixo — a agenda (`agenda`, a página
-   * principal), a lista de cronogramas (`home`) e as configurações (`settings`, no lugar do modal do desktop); tocar num cronograma abre a página dele (`schedule`, sem a barra).
-   * Abrir um cronograma entra no histórico do navegador, para o botão "voltar" do aparelho trazer de volta à lista.
-   * A página do cronograma fica salva: ao voltar ao app, abre de novo o cronograma que estava aberto (o cronograma
-   * escolhido já é salvo à parte); senão, abre na agenda.
+   * Celular: no lugar da barra lateral, três abas numa barra embaixo — a agenda (`/agenda`, a página principal), a
+   * lista de cronogramas (`/schedules`) e as configurações (`/settings`, no lugar do modal do desktop); tocar
+   * num cronograma abre a página dele (`/schedules/$id`, sem a barra). O "voltar" do aparelho é o do navegador.
+   * Desktop: a agenda ou a grade do cronograma aberto. Em `/`, abre a última tela usada (fica salva).
    */
   const mobile = useMediaQuery(SMALL_SCREEN)
-  const [mobileView, setMobileView] = useState<'home' | 'schedule' | 'agenda' | 'settings'>(() =>
-    loadMobileScheduleOpen() ? 'schedule' : 'agenda',
-  )
-  useEffect(() => saveMobileScheduleOpen(mobileView === 'schedule'), [mobileView])
+  /** Tela que `/` abre: a última usada (no celular, a agenda ou, se estava num cronograma, ele). */
+  const startsInSchedule = mobile ? loadMobileScheduleOpen() : loadView() === 'grid'
+  /** A rota, sem `/` (vale a tela que ele abre) e sem o "Novo cronograma" (vale o que fica atrás dele). */
+  const screen: 'agenda' | 'schedules' | 'schedule' | 'settings' =
+    route === 'agenda' || route === 'schedules' || route === 'schedule' || route === 'settings'
+      ? route
+      : route === 'new'
+        ? mobile
+          ? 'schedules'
+          : 'schedule'
+        : startsInSchedule
+          ? 'schedule'
+          : 'agenda'
+  const mobileView = screen === 'schedules' ? 'home' : screen
+  /** Agenda aberta (no desktop, `/settings` abre o modal sobre a agenda). */
+  const agendaShown = screen === 'agenda' || (!mobile && screen === 'settings')
   useEffect(() => {
-    // Abriu direto no cronograma: põe a lista antes dele no histórico, para o "voltar" levar a ela.
-    // (Ao recarregar, o navegador já guarda essa entrada; a verificação evita duplicar.)
-    if (mobileView === 'schedule' && window.history.state?.mobileView !== 'schedule')
-      window.history.pushState({ mobileView: 'schedule' }, '')
-    const onPop = () => setMobileView('home')
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-    // Só ao montar (vale a página com que o app abriu).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  /** Abre a página do cronograma por cima da lista, no histórico. */
-  const openMobileSchedule = () => {
-    if (mobileView === 'schedule') return
-    window.history.pushState({ mobileView: 'schedule' }, '')
-    setMobileView('schedule')
-  }
-  const backToMobileHome = () => {
-    const state = window.history.state?.mobileView
-    if (state === 'schedule') window.history.back()
-    else setMobileView('home')
-  }
+    // Lembra a última tela, para o `/`: no celular, se estava num cronograma (qualquer outra aba conta como fora dele).
+    if (mobile) {
+      if (route === 'agenda' || route === 'schedules' || route === 'schedule' || route === 'settings')
+        saveMobileScheduleOpen(route === 'schedule')
+    } else if (route === 'agenda' || route === 'schedule') saveView(route === 'agenda' ? 'agenda' : 'grid')
+  }, [route, mobile])
 
-  /** Tela principal no desktop: a grade do cronograma aberto ou a agenda (fica salva). */
-  const [view, setView] = useState(loadView)
-  useEffect(() => saveView(view), [view])
-  /** Agenda aberta (desktop: a tela escolhida; celular: a página dela). */
-  const agendaShown = mobile ? mobileView === 'agenda' : view === 'agenda'
   /** Modal do agendamento: o horário clicado (com o agendamento dele, se já houver). */
   // Popover de agendamento: de um horário da agenda (`slot`) ou avulso novo (`slot: null`).
   const [slotDialog, setSlotDialog] = useState<{ key: string; slot: DatedSlot | null } | null>(null)
@@ -243,17 +249,20 @@ export default function App() {
   const slotPresence = usePresence(slotDialog)
 
   // Se o cronograma preferido não existe mais (excluído ou desfeito), cai no primeiro.
-  const schedule = data.schedules.find((a) => a.id === preferredScheduleId) ?? data.schedules[0] ?? null
+  const schedule =
+    data.schedules.find((a) => a.id === (route === 'schedule' ? routeScheduleId : preferredScheduleId)) ??
+    data.schedules.find((a) => a.id === preferredScheduleId) ??
+    data.schedules[0] ??
+    null
   const scheduleId = schedule?.id ?? null
   /** Grade (dias e período) do cronograma aberto. */
   const grid = schedule?.grid ?? DEFAULT_GRID
   /**
-   * Versão aberta na grade, por cronograma (não fica salva: ao abrir o app, cada cronograma mostra a principal). Se a
-   * escolhida não existe mais (excluída ou desfeita), vale a principal.
+   * Versão aberta na grade: a da URL (`?version=`; sem ela, a principal). Se a escolhida não existe mais (excluída ou
+   * desfeita), vale a principal.
    */
-  const [openVersions, setOpenVersions] = useState<Record<string, string>>({})
   const version = schedule
-    ? (schedule.versions.find((v) => v.id === openVersions[schedule.id]) ??
+    ? ((route === 'schedule' ? schedule.versions.find((v) => v.id === routeVersionId) : undefined) ??
       schedule.versions.find((v) => v.id === schedule.mainVersionId) ??
       schedule.versions[0])
     : null
@@ -282,7 +291,12 @@ export default function App() {
    * e, no celular, pelo menu do logo (Categorias).
    */
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null)
-  const settingsPresence = usePresence(settingsSection)
+  // No desktop, a rota `/settings` abre o modal (sobre a agenda); fechar volta para `/agenda`.
+  const settingsPresence = usePresence(settingsSection ?? (!mobile && route === 'settings' ? 'theme' : null))
+  const closeSettings = () => {
+    setSettingsSection(null)
+    if (route === 'settings') void navigate({ to: '/agenda', replace: true })
+  }
   /** Celular: o logo (só a marca, como no desktop) no topo da lista, da agenda e das configurações. */
   const mobileLogo = <Logo className="size-9 shrink-0" />
 
@@ -722,6 +736,22 @@ export default function App() {
     setPreferredScheduleId(id)
     selectOnly([])
   }
+  /** Abre a grade do cronograma (rota `/schedules/$id`). */
+  const openSchedule = (id: string, replace = false) => {
+    selectSchedule(id)
+    void navigate({ to: '/schedules/$scheduleId', params: { scheduleId: id }, replace })
+  }
+  /** Volta da página do cronograma (celular) para a lista: pelo histórico, se o app veio de lá. */
+  const backToMobileHome = () => {
+    if (canGoBack) router.history.back()
+    else void navigate({ to: '/schedules', replace: true })
+  }
+  const openNewSchedule = () => void navigate({ to: '/schedules/new' })
+  /** Fecha o "Novo cronograma" sem criar: volta para onde estava. */
+  const closeNewSchedule = () => {
+    if (canGoBack) router.history.back()
+    else void navigate({ to: '/', replace: true })
+  }
 
   /** Primeiro nome livre: `base`, depois `numbered(2)`, `numbered(3)`… */
   const uniqueName = (base: string, numbered = (n: number) => `${base} ${n}`) => {
@@ -742,9 +772,8 @@ export default function App() {
       mainVersionId: firstVersion.id,
     }
     apply((d) => ops.upsertSchedule(d, newSchedule))
-    selectSchedule(newSchedule.id)
-    if (mobile) openMobileSchedule()
-    setNewScheduleOpen(false)
+    // (no lugar do "Novo cronograma" no histórico)
+    openSchedule(newSchedule.id, true)
     notify(`Cronograma “${newSchedule.name}” criado.`)
   }
 
@@ -771,7 +800,9 @@ export default function App() {
       mainVersionId: '',
     }
     apply((d) => ops.duplicateSchedule(ops.upsertSchedule(d, copy), source.id, copy.id))
-    selectSchedule(copy.id)
+    // Na grade, abre a cópia; na agenda ou na lista, ela só fica marcada.
+    if (screen === 'schedule') openSchedule(copy.id)
+    else selectSchedule(copy.id)
     notify(`Cronograma duplicado como “${copy.name}”.`)
   }
 
@@ -787,7 +818,8 @@ export default function App() {
     apply((d) => ops.removeSchedule(d, schedule.id))
     notify('Cronograma excluído.')
     // Celular: excluído o cronograma aberto, volta para a lista.
-    if (mobile && mobileView === 'schedule' && schedule.id === scheduleId) backToMobileHome()
+    // (no desktop, a rota do excluído leva a outro cronograma: ver o efeito das rotas)
+    if (mobile && screen === 'schedule' && schedule.id === scheduleId) backToMobileHome()
   }
 
   /* ---------- Versões ---------- */
@@ -795,7 +827,13 @@ export default function App() {
   /** Abre a versão do cronograma aberto na grade (a seleção e o popover são da versão anterior: fecham). */
   const openVersion = (id: string) => {
     if (!schedule) return
-    setOpenVersions((open) => ({ ...open, [schedule.id]: id }))
+    // A versão fica na URL (`?version=`, sem ela a principal), sem criar outra entrada no histórico.
+    void navigate({
+      to: '/schedules/$scheduleId',
+      params: { scheduleId: schedule.id },
+      search: id === schedule.mainVersionId ? {} : { version: id },
+      replace: true,
+    })
     selectOnly([])
     setEditor(null)
   }
@@ -852,8 +890,7 @@ export default function App() {
   const openAgenda = () => {
     selectOnly([])
     setEditor(null)
-    if (mobile) setMobileView('agenda')
-    else setView('agenda')
+    void navigate({ to: '/agenda' })
   }
 
   /**
@@ -923,9 +960,8 @@ export default function App() {
         icon: <Printer size={15} />,
         onSelect: () => {
           // Outro cronograma: abre-o primeiro e imprime depois que a página dele for desenhada.
-          if (!current) selectSchedule(target.id)
-          // (no celular, na lista, a grade só existe na página do cronograma)
-          if (mobile) openMobileSchedule()
+          // (na agenda ou na lista, a grade só existe na página do cronograma)
+          if (!current || screen !== 'schedule') openSchedule(target.id)
           requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
         },
       },
@@ -1170,10 +1206,11 @@ export default function App() {
 
   // Os atalhos ficam ativos com o popover de atividade aberto (ele não é modal);
   // só os modais (grade, tela de novo cronograma) os desligam. Com a landing (nenhum cronograma), continuam ativos:
-  // o Ctrl+Z desfaz a exclusão do último.
+  // o Ctrl+Z desfaz a exclusão do último. Na landing aberta por `/landing` (com cronogramas), ficam desligados.
   // Em campos de texto/seleção as teclas mantêm o comportamento normal (ver useKeyboardShortcuts).
   useKeyboardShortcuts({
-    enabled: editScheduleId === null && !newScheduleOpen && !slotDialog,
+    enabled:
+      editScheduleId === null && !newScheduleOpen && !slotDialog && !(route === 'landing' && data.schedules.length > 0),
     onUndo: undo,
     onRedo: redo,
     onDelete: () => {
@@ -1253,9 +1290,34 @@ export default function App() {
   const newSchedulePresence = usePresence(newScheduleOpen)
   /**
    * Sem nenhum cronograma (primeiro acesso, ou todos excluídos): a landing page no lugar do app. Os atalhos continuam
-   * valendo (o Ctrl+Z desfaz a exclusão do último cronograma e volta para o app).
+   * valendo (o Ctrl+Z desfaz a exclusão do último cronograma e volta para o app). Em `/landing`, ela aparece sempre.
    */
-  const showLanding = loaded && data.schedules.length === 0
+  const hasSchedules = data.schedules.length > 0
+  const showLanding = loaded && (!hasSchedules || route === 'landing')
+
+  /**
+   * URLs que não abrem uma tela por si: `/` (com cronogramas) vai para a última tela usada; `/schedules` no desktop,
+   * para a grade; um cronograma que não existe (excluído), para outro (celular: a lista); endereço desconhecido, ou
+   * qualquer tela sem cronogramas (fora o "Novo cronograma"), para `/` (a landing). Sempre no lugar da entrada atual.
+   */
+  const firstScheduleId = data.schedules[0]?.id
+  const routeScheduleExists = data.schedules.some((a) => a.id === routeScheduleId)
+  useEffect(() => {
+    if (!loaded) return
+    const toSchedule = (id: string) =>
+      void navigate({ to: '/schedules/$scheduleId', params: { scheduleId: id }, replace: true })
+    if (!firstScheduleId) {
+      if (route !== 'index' && route !== 'new' && route !== 'landing') void navigate({ to: '/', replace: true })
+    } else if (route === 'unknown') void navigate({ to: '/', replace: true })
+    else if (route === 'index') {
+      if (startsInSchedule && scheduleId) toSchedule(scheduleId)
+      else void navigate({ to: '/agenda', replace: true })
+    } else if (route === 'schedules' && !mobile && scheduleId) toSchedule(scheduleId)
+    else if (route === 'schedule' && !routeScheduleExists) {
+      if (mobile) void navigate({ to: '/schedules', replace: true })
+      else if (scheduleId) toSchedule(scheduleId)
+    }
+  }, [loaded, route, mobile, firstScheduleId, routeScheduleExists, startsInSchedule, scheduleId, navigate])
 
   if (!loaded) {
     return <div className="grid min-h-dvh place-items-center text-(--theme-text-500)">Carregando…</div>
@@ -1266,8 +1328,9 @@ export default function App() {
       {showLanding ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <Landing
-            onCreate={() => setNewScheduleOpen(true)}
+            onCreate={openNewSchedule}
             themeMenu={<ThemeMenu value={theme} onChange={setTheme} />}
+            onOpenApp={hasSchedules ? () => void navigate({ to: '/' }) : undefined}
           />
         </div>
       ) : (
@@ -1287,10 +1350,9 @@ export default function App() {
               activities={ops.mainActivities(data)}
               selectedId={scheduleId}
               onOpen={(id) => {
-                selectSchedule(id)
-                openMobileSchedule()
+                openSchedule(id)
               }}
-              onCreate={() => setNewScheduleOpen(true)}
+              onCreate={openNewSchedule}
               scheduleActions={scheduleActions}
               onReorder={reorderSchedules}
               headerStart={mobileLogo}
@@ -1304,10 +1366,9 @@ export default function App() {
                   // Na agenda nenhuma bolinha fica marcada; clicar numa volta para a grade dela.
                   selectedId={agendaShown ? null : scheduleId}
                   onSelect={(id) => {
-                    selectSchedule(id)
-                    setView('grid')
+                    openSchedule(id)
                   }}
-                  onCreate={() => setNewScheduleOpen(true)}
+                  onCreate={openNewSchedule}
                   scheduleActions={scheduleActions}
                   menuFinalFocus={scheduleMenuFinalFocus}
                   onReorder={reorderSchedules}
@@ -1503,11 +1564,7 @@ export default function App() {
                         <div className="grid flex-1 place-items-center border-t border-(--theme-border) p-10 text-center">
                           <div>
                             <p className="font-medium text-(--theme-text-800)">Nenhum cronograma criado</p>
-                            <button
-                              type="button"
-                              onClick={() => setNewScheduleOpen(true)}
-                              className="btn btn-primary mt-3"
-                            >
+                            <button type="button" onClick={openNewSchedule} className="btn btn-primary mt-3">
                               <Plus size={16} /> Novo cronograma
                             </button>
                           </div>
@@ -1524,7 +1581,12 @@ export default function App() {
 
       {/* Celular: abas da agenda, da lista de cronogramas e das configurações (some na página de um cronograma). */}
       {!showLanding && mobile && mobileView !== 'schedule' && (
-        <MobileTabBar value={mobileView} onChange={setMobileView} />
+        <MobileTabBar
+          value={mobileView}
+          onChange={(tab) =>
+            void navigate({ to: tab === 'agenda' ? '/agenda' : tab === 'home' ? '/schedules' : '/settings' })
+          }
+        />
       )}
 
       {/* Menu de contexto da atividade (botão direito), aberto no ponto do clique. */}
@@ -1623,7 +1685,7 @@ export default function App() {
             const created = next.filter((c) => !data.categories.some((old) => old.id === c.id)).at(-1)
             if (created && editor) setCategoryToSelect(created.id)
           }}
-          onClose={() => setSettingsSection(null)}
+          onClose={closeSettings}
         />
       )}
       {editPresence.shown && (
@@ -1657,7 +1719,7 @@ export default function App() {
           open={newSchedulePresence.open}
           onClosed={newSchedulePresence.onClosed}
           onCreate={createSchedule}
-          onCancel={() => setNewScheduleOpen(false)}
+          onCancel={closeNewSchedule}
         />
       )}
 
