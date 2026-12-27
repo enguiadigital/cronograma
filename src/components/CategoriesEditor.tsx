@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { CalendarCheck, CalendarX, Plus, Trash2 } from 'lucide-react'
 import { Reorder, useDragControls } from 'motion/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, SetStateAction } from 'react'
@@ -29,8 +29,8 @@ function moveBy<T extends { id: string }>(list: T[], id: string, step: -1 | 1): 
 }
 
 /**
- * Lista do modal "Gerenciar categorias": editar nome e cor, excluir e reordenar as categorias
- * (arrastando pelo quadrado da cor ou com ↑/↓ nele). A reordenação é animada com o `Reorder` do Motion.
+ * Lista do modal "Gerenciar categorias": editar nome e cor, ligar ou desligar "aceita agendamentos", excluir e
+ * reordenar as categorias (arrastando pelo quadrado da cor ou com ↑/↓ nele). A reordenação é animada com o `Reorder` do Motion.
  * Trabalha sobre um rascunho, salvo pelo modal.
  */
 export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) {
@@ -97,6 +97,7 @@ function CategoryRow({
   /** Arraste pelo quadrado da cor acabou de acontecer: o clique ao soltar não abre a paleta. */
   const justDraggedRef = useRef(false)
   const blank = c.name.trim() === ''
+  const bookable = c.bookable !== false
   // Categoria nova em branco: o foco vem para cá, com o cursor depois do texto. Já com nome (criada pelo campo do
   // rodapé): só rola até ela, e o foco fica no campo para adicionar outra.
   const inputRef = useRef<HTMLInputElement>(null)
@@ -177,6 +178,20 @@ function CategoryRow({
           aria-label="Nome da categoria"
           aria-invalid={blank && !isNew}
         />
+        {/* Aceita agendamentos (padrão: sim): as atividades dela aparecem como horários livres na agenda. */}
+        <TooltipButton
+          onClick={() => onChange({ bookable: !bookable })}
+          content={bookable ? 'Aceita agendamentos' : 'Não aceita agendamentos'}
+          side="top"
+          aria-pressed={bookable}
+          aria-label={`${c.name} aceita agendamentos`}
+          className={cn(
+            'btn-icon shrink-0',
+            bookable ? 'text-(--theme-accent)' : 'text-(--theme-text-400) hover:text-(--theme-text-700)',
+          )}
+        >
+          {bookable ? <CalendarCheck size={16} /> : <CalendarX size={16} />}
+        </TooltipButton>
         <TooltipButton
           onClick={onRemove}
           content="Excluir categoria"

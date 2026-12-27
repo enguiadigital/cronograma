@@ -1,10 +1,21 @@
 import { Popover as BasePopover } from '@base-ui/react/popover'
-import { Check, ChevronDown, MapPin, NotebookPen, Plus, Video } from 'lucide-react'
+import { CalendarCheck, Check, ChevronDown, MapPin, NotebookPen, Plus, Settings, Tags, Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadAgendaPrefs, saveAgendaPrefs } from '../data/scheduleRepository'
 import type { AgendaDay, AgendaFilter, AgendaPeriod, DateRange, DatedSlot } from '../lib/agenda'
-import { NO_FILTER, agendaDays, filterSlots, isFiltering, monthOf, sameRange, slotKey, weekOf } from '../lib/agenda'
+import {
+  NO_FILTER,
+  agendaDays,
+  bookableUnset,
+  filterSlots,
+  isBookable,
+  isFiltering,
+  monthOf,
+  sameRange,
+  slotKey,
+  weekOf,
+} from '../lib/agenda'
 import { addDays, formatDateLong, todayISO } from '../lib/dates'
 import { cn, initials } from '../lib/misc'
 import { formatRange } from '../lib/time'
@@ -27,6 +38,10 @@ type Props = {
   newAppointmentOpen: boolean
   /** À esquerda do título (no celular, o logo). */
   headerStart?: ReactNode
+  /** Guarda quais categorias aceitam agendamentos (as outras não). */
+  onSaveBookable: (categoryIds: string[]) => void
+  /** Abre Configurações › Categorias (sem nenhuma categoria, a agenda pede para criar). */
+  onManageCategories: () => void
 }
 
 const PERIOD_OPTIONS: { value: Exclude<AgendaPeriod, 'custom'>; label: string; range: (today: string) => DateRange }[] =
@@ -60,6 +75,8 @@ export function AgendaPage({
   onNewAppointment,
   newAppointmentOpen,
   headerStart,
+  onSaveBookable,
+  onManageCategories,
 }: Props) {
   const today = todayISO()
   // Período, datas escolhidas e filtros ficam salvos (voltam como estavam).
@@ -134,6 +151,8 @@ export function AgendaPage({
               onFilterChange={setFilter}
               activeSlotKey={activeSlotKey}
               onOpenSlot={onOpenSlot}
+              onSaveBookable={onSaveBookable}
+              onManageCategories={onManageCategories}
             />
           )}
         </div>
@@ -167,6 +186,8 @@ function AgendaDays({
   onFilterChange,
   activeSlotKey,
   onOpenSlot,
+  onSaveBookable,
+  onManageCategories,
 }: {
   data: AppData
   range: DateRange
@@ -175,18 +196,27 @@ function AgendaDays({
   activeSlotKey: string | null
   onFilterChange: (filter: AgendaFilter) => void
   onOpenSlot: (slot: DatedSlot) => void
+  onSaveBookable: (categoryIds: string[]) => void
+  onManageCategories: () => void
 }) {
   const today = todayISO()
-  // Cronogramas e categorias que não existem mais (excluídos) não filtram.
+  // Só as categorias que aceitam agendamentos entram no filtro.
+  const bookable = data.categories.filter(isBookable)
+  // Cronogramas e categorias que não existem mais (excluídos) ou que não aceitam agendamentos não filtram.
   const active: AgendaFilter = {
     ...filter,
     scheduleIds: filter.scheduleIds.filter((id) => data.schedules.some((s) => s.id === id)),
-    categoryIds: filter.categoryIds.filter((id) => data.categories.some((c) => c.id === id)),
+    categoryIds: filter.categoryIds.filter((id) => bookable.some((c) => c.id === id)),
   }
   const filtering = isFiltering(active)
   const days = agendaDays(data, range).map((d) => ({ ...d, slots: filterSlots(d.slots, active) }))
   const withSlots = days.filter((d) => d.slots.length > 0)
   const booked = (day: AgendaDay) => day.slots.filter((s) => s.appointment).length
+
+  // Primeira vez: antes de tudo, quais categorias aceitam agendamentos (ocupa a área toda, sem filtros nem horários).
+  // Sem nenhuma categoria, pede para criar (depois de criadas, vem a pergunta).
+  if (data.categories.length === 0) return <NoCategories onCreate={onManageCategories} />
+  if (bookableUnset(data.categories)) return <BookableSetup categories={data.categories} onSave={onSaveBookable} />
 
   return (
     <>
@@ -194,7 +224,7 @@ function AgendaDays({
       <AgendaFilters
         leading={dateControls}
         schedules={data.schedules}
-        categories={data.categories}
+        categories={bookable}
         filter={active}
         onChange={onFilterChange}
       />
@@ -604,5 +634,109 @@ function FilterButton({
         </BasePopover.Positioner>
       </BasePopover.Portal>
     </BasePopover.Root>
+  )
+}
+
+/**
+ * Configuração da agenda sem nenhuma categoria: ocupa a área toda, centralizada (como a pergunta das categorias que
+ * aceitam agendamentos, que vem depois). "Criar categorias" abre Configurações › Categorias.
+ */
+function NoCategories({ onCreate }: { onCreate: () => void }) {
+  return (
+    <section
+      aria-labelledby="no-categories-title"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10 text-center"
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-(--theme-icon)">
+        <Tags size={22} />
+      </span>
+      <h3 id="no-categories-title" className="mt-4 text-lg font-semibold text-balance text-(--theme-text-900)">
+        Crie as categorias primeiro
+      </h3>
+      <p className="mt-1.5 max-w-md text-sm text-pretty text-(--theme-text-600)">
+        Os horários da agenda vêm das atividades dos cronogramas, e cada atividade tem uma categoria (ex.: Atendimento,
+        Reunião). Depois de criar, escolha quais podem receber agendamentos.
+      </p>
+      <button type="button" onClick={onCreate} className="btn btn-primary mt-6">
+        Criar categorias
+      </button>
+    </section>
+  )
+}
+
+/**
+ * Configuração da agenda, na primeira vez (enquanto nenhuma categoria tem a escolha guardada): ocupa a área toda,
+ * centralizada, no lugar dos filtros e dos horários. Pergunta quais categorias podem receber agendamentos; todas
+ * começam desmarcadas e tocar numa marca ou desmarca ("Salvar" só com pelo menos uma marcada). "Salvar" guarda a escolha nas categorias (as desmarcadas deixam de
+ * aparecer como horários livres) e a agenda aparece; dá para mudar depois em Configurações › Categorias.
+ */
+function BookableSetup({ categories, onSave }: { categories: Category[]; onSave: (categoryIds: string[]) => void }) {
+  const [checked, setChecked] = useState<string[]>([])
+  const toggle = (id: string) => setChecked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+  return (
+    <section
+      aria-labelledby="bookable-setup-title"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10 text-center"
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-(--theme-icon)">
+        <CalendarCheck size={22} />
+      </span>
+      <h3 id="bookable-setup-title" className="mt-4 text-lg font-semibold text-balance text-(--theme-text-900)">
+        Quais categorias podem receber agendamentos?
+      </h3>
+      <p className="mt-1.5 max-w-md text-sm text-pretty text-(--theme-text-600)">
+        Você pode mudar depois em{' '}
+        <span className="whitespace-nowrap">
+          <Settings size={15} aria-hidden className="inline-block -translate-y-px align-middle" /> Configurações
+        </span>{' '}
+        ›{' '}
+        <span className="whitespace-nowrap">
+          <Tags size={15} aria-hidden className="inline-block -translate-y-px align-middle" /> Categorias
+        </span>
+        .
+      </p>
+      <div
+        role="group"
+        aria-label="Categorias que aceitam agendamentos"
+        className="mt-6 flex max-w-lg flex-wrap justify-center gap-2"
+      >
+        {categories.map((c) => {
+          const on = checked.includes(c.id)
+          return (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(c.id)}
+              className={cn(
+                'inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm ring-1 transition outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
+                on
+                  ? 'font-medium text-(--theme-text-900) ring-(--theme-border-strong)'
+                  : 'text-(--theme-text-500) ring-(--theme-border) hover:bg-slate-50',
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn('size-2.5 shrink-0 rounded-full transition-opacity', !on && 'opacity-40')}
+                style={{ backgroundColor: c.color }}
+              />
+              <span>{c.name}</span>
+              {on && <Check size={14} className="-mr-0.5 shrink-0 text-(--theme-accent)" />}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-4 text-xs text-(--theme-text-500)">
+        {checked.length === 0 ? 'Marque pelo menos uma' : `${checked.length} de ${categories.length} aceitam`}
+      </p>
+      <button
+        type="button"
+        disabled={checked.length === 0}
+        onClick={() => onSave(checked)}
+        className="btn btn-primary mt-6"
+      >
+        Salvar
+      </button>
+    </section>
   )
 }

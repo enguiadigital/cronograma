@@ -98,7 +98,8 @@ export function formatDateRange({ start, end }: DateRange, now = new Date()): st
 }
 
 /**
- * Horários da semana: as atividades do cenário principal de cada cronograma, por dia, início e ordem dos cronogramas.
+ * Horários da semana: as atividades do cenário principal de cada cronograma (só das categorias que aceitam
+ * agendamentos), por dia, início e ordem dos cronogramas.
  */
 function weeklySlots(data: Pick<AppData, 'schedules' | 'categories' | 'activities'>): WeeklySlot[] {
   const schedules = new Map(data.schedules.map((s) => [s.id, s]))
@@ -109,7 +110,8 @@ function weeklySlots(data: Pick<AppData, 'schedules' | 'categories' | 'activitie
     const schedule = schedules.get(activity.scheduleId)
     if (schedule?.mainScenarioId !== activity.scenarioId) continue
     const category = categories.get(activity.categoryId)
-    if (schedule && category) slots.push({ activity, schedule, category })
+    // Categorias que não aceitam agendamentos não viram horários livres.
+    if (schedule && category && category.bookable !== false) slots.push({ activity, schedule, category })
   }
   return slots.sort(
     (a, b) =>
@@ -219,3 +221,10 @@ export function filterSlots(slots: DatedSlot[], f: AgendaFilter): DatedSlot[] {
       (f.status === 'all' || (f.status === 'booked') === !!s.appointment),
   )
 }
+
+/** Aceita agendamentos (sem o campo, aceita). */
+export const isBookable = (category: Category) => category.bookable !== false
+
+/** A agenda ainda não perguntou quais categorias aceitam agendamentos: nenhuma tem a escolha guardada. */
+export const bookableUnset = (categories: Category[]) =>
+  categories.length > 0 && categories.every((c) => c.bookable === undefined)

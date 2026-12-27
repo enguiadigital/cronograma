@@ -17,7 +17,16 @@ export type Schedule = {
 /** Cenário de um cronograma (as atividades dele apontam para ele por `scenarioId`). */
 export type Scenario = { id: string; name: string }
 
-export type Category = { id: string; name: string; color: string }
+export type Category = {
+  id: string
+  name: string
+  color: string
+  /**
+   * Aceita agendamentos: as atividades dela aparecem como horários livres na agenda. Sem o campo, aceita; enquanto
+   * nenhuma categoria tem o campo, a agenda pergunta quais aceitam.
+   */
+  bookable?: boolean
+}
 
 export type Activity = {
   id: string

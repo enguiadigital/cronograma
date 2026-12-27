@@ -42,7 +42,7 @@ export function parseAppData(raw: unknown): AppData {
     if (!isObject(c) || !nonEmptyString(c.id) || !nonEmptyString(c.name) || !color) {
       throw new Error(`Categoria #${i + 1} inválida (precisa de "id", "name" e "color" em hexadecimal).`)
     }
-    return { id: c.id, name: c.name, color }
+    return { id: c.id, name: c.name, color, ...(typeof c.bookable === 'boolean' ? { bookable: c.bookable } : {}) }
   })
 
   assertUniqueIds(schedules, 'cronogramas')

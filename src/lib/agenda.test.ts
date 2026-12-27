@@ -4,6 +4,7 @@ import type { AgendaFilter, DateRange } from './agenda'
 import {
   NO_FILTER,
   agendaDays,
+  bookableUnset,
   filterSlots,
   formatDateRange,
   DEFAULT_AGENDA_PREFS,
@@ -168,6 +169,29 @@ describe('agendaDays', () => {
     )
     expect(gone.appointments).toEqual([appointment])
     expect(at(gone)[0]).toMatchObject({ scheduleName: 'Bianca', categoryName: 'Reunião', categoryColor: '#c4b5fd' })
+  })
+})
+
+describe('categorias que aceitam agendamentos', () => {
+  const monday = { start: '2026-12-21', end: '2026-12-21' }
+  it('as que não aceitam não viram horários livres', () => {
+    const d = data()
+    d.categories = d.categories.map((c) => (c.id === 'almoco' ? { ...c, bookable: false } : c))
+    const slots = agendaDays(d, monday)[0].slots
+    expect(slots.length).toBeGreaterThan(0)
+    expect(slots.every((s) => s.categoryId === 'reuniao')).toBe(true)
+  })
+  it('a agenda pergunta enquanto nenhuma categoria tem a escolha guardada', () => {
+    const d = data()
+    expect(bookableUnset(d.categories)).toBe(true)
+    expect(bookableUnset([])).toBe(false)
+    expect(bookableUnset([{ ...d.categories[0], bookable: true }, d.categories[1]])).toBe(false)
+  })
+  it('a escolha é guardada nos dados', () => {
+    const d = data()
+    d.categories = [{ ...d.categories[0], bookable: false }, d.categories[1]]
+    const parsed = parseAppData(JSON.parse(JSON.stringify(d)))
+    expect(parsed.categories.map((c) => c.bookable)).toEqual([false, undefined])
   })
 })
 

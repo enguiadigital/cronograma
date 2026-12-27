@@ -744,6 +744,12 @@ export default function App() {
     notify('Categorias salvas.')
   }
 
+  /** Agenda (primeira vez): guarda quais categorias aceitam agendamentos; as outras não. */
+  const saveBookable = (categoryIds: string[]) => {
+    apply((d) => ({ ...d, categories: d.categories.map((c) => ({ ...c, bookable: categoryIds.includes(c.id) })) }))
+    notify('Categorias da agenda salvas.')
+  }
+
   /** Cria uma categoria direto pela busca do popover e já o escolhe na atividade. */
   const createCategory = (name: string, color = nextCategoryColor(data.categories)) => {
     const category = { id: createId(), name, color }
@@ -1449,6 +1455,8 @@ export default function App() {
                       setSlotDialog((open) => (open && !open.slot ? null : { key: createId(), slot: null }))
                     }
                     newAppointmentOpen={!!slotDialog && !slotDialog.slot}
+                    onSaveBookable={saveBookable}
+                    onManageCategories={() => setSettingsSection('categories')}
                     onOpenSlot={(slot) =>
                       // Clicar de novo no horário aberto fecha o popover.
                       setSlotDialog((open) =>

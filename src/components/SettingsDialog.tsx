@@ -198,7 +198,13 @@ export function CategoriesSection({
   const next = categoriesToSave(draft, isNew, categories)
   const changed =
     next.length !== categories.length ||
-    next.some((c, i) => c.id !== categories[i].id || c.name !== categories[i].name || c.color !== categories[i].color)
+    next.some(
+      (c, i) =>
+        c.id !== categories[i].id ||
+        c.name !== categories[i].name ||
+        c.color !== categories[i].color ||
+        (c.bookable ?? true) !== (categories[i].bookable ?? true),
+    )
   const save = () => (changed ? onSave(next) : onCancel())
 
   return (

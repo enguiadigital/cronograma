@@ -152,6 +152,12 @@ algo muda). O logo fica à esquerda do título de cada aba.
   sem horário não aparecem. Clicar numa bolinha da barra lateral volta para a grade daquele cronograma. A tela aberta
   (grade ou agenda) é lembrada (`cronograma:view`); as opções da agenda — período, datas escolhidas, situação, cronogramas e
   categorias — também (`cronograma:agenda`), e voltam como estavam ("Hoje" e "Esta semana" acompanham o dia).
+- **Categorias que aceitam agendamentos:** só as atividades das categorias que aceitam aparecem como horários livres
+  (e só elas entram no filtro de Categoria). Enquanto nenhuma categoria tem essa escolha guardada, a agenda mostra só a
+  pergunta **"Quais categorias podem receber agendamentos?"**, centralizada na área toda (sem filtros nem horários),
+  com todas desmarcadas: tocar numa marca ou desmarca e **Salvar** (com pelo menos uma marcada) guarda a escolha e mostra a agenda (um Ctrl+Z desfaz). Sem nenhuma categoria, a agenda mostra no lugar **"Crie as categorias primeiro"**, com
+  **Criar categorias** (abre Configurações › Categorias); criadas, vem a pergunta. Depois, muda-se pelo botão de calendário de cada
+  categoria em Configurações › Categorias. Categorias novas aceitam.
 - **Agendar** (na agenda): clique num horário livre ("Livre · categoria"; no computador, "Agendar" aparece no hover; no
   celular, o +) para abrir um popover no centro da tela (na horizontal), com o topo no topo da linha, que fica destacada (perto do fim
   da tela, ele sobe e termina no fim da linha) (no celular, um drawer que sobe de baixo; fecha com Esc, clique
@@ -176,7 +182,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   mesmo formulário e mais campos: **data** (padrão: hoje; `DateField`, no visual dos outros campos: dá para digitar —
   "24/12/2026", "24/12", "2412", "hoje", "amanhã"… — ou escolher no calendário, o mesmo do período da agenda, que abre
   ao clicar e acompanha o que é digitado), **início**
-  e **fim** (padrão: a próxima meia hora, por 1 hora), **cronograma** e **categoria** (obrigatórios; já escolhidos se só houver
+  e **fim** (padrão: a próxima meia hora, por 1 hora), **cronograma** e **categoria** (obrigatórios; na categoria, só as que aceitam agendamentos; já escolhidos se só houver
   um). **Início** e **fim** são campos de hora livres (`TimeField`, o mesmo campo de hora usado em todo o app, com o
   Autocomplete do Base UI): aceitam qualquer
   horário digitado ("9", "930", "9:30", "9h30", "10:07"…) e o texto filtra a lista de sugestões, de 15 em 15 minutos
@@ -203,7 +209,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   ao salvar, a última categoria criada passa a ser a escolhida nele). A seção tem **Salvar** e **Cancelar** (Cancelar,
   Esc ou fechar descartam; trocar para a seção Tema não perde o que foi editado; salvar é um passo de desfazer). Crie (campo “Nova categoria” no topo, com a bolinha da cor — abre a paleta e já vem com a próxima
   cor livre — e o botão **+**, ou Enter), renomeie, troque a cor (clique na bolinha de cor para abrir a paleta com os tons 300
-  do Tailwind), exclua ou reordene as categorias (clique e arraste a bolinha da cor — só o clique abre a paleta —, ou foque a
+  do Tailwind), ligue ou desligue **aceita agendamentos** (o botão de calendário ao lado da lixeira), exclua ou reordene as categorias (clique e arraste a bolinha da cor — só o clique abre a paleta —, ou foque a
   bolinha e use ↑/↓). A ordem é a usada na
   escolha da categoria e na legenda. Não há Cancelar nem Salvar: as mudanças são salvas ao sair da tela
   (‹ — a tela não tem o × —, Esc ou fechando o popover), num passo de desfazer. Uma categoria que já existia deixada sem nome mantém o nome

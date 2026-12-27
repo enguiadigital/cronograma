@@ -17,6 +17,7 @@ import { IconField, ModeOption, SummaryLine } from '../components/AppointmentFie
 import { TimeField } from '../components/TimeField'
 import { Select } from '../components/Select'
 import { TooltipButton } from '../components/Tooltip'
+import { isBookable } from '../lib/agenda'
 import type { DatedSlot } from '../lib/agenda'
 import { DateField } from '../components/DateField'
 import { formatDateLong, todayISO } from '../lib/dates'
@@ -65,8 +66,10 @@ function nextStart(): number {
 export function useAppointmentForm({ slot, schedules, categories, onSave, onDelete, onClose }: AppointmentFormProps) {
   const titleRef = useRef<HTMLInputElement>(null)
   const saved = slot?.appointment
+  // Só as categorias que aceitam agendamentos podem ser escolhidas.
+  const bookable = categories.filter(isBookable)
   // Data, horário, cronograma e categoria: os do horário (ou do agendamento dele); no avulso novo, a próxima meia hora
-  // de hoje e, se só houver um, o cronograma e a categoria.
+  // de hoje e, se só houver um, o cronograma e a categoria (entre as que aceitam agendamentos).
   const [date, setDate] = useState(slot?.date ?? todayISO())
   const [start, setStart] = useState(() => slot?.startMinutes ?? nextStart())
   const [end, setEnd] = useState(() => slot?.endMinutes ?? Math.min(nextStart() + 60, MIDNIGHT))
@@ -74,7 +77,7 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
     () => slot?.scheduleId ?? (schedules.length === 1 ? schedules[0].id : ''),
   )
   const [categoryId, setCategoryId] = useState(
-    () => slot?.categoryId ?? (categories.length === 1 ? categories[0].id : ''),
+    () => slot?.categoryId ?? (bookable.length === 1 ? bookable[0].id : ''),
   )
   // Num horário, data/horário e cronograma/categoria aparecem como uma linha de texto cada; clicar nela mostra os campos
   // (e foca o primeiro). No avulso novo, os campos já aparecem.
@@ -262,8 +265,8 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
             labelClassName="sr-only"
             icon={<Tag size={16} />}
             placeholder="Categoria"
-            value={categories.some((c) => c.id === categoryId) ? categoryId : ''}
-            options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
+            value={bookable.some((c) => c.id === categoryId) ? categoryId : ''}
+            options={bookable.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
             onChange={setCategoryId}
           />
         </>
