@@ -51,7 +51,7 @@ type Session = {
 
 type Options = {
   scheduleId: string
-  versionId: string
+  scenarioId: string
   /** Altura atual de uma linha de 30 min, em px. */
   rowHeight: number
   /** Dias exibidos e período da grade. */
@@ -181,11 +181,11 @@ export function useGridDrag(options: Options) {
       }
     }
 
-    const { activities, scheduleId, versionId } = optionsRef.current
+    const { activities, scheduleId, scenarioId } = optionsRef.current
     const copy = mode === 'move' && session.copy
     // A cópia não pode sobrepor nem a própria original (que continua no lugar).
     const valid =
-      validateActivity(activities, { ...range, scheduleId, versionId }, copy ? undefined : activity?.id, grid) === null
+      validateActivity(activities, { ...range, scheduleId, scenarioId }, copy ? undefined : activity?.id, grid) === null
     return { ...range, mode, activityId: activity?.id, categoryId: activity?.categoryId, valid, copy }
   }
 
@@ -196,7 +196,7 @@ export function useGridDrag(options: Options) {
   const computeGroupPreview = (session: Session, clientX: number, rawDelta: number): DragPreview => {
     const activity = session.activity!
     const all = [activity, ...session.group!]
-    const { grid, activities, scheduleId, versionId } = optionsRef.current
+    const { grid, activities, scheduleId, scenarioId } = optionsRef.current
     const minStart = Math.min(...all.map((a) => a.startMinutes))
     const maxEnd = Math.max(...all.map((a) => a.endMinutes))
     const delta = clamp(rawDelta, grid.startMinutes - minStart, grid.endMinutes - maxEnd)
@@ -214,7 +214,7 @@ export function useGridDrag(options: Options) {
     const ids = new Set(all.map((a) => a.id))
     const others = copy ? activities : activities.filter((a) => !ids.has(a.id))
     const valid = all.every(
-      (a) => validateActivity(others, { ...place(a), scheduleId, versionId }, undefined, grid) === null,
+      (a) => validateActivity(others, { ...place(a), scheduleId, scenarioId }, undefined, grid) === null,
     )
     return {
       ...place(activity),

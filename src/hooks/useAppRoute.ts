@@ -13,14 +13,14 @@ const ROUTES: Record<string, AppRoute> = {
   '/settings': 'settings',
 }
 
-/** A rota ativa, com o cronograma (`/schedules/$scheduleId`) e a versão (`?version=`) pedidos na URL. */
+/** A rota ativa, com o cronograma (`/schedules/$scheduleId`) e o cenário (`?scenario=`) pedidos na URL. */
 export function useAppRoute() {
   const routeId = useRouterState({ select: (s) => s.matches.at(-1)?.routeId })
   const params: { scheduleId?: string } = useParams({ strict: false })
-  const search: { version?: string } = useSearch({ strict: false })
+  const search: { scenario?: string } = useSearch({ strict: false })
   return {
     route: (routeId && ROUTES[routeId]) || 'unknown',
     scheduleId: params.scheduleId ?? null,
-    versionId: search.version ?? null,
+    scenarioId: search.scenario ?? null,
   }
 }

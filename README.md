@@ -8,8 +8,8 @@ movimentação e redimensionamento de atividades por clique e arraste.
 **Landing page:** sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app mostra uma landing page
 (`src/landing/Landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
 agendados; clicando numa bolinha, a grade de um dos três cronogramas de exemplo, com o painel "Mais detalhes"; o logo volta à agenda —, recursos (cronograma, agenda,
-agendamentos, filtros, categorias, versões, resumo…), uma seção sobre as versões (texto e uma prévia da aba Versões em que clicar numa
-versão faz dela a principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre a tela de novo
+agendamentos, filtros, categorias, cenários, resumo…), uma seção sobre os cenários (texto e uma prévia da aba Cenários em que clicar num
+cenário faz dele o principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre a tela de novo
 cronograma (Cancelar volta para a landing); com o primeiro cronograma criado, aparece o app. O Ctrl+Z continua
 valendo na landing (desfaz a exclusão do último cronograma).
 
@@ -53,7 +53,7 @@ rota (`src/hooks/useAppRoute.ts`); as rotas só dão a URL e os parâmetros.
 | `/agenda` | Agenda |
 | `/schedules` | Lista de cronogramas (celular); no desktop, vai para o cronograma aberto |
 | `/schedules/new` | Tela "Novo cronograma" (fechar volta para onde estava) |
-| `/schedules/:id` | Grade do cronograma; `?version=<id>` abre uma versão que não é a principal (trocar de versão não cria entrada no histórico) |
+| `/schedules/:id` | Grade do cronograma; `?scenario=<id>` abre um cenário que não é o principal (trocar de cenário não cria entrada no histórico; links antigos com `?version=` continuam abrindo) |
 | `/settings` | Celular: a página Configurações; desktop: o modal, sobre a agenda |
 
 Endereço desconhecido volta para `/`; cronograma que não existe (excluído) leva a outro (no celular, à lista). Em
@@ -123,19 +123,21 @@ algo muda). O logo fica à esquerda do título de cada aba.
 - **Renomear cronograma:** menu do cronograma → Editar (o nome acima da grade não é editável).
 - **Mais detalhes** (ícone de informação à direita do nome): abre e fecha à direita o painel (no celular, um drawer que sobe de
   baixo), com o cabeçalho **Detalhes**: o total de horas e de atividades da semana, e, em abas, as horas **por categoria** ou, **por dia**, quantas
-  atividades e quantas horas (barra nas cores das categorias, proporcional ao dia mais cheio), da versão
-  aberta na grade. A preferência de deixar aberto é lembrada.
-- **Versões:** cada cronograma tem uma ou mais versões, todas na mesma grade (dias e período), cada uma com as suas
-  atividades. A **principal** (marcada com uma estrela) é a única usada na agenda e na contagem da lista do celular; as outras
+  atividades e quantas horas (barra nas cores das categorias, proporcional ao dia mais cheio), do cenário
+  aberto na grade. A preferência de deixar aberto é lembrada.
+- **Cenários:** cada cronograma tem um ou mais cenários, todos na mesma grade (dias e período), cada um com as suas
+  atividades. O **principal** (marcado com uma estrela) é o único usado na agenda e na contagem da lista do celular; os outros
   servem para planejar mudanças sem afetar a agenda.
-  No rodapé da grade, as versões aparecem como **abas** (como as de uma planilha):
-  a aberta fica destacada, a principal tem a estrela, clicar numa a abre (dois cliques renomeiam) e o **+** cria uma nova versão
-  ("Versão N", cópia da aberta, que abre na grade sem virar a principal). A setinha de cada aba (ou o botão direito nela) abre o menu: **Usar na agenda**
-  (vira a principal), **Renomear** (o nome vira um campo na aba: Enter ou sair salva, Esc cancela) e **Excluir** (com confirmação, junto com as
-  atividades dela; a principal não pode ser excluída, escolha outra antes). A versão aberta fica na URL (`?version=`); sem ela, abre a
+  No rodapé da grade, os cenários aparecem como **abas** (como as de uma planilha):
+  o aberto fica destacado, o principal tem a estrela, clicar num o abre (dois cliques renomeiam) e o **+** cria um novo cenário
+  ("Cenário N", cópia do aberto, que abre na grade sem virar o principal). A setinha de cada aba (ou o botão direito nela) abre o menu: **Usar na agenda**
+  (vira o principal), **Renomear** (o nome vira um campo na aba: Enter ou sair salva, Esc cancela) e **Excluir** (com confirmação, junto com as
+  atividades dele; o principal não pode ser excluído, escolha outro antes). O cenário aberto fica na URL (`?scenario=`); sem ele, abre o
   principal.
-  Conflitos e colar valem dentro da versão aberta. Duplicar o cronograma copia todas as versões; mudar a grade vale
-  para todas. Dados de antes das versões ganham uma só, "Versão 1", como principal.
+  Conflitos e colar valem dentro do cenário aberto. Duplicar o cronograma copia todos os cenários; mudar a grade vale
+  para todos. Dados de antes dos cenários ganham um só, "Cenário 1", como principal; os nomes padrão antigos ("Versão N")
+  viram "Cenário N". Nos dados, os campos são `scenarios`, `mainScenarioId` e `scenarioId`; dados salvos com os nomes
+  antigos (`versions`, `mainVersionId`, `versionId`) continuam carregando.
 - **Excluir** (menu do cronograma): exclui o cronograma e as atividades dele, após confirmação (um Ctrl+Z desfaz).
 - **Agenda** (caderno de agendamento; o logo no topo da barra lateral; no celular, a aba **Agenda**,
   a página principal): uma visualização dos horários das atividades de todos os cronogramas, dia a dia, num
@@ -273,7 +275,7 @@ src/
 │   ├── defaults.ts             # dados iniciais (vazios) e dados de exemplo (testes)
 │   └── scheduleRepository.test.ts
 ├── hooks/
-│   ├── useAppRoute.ts          # a rota ativa (tela, cronograma e versão pedidos na URL)
+│   ├── useAppRoute.ts          # a rota ativa (tela, cronograma e cenário pedidos na URL)
 │   ├── usePresence.ts          # mantém modais montados enquanto animam a saída
 │   ├── useScheduleStore.ts     # estado + histórico de desfazer/refazer + persistência
 │   ├── useGridDrag.ts          # criar / mover / redimensionar com pointer events
@@ -311,11 +313,11 @@ src/
 │   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades
 │   ├── Popover.tsx             # painel suspenso (Popover do Base UI; usado pela paleta de cores)
 │   ├── Legend.tsx              # legenda das categorias (na impressão)
-│   ├── ScheduleDetails.tsx     # "Mais detalhes": cabeçalho Detalhes e o Summary da versão aberta
-│   ├── VersionTabs.tsx         # rodapé da grade: as versões como abas (abrir, + nova versão, menu)
-│   ├── VersionMenu.tsx         # menu de uma versão (abas do rodapé): Usar na agenda, Renomear, Excluir
-│   ├── VersionRenameField.tsx  # campo de renomear versão na aba (acompanha o texto; Enter ou ✓ salvam, Esc cancela)
-│   ├── Summary.tsx             # horas e atividades da versão aberta, por categoria e por dia (Mais detalhes)
+│   ├── ScheduleDetails.tsx     # "Mais detalhes": cabeçalho Detalhes e o Summary do cenário aberto
+│   ├── ScenarioTabs.tsx        # rodapé da grade: os cenários como abas (abrir, + novo cenário, menu)
+│   ├── ScenarioMenu.tsx        # menu de um cenário (abas do rodapé): Usar na agenda, Renomear, Excluir
+│   ├── ScenarioRenameField.tsx # campo de renomear cenário na aba (acompanha o texto; Enter ou ✓ salvam, Esc cancela)
+│   ├── Summary.tsx             # horas e atividades do cenário aberto, por categoria e por dia (Mais detalhes)
 │   ├── Select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── Modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
 ├── router.tsx                  # rotas (TanStack Router)

@@ -1,13 +1,4 @@
-import type {
-  DayIndex,
-  AppData,
-  GridSettings,
-  Activity,
-  Appointment,
-  Category,
-  Schedule,
-  ScheduleVersion,
-} from '../types'
+import type { DayIndex, AppData, GridSettings, Activity, Appointment, Category, Schedule, Scenario } from '../types'
 import { normalizeHex } from './color'
 import { isISODate } from './dates'
 import { findConflicts, isWithinBounds } from './conflict'
@@ -35,7 +26,12 @@ export function parseAppData(raw: unknown): AppData {
       throw new Error(`Cronograma #${i + 1} inválido (precisa de "id", "name" e "grid").`)
     }
     try {
-      return { id: a.id, name: a.name, grid: parseGrid(a.grid), ...parseVersions(a.id, a.versions, a.mainVersionId) }
+      return {
+        id: a.id,
+        name: a.name,
+        grid: parseGrid(a.grid),
+        ...parseScenarios(a.id, a.scenarios ?? a.versions, a.mainScenarioId ?? a.mainVersionId),
+      }
     } catch (error) {
       throw new Error(`Cronograma "${a.name}": ${(error as Error).message}`)
     }
@@ -61,10 +57,12 @@ export function parseAppData(raw: unknown): AppData {
     const schedule = typeof a.scheduleId === 'string' ? scheduleById.get(a.scheduleId) : undefined
     if (typeof a.scheduleId !== 'string' || !schedule) throw new Error(`${label}: cronograma inexistente.`)
     const grid = schedule.grid
-    // Sem versão (dados de antes das versões): fica na principal.
-    const versionId = a.versionId === undefined ? schedule.mainVersionId : a.versionId
-    if (typeof versionId !== 'string' || !schedule.versions.some((v) => v.id === versionId))
-      throw new Error(`${label}: versão inexistente.`)
+    // `versionId`: nome do campo antes de "versão" virar "cenário". Sem nenhum (dados de antes dos cenários): fica no
+    // principal.
+    const savedScenarioId = a.scenarioId ?? a.versionId
+    const scenarioId = savedScenarioId === undefined ? schedule.mainScenarioId : savedScenarioId
+    if (typeof scenarioId !== 'string' || !schedule.scenarios.some((v) => v.id === scenarioId))
+      throw new Error(`${label}: cenário inexistente.`)
     if (typeof a.categoryId !== 'string' || !categoryIds.has(a.categoryId))
       throw new Error(`${label}: categoria inexistente.`)
     if (!isDayIndex(a.day)) throw new Error(`${label}: dia inválido (use 0 = segunda … 6 = domingo).`)
@@ -81,7 +79,7 @@ export function parseAppData(raw: unknown): AppData {
     const activity: Activity = {
       id: a.id,
       scheduleId: a.scheduleId,
-      versionId,
+      scenarioId,
       categoryId: a.categoryId,
       day: a.day,
       startMinutes: a.startMinutes,
@@ -198,28 +196,30 @@ function parseAppointments(
 }
 
 /**
- * Versões do cronograma e a principal. Dados de antes das versões (sem o campo) ganham uma só, "Versão 1", que fica
- * como principal (as atividades sem versão vão para ela).
+ * Cenários do cronograma e o principal. Dados de antes dos cenários (sem o campo) ganham um só, "Cenário 1", que fica
+ * como principal (as atividades sem cenário vão para ele). Aceita os nomes antigos dos campos (`versions`,
+ * `mainVersionId`, de quando os cenários se chamavam "versões") e os nomes padrão antigos ("Versão N") viram "Cenário N".
  */
-function parseVersions(
+function parseScenarios(
   scheduleId: string,
   value: unknown,
-  mainVersionId: unknown,
-): Pick<Schedule, 'versions' | 'mainVersionId'> {
+  mainScenarioId: unknown,
+): Pick<Schedule, 'scenarios' | 'mainScenarioId'> {
   if (value === undefined) {
     const id = `${scheduleId}:v1`
-    return { versions: [{ id, name: 'Versão 1' }], mainVersionId: id }
+    return { scenarios: [{ id, name: 'Cenário 1' }], mainScenarioId: id }
   }
-  const versions: ScheduleVersion[] = asArray(value, 'versions').map((v, i) => {
+  const scenarios: Scenario[] = asArray(value, 'scenarios').map((v, i) => {
     if (!isObject(v) || !nonEmptyString(v.id) || !nonEmptyString(v.name)) {
-      throw new Error(`versão #${i + 1} inválida (precisa de "id" e "name").`)
+      throw new Error(`cenário #${i + 1} inválido (precisa de "id" e "name").`)
     }
-    return { id: v.id, name: v.name }
+    // Nome padrão de antes da troca de "versão" por "cenário" ("Versão 2" → "Cenário 2").
+    return { id: v.id, name: v.name.replace(/^Versão (\d+)$/, 'Cenário $1') }
   })
-  if (versions.length === 0) throw new Error('precisa de pelo menos uma versão.')
-  assertUniqueIds(versions, 'versões')
-  const main = versions.find((v) => v.id === mainVersionId) ?? versions[0]
-  return { versions, mainVersionId: main.id }
+  if (scenarios.length === 0) throw new Error('precisa de pelo menos um cenário.')
+  assertUniqueIds(scenarios, 'cenários')
+  const main = scenarios.find((v) => v.id === mainScenarioId) ?? scenarios[0]
+  return { scenarios, mainScenarioId: main.id }
 }
 
 /** Grade (dias e período), obrigatória. */

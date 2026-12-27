@@ -6,7 +6,7 @@ import { DEFAULT_GRID } from './time'
 const a = (id: string, day: Activity['day'], start: number, end: number, scheduleId = 's1'): Activity => ({
   id,
   scheduleId,
-  versionId: 'v',
+  scenarioId: 'v',
   categoryId: 'atendimento',
   day,
   startMinutes: start,
@@ -19,7 +19,9 @@ const one = (start: number, end: number, day: Activity['day'] = 0) => [{ day, st
 
 describe('placeGroup com uma atividade', () => {
   it('cola no horário pedido se estiver livre', () => {
-    expect(placeGroup(acts, 's1', 'v', one(480, 540), at(1, 540), DEFAULT_GRID)).toEqual([{ day: 1, startMinutes: 540, endMinutes: 600 }])
+    expect(placeGroup(acts, 's1', 'v', one(480, 540), at(1, 540), DEFAULT_GRID)).toEqual([
+      { day: 1, startMinutes: 540, endMinutes: 600 },
+    ])
   })
 
   it('recusa conflito (o mesmo dia de outro cronograma não conta)', () => {
@@ -28,12 +30,16 @@ describe('placeGroup com uma atividade', () => {
   })
 
   it('ajusta para caber antes do fim do período', () => {
-    expect(placeGroup([], 's1', 'v', one(480, 570), at(2, 1230), DEFAULT_GRID)).toEqual([{ day: 2, startMinutes: 1170, endMinutes: 1260 }])
+    expect(placeGroup([], 's1', 'v', one(480, 570), at(2, 1230), DEFAULT_GRID)).toEqual([
+      { day: 2, startMinutes: 1170, endMinutes: 1260 },
+    ])
   })
 
   it('sem alvo: primeiro horário livre logo depois da original', () => {
     // 08:00–09:30 copiada: 09:30–11:00 conflita com 10:00; o primeiro livre é 11:00
-    expect(placeGroup(acts, 's1', 'v', one(480, 570), null, DEFAULT_GRID)).toEqual([{ day: 0, startMinutes: 660, endMinutes: 750 }])
+    expect(placeGroup(acts, 's1', 'v', one(480, 570), null, DEFAULT_GRID)).toEqual([
+      { day: 0, startMinutes: 660, endMinutes: 750 },
+    ])
   })
 
   it('null se não houver espaço ou o dia estiver desabilitado', () => {

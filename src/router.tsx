@@ -10,7 +10,7 @@ import App from './App'
  * - `/agenda`: a agenda.
  * - `/schedules`: a lista de cronogramas (celular; no desktop, vai para o cronograma aberto).
  * - `/schedules/new`: a tela "Novo cronograma".
- * - `/schedules/$scheduleId`: a grade do cronograma; `?version=` abre uma versão que não é a principal.
+ * - `/schedules/$scheduleId`: a grade do cronograma; `?scenario=` abre um cenário que não é o principal.
  * - `/settings`: Tema e Categorias (celular: a página; desktop: o modal, sobre a agenda).
  */
 const rootRoute = createRootRoute({ component: App })
@@ -23,8 +23,11 @@ const newScheduleRoute = createRoute({ getParentRoute: () => schedulesRoute, pat
 const scheduleRoute = createRoute({
   getParentRoute: () => schedulesRoute,
   path: '$scheduleId',
-  validateSearch: (search: Record<string, unknown>): { version?: string } =>
-    typeof search.version === 'string' && search.version ? { version: search.version } : {},
+  // `?version=`: o nome antigo (de quando os cenários se chamavam "versões"), para links guardados continuarem abrindo.
+  validateSearch: (search: Record<string, unknown>): { scenario?: string } => {
+    const id = search.scenario ?? search.version
+    return typeof id === 'string' && id ? { scenario: id } : {}
+  },
 })
 const schedulesIndexRoute = createRoute({ getParentRoute: () => schedulesRoute, path: '/' })
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'settings' })

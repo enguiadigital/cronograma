@@ -4,26 +4,30 @@ import type { AppData, Activity } from '../types'
 import { addCategory, duplicateSchedule, minutesByCategory, removeSchedule, replaceCategories } from './operations'
 import { CATEGORY_COLORS, nextCategoryColor } from './palette'
 
-const activity = (id: string, scheduleId: string, day: Activity['day'], start: number, end: number, categoryId = 'atendimento'): Activity => ({
-  id,
-  scheduleId,
-  versionId: 'v',
-  categoryId,
-  day,
-  startMinutes: start,
-  endMinutes: end,
-})
+const activity = (
+  id: string,
+  scheduleId: string,
+  day: Activity['day'],
+  start: number,
+  end: number,
+  categoryId = 'atendimento',
+): Activity => ({ id, scheduleId, scenarioId: 'v', categoryId, day, startMinutes: start, endMinutes: end })
 
 const base = (): AppData => ({
   schedules: [
-    { id: 't1', name: 'Ana', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
-    { id: 't2', name: 'Bruno', grid: defaultGrid(), versions: [{ id: 'v', name: 'Versão 1' }], mainVersionId: 'v' },
+    { id: 't1', name: 'Ana', grid: defaultGrid(), scenarios: [{ id: 'v', name: 'Cenário 1' }], mainScenarioId: 'v' },
+    { id: 't2', name: 'Bruno', grid: defaultGrid(), scenarios: [{ id: 'v', name: 'Cenário 1' }], mainScenarioId: 'v' },
   ],
   categories: [
     { id: 'atendimento', name: 'Atendimento', color: '#2563eb' },
     { id: 'reuniao', name: 'Reunião', color: '#7c3aed' },
   ],
-  activities: [activity('a', 't1', 0, 480, 540), activity('b', 't1', 0, 600, 660, 'reuniao'), activity('c', 't1', 2, 480, 510), activity('d', 't2', 1, 480, 540)],
+  activities: [
+    activity('a', 't1', 0, 480, 540),
+    activity('b', 't1', 0, 600, 660, 'reuniao'),
+    activity('c', 't1', 2, 480, 510),
+    activity('d', 't2', 1, 480, 540),
+  ],
   appointments: [],
 })
 

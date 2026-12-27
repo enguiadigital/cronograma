@@ -4,7 +4,7 @@ import { DAYS, formatDuration } from '../lib/time'
 import type { Activity, Category, DayIndex } from '../types'
 
 type Props = {
-  /** Atividades da versão aberta. */
+  /** Atividades do cenário aberto. */
   activities: Activity[]
   categories: Category[]
   /** Dias da grade (o resumo por dia mostra todos, mesmo os vazios). */
@@ -16,7 +16,7 @@ const tabClass =
   '-mb-px cursor-pointer border-b-2 border-transparent pb-2 text-xs font-medium text-(--theme-text-500) outline-none transition-colors hover:text-(--theme-text-900) focus-visible:text-(--theme-text-900) data-active:border-(--theme-text-900) data-active:text-(--theme-text-900)'
 
 /**
- * Detalhes da versão aberta: total de horas e quantidade de atividades e, em abas, as horas **por categoria** ou,
+ * Detalhes do cenário aberto: total de horas e quantidade de atividades e, em abas, as horas **por categoria** ou,
  * **por dia**, quantas atividades e quantas horas (barra nas cores das categorias, proporcional ao dia mais cheio).
  */
 export function Summary({ activities, categories, days }: Props) {

@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScheduleDetails } from './components/ScheduleDetails'
 import { Legend } from './components/Legend'
 import { ScheduleGrid } from './components/ScheduleGrid'
-import { VersionTabs } from './components/VersionTabs'
+import { ScenarioTabs } from './components/ScenarioTabs'
 import type { CellLocator } from './components/ScheduleGrid'
 import { ActivityPopover } from './components/ActivityPopover'
 import { BulkEditPopover } from './components/BulkEditPopover'
@@ -78,7 +78,7 @@ import type {
   DayIndex,
   GridSettings,
   Schedule,
-  ScheduleVersion,
+  Scenario,
   TimeRange,
 } from './types'
 
@@ -123,7 +123,7 @@ export default function App() {
   const confirm = useConfirm()
   const { data, loaded, apply, undo, redo } = useScheduleStore(scheduleRepository)
   /** Tela pedida pela URL (TanStack Router, ver `src/router.tsx`). */
-  const { route, scheduleId: routeScheduleId, versionId: routeVersionId } = useAppRoute()
+  const { route, scheduleId: routeScheduleId, scenarioId: routeScenarioId } = useAppRoute()
   const navigate = useNavigate()
   const router = useRouter()
   const canGoBack = useCanGoBack()
@@ -263,15 +263,15 @@ export default function App() {
   /** Grade (dias e período) do cronograma aberto. */
   const grid = schedule?.grid ?? DEFAULT_GRID
   /**
-   * Versão aberta na grade: a da URL (`?version=`; sem ela, a principal). Se a escolhida não existe mais (excluída ou
-   * desfeita), vale a principal.
+   * Cenário aberto na grade: o da URL (`?scenario=`; sem ele, o principal). Se o escolhido não existe mais (excluído ou
+   * desfeito), vale o principal.
    */
-  const version = schedule
-    ? ((route === 'schedule' ? schedule.versions.find((v) => v.id === routeVersionId) : undefined) ??
-      schedule.versions.find((v) => v.id === schedule.mainVersionId) ??
-      schedule.versions[0])
+  const scenario = schedule
+    ? ((route === 'schedule' ? schedule.scenarios.find((v) => v.id === routeScenarioId) : undefined) ??
+      schedule.scenarios.find((v) => v.id === schedule.mainScenarioId) ??
+      schedule.scenarios[0])
     : null
-  const versionId = version?.id ?? null
+  const scenarioId = scenario?.id ?? null
   /** Aba aberta em "Mais detalhes". */
 
   useEffect(() => {
@@ -305,8 +305,8 @@ export default function App() {
   const mobileLogo = <Logo className="size-9 shrink-0" />
 
   const scheduleActivities = useMemo(
-    () => data.activities.filter((a) => a.scheduleId === scheduleId && a.versionId === versionId),
-    [data.activities, scheduleId, versionId],
+    () => data.activities.filter((a) => a.scheduleId === scheduleId && a.scenarioId === scenarioId),
+    [data.activities, scheduleId, scenarioId],
   )
   const categoryMap = useMemo(() => new Map(data.categories.map((c) => [c.id, c])), [data.categories])
   const activityCounts = useMemo(() => {
@@ -333,8 +333,8 @@ export default function App() {
    */
   const confirmOverwrite = useCallback(
     async (ranges: TimeRange[], keepIds: ReadonlySet<string> = new Set()): Promise<boolean> => {
-      if (!scheduleId || !versionId) return false
-      const { effects } = ops.overwriteRanges(data.activities, scheduleId, versionId, ranges, keepIds)
+      if (!scheduleId || !scenarioId) return false
+      const { effects } = ops.overwriteRanges(data.activities, scheduleId, scenarioId, ranges, keepIds)
       if (effects.length === 0) return true
       const manyDays = new Set(effects.map((e) => e.activity.day)).size > 1
       return confirm({
@@ -365,14 +365,14 @@ export default function App() {
         confirmLabel: 'Aplicar mesmo assim',
       })
     },
-    [scheduleId, versionId, data.activities, categoryMap, confirm],
+    [scheduleId, scenarioId, data.activities, categoryMap, confirm],
   )
   /** Receita que abre espaço para `ranges` (ver `confirmOverwrite`), para compor com a alteração num passo de desfazer. */
   const clearRanges =
     (ranges: TimeRange[], keepIds: ReadonlySet<string> = new Set()) =>
     (d: AppData): AppData =>
-      scheduleId && versionId
-        ? { ...d, activities: ops.overwriteRanges(d.activities, scheduleId, versionId, ranges, keepIds).activities }
+      scheduleId && scenarioId
+        ? { ...d, activities: ops.overwriteRanges(d.activities, scheduleId, scenarioId, ranges, keepIds).activities }
         : d
 
   /**
@@ -663,7 +663,7 @@ export default function App() {
   }
 
   const saveActivity = async (values: ActivityFormValues) => {
-    if (!scheduleId || !versionId) return
+    if (!scheduleId || !scenarioId) return
     // Conflito com outras atividades (em qualquer dia escolhido): pergunta antes e, aplicando, abre espaço para a nova.
     const ranges = (values.days ?? [values.day]).map((day) => ({
       day,
@@ -678,7 +678,7 @@ export default function App() {
       const created: Activity[] = values.days.map((day) => ({
         id: createId(),
         scheduleId,
-        versionId,
+        scenarioId,
         categoryId: values.categoryId,
         day,
         startMinutes: values.startMinutes,
@@ -699,7 +699,7 @@ export default function App() {
       const updated: Activity = {
         id: editingActivity.id,
         scheduleId: editingActivity.scheduleId,
-        versionId: editingActivity.versionId,
+        scenarioId: editingActivity.scenarioId,
         categoryId: values.categoryId,
         day: values.day,
         startMinutes: values.startMinutes,
@@ -725,7 +725,7 @@ export default function App() {
     const activity: Activity = {
       id: editingActivity?.id ?? createId(),
       scheduleId,
-      versionId,
+      scenarioId,
       categoryId: values.categoryId,
       day: values.day,
       startMinutes: values.startMinutes,
@@ -785,13 +785,13 @@ export default function App() {
 
   /** Cria o cronograma escolhido na tela "Novo cronograma" (nome e grade) e abre a página dele. */
   const createSchedule = ({ name, grid }: { name: string; grid: GridSettings }) => {
-    const firstVersion = { id: createId(), name: 'Versão 1' }
+    const firstScenario = { id: createId(), name: 'Cenário 1' }
     const newSchedule: Schedule = {
       id: createId(),
       name: uniqueName(name),
       grid,
-      versions: [firstVersion],
-      mainVersionId: firstVersion.id,
+      scenarios: [firstScenario],
+      mainScenarioId: firstScenario.id,
     }
     apply((d) => ops.upsertSchedule(d, newSchedule))
     // (no lugar do "Novo cronograma" no histórico)
@@ -817,9 +817,9 @@ export default function App() {
       id: createId(),
       name: uniqueName(`${source.name} (cópia)`, (n) => `${source.name} (cópia ${n})`),
       grid: { ...source.grid, days: [...source.grid.days] },
-      // (as versões vêm de `ops.duplicateSchedule`, com outros ids)
-      versions: [],
-      mainVersionId: '',
+      // (os cenários vêm de `ops.duplicateSchedule`, com outros ids)
+      scenarios: [],
+      mainScenarioId: '',
     }
     apply((d) => ops.duplicateSchedule(ops.upsertSchedule(d, copy), source.id, copy.id))
     // Na grade, abre a cópia; na agenda ou na lista, ela só fica marcada.
@@ -844,51 +844,51 @@ export default function App() {
     if (mobile && screen === 'schedule' && schedule.id === scheduleId) backToMobileHome()
   }
 
-  /* ---------- Versões ---------- */
+  /* ---------- Cenários ---------- */
 
-  /** Abre a versão do cronograma aberto na grade (a seleção e o popover são da versão anterior: fecham). */
-  const openVersion = (id: string) => {
+  /** Abre o cenário do cronograma aberto na grade (a seleção e o popover são do cenário anterior: fecham). */
+  const openScenario = (id: string) => {
     if (!schedule) return
-    // A versão fica na URL (`?version=`, sem ela a principal), sem criar outra entrada no histórico.
+    // O cenário fica na URL (`?scenario=`, sem ele o principal), sem criar outra entrada no histórico.
     void navigate({
       to: '/schedules/$scheduleId',
       params: { scheduleId: schedule.id },
-      search: id === schedule.mainVersionId ? {} : { version: id },
+      search: id === schedule.mainScenarioId ? {} : { scenario: id },
       replace: true,
     })
     selectOnly([])
     setEditor(null)
   }
 
-  /** Nova versão: cópia das atividades da versão aberta, chamada "Versão N"; abre na grade (não vira a principal). */
-  const createVersion = () => {
-    if (!schedule || !version) return
-    const names = new Set(schedule.versions.map((v) => v.name))
-    let n = schedule.versions.length + 1
-    while (names.has(`Versão ${n}`)) n++
-    const created: ScheduleVersion = { id: createId(), name: `Versão ${n}` }
-    apply((d) => ops.addVersion(d, schedule.id, created, version.id))
-    openVersion(created.id)
-    notify(`“${created.name}” criada como cópia de “${version.name}”.`)
+  /** Novo cenário: cópia das atividades do aberto, chamado "Cenário N"; abre na grade (não vira o principal). */
+  const createScenario = () => {
+    if (!schedule || !scenario) return
+    const names = new Set(schedule.scenarios.map((v) => v.name))
+    let n = schedule.scenarios.length + 1
+    while (names.has(`Cenário ${n}`)) n++
+    const created: Scenario = { id: createId(), name: `Cenário ${n}` }
+    apply((d) => ops.addScenario(d, schedule.id, created, scenario.id))
+    openScenario(created.id)
+    notify(`“${created.name}” criada como cópia de “${scenario.name}”.`)
   }
 
-  const renameVersion = (id: string, name: string) => {
+  const renameScenario = (id: string, name: string) => {
     if (!schedule) return
-    apply((d) => ops.renameVersion(d, schedule.id, id, name))
+    apply((d) => ops.renameScenario(d, schedule.id, id, name))
   }
 
   /**
-   * Versão que acabou de virar a principal: a grade (remontada ao trocar de versão) anima a estrela dela ao aparecer,
+   * Cenário que acabou de virar o principal: a grade (remontada ao trocar de cenário) anima a estrela dele ao aparecer,
    * em vez de mostrá-la parada.
    */
   const [starPopId, setStarPopId] = useState<string | null>(null)
-  /** Escolhe a versão usada na agenda e a abre na grade, se não for a aberta (sem `?version=`: a principal). */
-  const setMainVersion = (id: string) => {
+  /** Escolhe o cenário usado na agenda e o abre na grade, se não for o aberto (sem `?scenario=`: o principal). */
+  const setMainScenario = (id: string) => {
     if (!schedule) return
-    apply((d) => ops.setMainVersion(d, schedule.id, id))
+    apply((d) => ops.setMainScenario(d, schedule.id, id))
     if (route === 'schedule') {
-      if (version?.id !== id) {
-        // A seleção e o popover são da versão anterior: fecham.
+      if (scenario?.id !== id) {
+        // A seleção e o popover são do cenário anterior: fecham.
         selectOnly([])
         setEditor(null)
         setStarPopId(id)
@@ -896,23 +896,23 @@ export default function App() {
       }
       void navigate({ to: '/schedules/$scheduleId', params: { scheduleId: schedule.id }, search: {}, replace: true })
     }
-    const name = schedule.versions.find((v) => v.id === id)?.name
-    notify(`“${name}” agora é a versão principal: a agenda passa a usar ela.`)
+    const name = schedule.scenarios.find((v) => v.id === id)?.name
+    notify(`“${name}” agora é o cenário principal: a agenda passa a usá-lo.`)
   }
 
-  /** Exclui a versão (não a principal) e as atividades dela, depois de confirmar. */
-  const removeVersion = async (target: ScheduleVersion) => {
-    if (!schedule || target.id === schedule.mainVersionId) return
-    const count = data.activities.filter((a) => a.scheduleId === schedule.id && a.versionId === target.id).length
+  /** Exclui o cenário (não o principal) e as atividades dele, depois de confirmar. */
+  const removeScenario = async (target: Scenario) => {
+    if (!schedule || target.id === schedule.mainScenarioId) return
+    const count = data.activities.filter((a) => a.scheduleId === schedule.id && a.scenarioId === target.id).length
     const ok = await confirm({
-      title: 'Excluir versão?',
-      message: `A versão “${target.name}”${count ? ` e suas ${count} atividade(s) serão excluídas` : ' será excluída'}.`,
+      title: 'Excluir cenário?',
+      message: `O cenário “${target.name}”${count ? ` e suas ${count} atividade(s) serão excluídos` : ' será excluído'}.`,
       confirmLabel: 'Excluir',
       danger: true,
     })
     if (!ok) return
-    apply((d) => ops.removeVersion(d, schedule.id, target.id))
-    notify('Versão excluída.')
+    apply((d) => ops.removeScenario(d, schedule.id, target.id))
+    notify('Cenário excluído.')
   }
 
   /* ---------- Agendas ---------- */
@@ -1028,11 +1028,11 @@ export default function App() {
         grid={grid}
         // Só a grade impede salvar; conflito com outras atividades vira um aviso (ao salvar, pergunta se aplica).
         validate={(range) =>
-          scheduleId && versionId ? validateActivity([], { ...range, scheduleId, versionId }, undefined, grid) : null
+          scheduleId && scenarioId ? validateActivity([], { ...range, scheduleId, scenarioId }, undefined, grid) : null
         }
         countConflicts={(range) =>
-          scheduleId && versionId
-            ? findConflicts(scheduleActivities, { ...range, scheduleId, versionId }, editingActivity?.id).length
+          scheduleId && scenarioId
+            ? findConflicts(scheduleActivities, { ...range, scheduleId, scenarioId }, editingActivity?.id).length
             : 0
         }
         onSave={saveActivity}
@@ -1053,8 +1053,8 @@ export default function App() {
 
   /** "Mais detalhes" do cronograma aberto (painel ao lado da grade e drawer do celular). */
   const detailsProps = schedule &&
-    versionId && {
-      versionId,
+    scenarioId && {
+      scenarioId,
       days: schedule.grid.days,
       activities: data.activities.filter((a) => a.scheduleId === schedule.id),
       categories: data.categories,
@@ -1111,7 +1111,7 @@ export default function App() {
    * do grupo vai para a célula sob o mouse; fora da grade, logo depois do grupo original.
    */
   const pasteActivities = async (at?: { day: DayIndex; startMinutes: number }) => {
-    if (!schedule || !versionId) return
+    if (!schedule || !scenarioId) return
     if (clipboard.length === 0) {
       notify('Nada para colar. Selecione uma atividade e use Ctrl+C.', 'error')
       return
@@ -1140,10 +1140,10 @@ export default function App() {
       // Valida contra as atividades existentes e as já colocadas nos outros dias em foco.
       const existing = [
         ...data.activities,
-        ...placements.map((p, i) => ({ ...source[i], ...p, scheduleId: schedule.id, versionId })),
+        ...placements.map((p, i) => ({ ...source[i], ...p, scheduleId: schedule.id, scenarioId })),
       ]
       // Com um destino, sobrepor outras atividades é permitido (pergunta abaixo); sem destino, procura um horário livre.
-      const placed = ops.placeGroup(existing, schedule.id, versionId, items, target, schedule.grid, target !== null)
+      const placed = ops.placeGroup(existing, schedule.id, scenarioId, items, target, schedule.grid, target !== null)
       if (!placed) {
         notify(
           !target
@@ -1163,7 +1163,7 @@ export default function App() {
       ...placements[i],
       id: createId(),
       scheduleId: schedule.id,
-      versionId,
+      scenarioId,
     }))
     const ranges = copies.map(({ day, startMinutes, endMinutes }) => ({ day, startMinutes, endMinutes }))
     if (!(await confirmOverwrite(ranges))) return
@@ -1494,9 +1494,9 @@ export default function App() {
                         </div>
                         <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
                           <ScheduleGrid
-                            key={`${schedule.id}|${versionId}`}
+                            key={`${schedule.id}|${scenarioId}`}
                             scheduleId={schedule.id}
-                            versionId={versionId!}
+                            scenarioId={scenarioId!}
                             activities={scheduleActivities}
                             categories={categoryMap}
                             grid={grid}
@@ -1508,16 +1508,16 @@ export default function App() {
                             onCopyGroup={handleCopyGroup}
                             roundedBottom={!mobile}
                             footer={
-                              version && (
-                                <VersionTabs
-                                  versions={schedule.versions}
-                                  mainVersionId={schedule.mainVersionId}
-                                  activeId={version.id}
-                                  onOpen={openVersion}
-                                  onCreate={createVersion}
-                                  onSetMain={setMainVersion}
-                                  onRename={renameVersion}
-                                  onRemove={removeVersion}
+                              scenario && (
+                                <ScenarioTabs
+                                  scenarios={schedule.scenarios}
+                                  mainScenarioId={schedule.mainScenarioId}
+                                  activeId={scenario.id}
+                                  onOpen={openScenario}
+                                  onCreate={createScenario}
+                                  onSetMain={setMainScenario}
+                                  onRename={renameScenario}
+                                  onRemove={removeScenario}
                                   popStarId={starPopId}
                                 />
                               )

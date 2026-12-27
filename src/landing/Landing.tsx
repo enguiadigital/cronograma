@@ -53,7 +53,7 @@ export function Landing({
       <main>
         <Hero onCreate={onCreate} />
         <Features />
-        <VersionsShowcase />
+        <ScenariosShowcase />
         <FinalCta onCreate={onCreate} />
       </main>
       <footer className="px-6 py-10 text-center text-sm text-(--theme-text-500)">
@@ -517,13 +517,13 @@ function GridPreview() {
                         panelShadow,
                       )}
                     >
-                      {/* As abas do app ("Detalhes" aberta; "Versões" só de enfeite na prévia). */}
+                      {/* As abas do app ("Detalhes" aberta; "Cenários" só de enfeite na prévia). */}
                       <div className="flex border-b border-(--theme-border-strong) text-center text-sm font-semibold">
                         <span className="relative flex-1 py-2 text-(--theme-text-900)">
                           Detalhes
                           <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-(--theme-accent)" />
                         </span>
-                        <span className="flex-1 py-2 text-(--theme-text-500)">Versões</span>
+                        <span className="flex-1 py-2 text-(--theme-text-500)">Cenários</span>
                       </div>
                       <div className="p-4">
                         <dl className="mb-4 grid grid-cols-2 gap-3 border-b border-(--theme-border) pb-4">
@@ -806,44 +806,44 @@ function Features() {
   )
 }
 
-/** Versões de exemplo da prévia: nome, atividades e horas. */
-const SHOWCASE_VERSIONS = [
+/** Cenários de exemplo da prévia: nome, atividades e horas. */
+const SHOWCASE_SCENARIOS = [
   { id: 'atual', name: 'Escala atual', stats: '24 atividades · 32h' },
   { id: 'ferias', name: 'Férias de julho', stats: '18 atividades · 24h' },
   { id: 'novo', name: 'Novo horário de atendimento', stats: '26 atividades · 35h' },
 ]
 
 /**
- * Seção das versões do cronograma: texto e, ao lado, uma prévia da aba "Versões" do app. Clicar numa
- * versão da prévia faz dela a principal (estrela) e muda o que a "agenda" de exemplo mostra.
+ * Seção dos cenários do cronograma: texto e, ao lado, uma prévia da aba "Cenários" do app. Clicar num
+ * cenário da prévia faz dele o principal (estrela) e muda o que a "agenda" de exemplo mostra.
  */
-function VersionsShowcase() {
-  const [mainId, setMainId] = useState(SHOWCASE_VERSIONS[0].id)
-  const main = SHOWCASE_VERSIONS.find((v) => v.id === mainId)!
+function ScenariosShowcase() {
+  const [mainId, setMainId] = useState(SHOWCASE_SCENARIOS[0].id)
+  const main = SHOWCASE_SCENARIOS.find((v) => v.id === mainId)!
   return (
     <section className="mx-auto max-w-6xl px-6 py-20">
       <div className="grid items-center gap-12 lg:grid-cols-2">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-medium text-(--theme-text-700) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]">
-            <Layers size={15} className="text-(--theme-icon)" /> Versões
+            <Layers size={15} className="text-(--theme-icon)" /> Cenários
           </span>
           <h2 className="mt-4 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
             Faça mudanças sem afetar a agenda
           </h2>
           <p className="mt-4 text-lg text-pretty text-(--theme-text-600)">
-            Planeje a próxima escala enquanto a atual continua valendo. Crie versões para editar à vontade e, quando
-            estiver tudo certo, escolha qual será a principal.
+            Planeje a próxima escala enquanto a atual continua valendo. Crie cenários para editar à vontade e, quando
+            estiver tudo certo, escolha qual será o principal.
           </p>
         </div>
 
-        {/* Prévia da aba "Versões", no mesmo card do painel "Mais detalhes" do app. */}
+        {/* Prévia da aba "Cenários", no mesmo card do painel "Mais detalhes" do app. */}
         <div className="theme-neutral mx-auto w-full max-w-md">
           <div className={cn('rounded-2xl bg-(--theme-bg) p-2', panelShadow)}>
             <h3 className="border-b border-(--theme-border-strong) py-2 text-center text-sm font-semibold text-(--theme-text-900)">
-              Versões
+              Cenários
             </h3>
             <ul className="space-y-1 p-2 pt-3">
-              {SHOWCASE_VERSIONS.map((v) => {
+              {SHOWCASE_SCENARIOS.map((v) => {
                 const isMain = v.id === mainId
                 return (
                   <li key={v.id}>
@@ -887,10 +887,10 @@ function VersionsShowcase() {
               })}
             </ul>
             <div className="m-2 mt-1 flex items-center justify-center gap-1.5 rounded-full border border-dashed border-(--theme-border-strong) py-2 text-sm font-medium text-(--theme-text-600)">
-              <Plus size={15} /> Nova versão
+              <Plus size={15} /> Novo cenário
             </div>
           </div>
-          {/* O que a agenda usa: muda junto com a principal. */}
+          {/* O que a agenda usa: muda junto com o principal. */}
           <p className="mt-4 flex items-center justify-center gap-2 text-sm text-(--theme-text-600)">
             <CalendarCheck size={16} className="text-(--theme-icon)" />
             Na agenda agora:

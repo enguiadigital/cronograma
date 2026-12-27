@@ -13,7 +13,7 @@ import { PageHeader } from './PageHeader'
 
 type Props = {
   schedules: Schedule[]
-  /** Atividades da versão principal de cada cronograma (para mostrar quantas e quantas horas cada um tem). */
+  /** Atividades do cenário principal de cada cronograma (para mostrar quantas e quantas horas cada um tem). */
   activities: Activity[]
   /** Cronograma aberto por último (destacado na lista). */
   selectedId: string | null

@@ -25,9 +25,9 @@ import { TooltipButton } from './Tooltip'
 
 type Props = {
   scheduleId: string
-  /** Versão do cronograma aberta na grade. */
-  versionId: string
-  /** Atividades da versão aberta. */
+  /** Cenário do cronograma aberto na grade. */
+  scenarioId: string
+  /** Atividades do cenário aberto. */
   activities: Activity[]
   categories: Map<string, Category>
   /** Dias exibidos e período da grade. */
@@ -76,7 +76,7 @@ type Props = {
   onSwap?: (fromId: string, toId: string) => void
   /** A grade não encosta na direita nem no fim da tela (desktop): todos os cantos arredondados. */
   roundedBottom?: boolean
-  /** Embaixo da grade, dentro do card e fora da rolagem (as abas das versões). */
+  /** Embaixo da grade, dentro do card e fora da rolagem (as abas dos cenários). */
   footer?: ReactNode
 }
 
@@ -94,7 +94,7 @@ const PRINT_GRID_HEIGHT = 780
  */
 export function ScheduleGrid({
   scheduleId,
-  versionId,
+  scenarioId,
   activities,
   categories,
   grid,
@@ -181,7 +181,7 @@ export function ScheduleGrid({
 
   const { preview, startCreate, startActivityDrag } = useGridDrag({
     scheduleId,
-    versionId,
+    scenarioId,
     rowHeight,
     grid,
     activities,
@@ -291,7 +291,7 @@ export function ScheduleGrid({
         })}
       </div>
 
-      {/* O card: a grade (que rola) e, embaixo dela, o rodapé (`footer`, ex.: as abas das versões), que não rola. */}
+      {/* O card: a grade (que rola) e, embaixo dela, o rodapé (`footer`, ex.: as abas dos cenários), que não rola. */}
       <div
         className={cn(
           'theme-neutral flex min-h-0 flex-1 flex-col overflow-hidden rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:overflow-visible print:rounded-none print:shadow-none print:border print:border-(--theme-border-strong)',
@@ -507,7 +507,8 @@ export function ScheduleGrid({
                     <ActivityGhost
                       range={{ ...draft, day }}
                       valid={
-                        validateActivity(activities, { ...draft, day, scheduleId, versionId }, undefined, grid) === null
+                        validateActivity(activities, { ...draft, day, scheduleId, scenarioId }, undefined, grid) ===
+                        null
                       }
                       dayStart={startMinutes}
                       color={undefined}
@@ -525,7 +526,7 @@ export function ScheduleGrid({
                         valid={
                           validateActivity(
                             activities,
-                            { ...editCopies.range, day, scheduleId, versionId },
+                            { ...editCopies.range, day, scheduleId, scenarioId },
                             editingId,
                             grid,
                           ) === null

@@ -3,10 +3,10 @@ import { useRef, useState } from 'react'
 import { cn } from '../lib/misc'
 
 /**
- * Campo do nome ao renomear uma versão (na aba dela, no rodapé da grade): a largura acompanha o texto; Enter, sair do
+ * Campo do nome ao renomear um cenário (na aba dele, no rodapé da grade): a largura acompanha o texto; Enter, sair do
  * campo ou o botão ✓ logo depois dele salvam; Esc cancela. Nome vazio não muda nada.
  */
-export function VersionRenameField({
+export function ScenarioRenameField({
   initial,
   onDone,
   className,
@@ -32,7 +32,7 @@ export function VersionRenameField({
         // eslint-disable-next-line jsx-a11y/no-autofocus -- o campo aparece ao escolher "Renomear"
         autoFocus
         value={name}
-        aria-label="Nome da versão"
+        aria-label="Nome do cenário"
         onChange={(e) => setName(e.target.value)}
         onFocus={(e) => e.currentTarget.select()}
         onBlur={() => finish(name.trim() || null)}

@@ -6,7 +6,7 @@ import type {
   Appointment,
   Category,
   Schedule,
-  ScheduleVersion,
+  Scenario,
   TimeRange,
 } from '../types'
 import { fitsGrid, rangesOverlap, validateActivity } from './conflict'
@@ -81,8 +81,8 @@ export function updateActivity(data: AppData, activityId: string, patch: Partial
 }
 
 /**
- * Copia as atividades de um cronograma para outro, versão por versão (a cópia tem as mesmas versões, com outros ids, e a
- * mesma principal). As versões e as atividades do destino são SUBSTITUÍDAS.
+ * Copia as atividades de um cronograma para outro, cenário por cenário (a cópia tem os mesmos cenários, com outros ids, e o
+ * mesmo principal). Os cenários e as atividades do destino são SUBSTITUÍDAS.
  */
 export function duplicateSchedule(
   data: AppData,
@@ -92,14 +92,14 @@ export function duplicateSchedule(
 ): AppData {
   const from = data.schedules.find((s) => s.id === fromScheduleId)
   if (fromScheduleId === toScheduleId || !from) return data
-  const versionIds = new Map(from.versions.map((v) => [v.id, genId()]))
+  const scenarioIds = new Map(from.scenarios.map((v) => [v.id, genId()]))
   const copies = data.activities
     .filter((a) => a.scheduleId === fromScheduleId)
     .map((a) => ({
       ...a,
       id: genId(),
       scheduleId: toScheduleId,
-      versionId: versionIds.get(a.versionId) ?? a.versionId,
+      scenarioId: scenarioIds.get(a.scenarioId) ?? a.scenarioId,
     }))
   return {
     ...data,
@@ -107,8 +107,8 @@ export function duplicateSchedule(
       s.id === toScheduleId
         ? {
             ...s,
-            versions: from.versions.map((v) => ({ ...v, id: versionIds.get(v.id)! })),
-            mainVersionId: versionIds.get(from.mainVersionId)!,
+            scenarios: from.scenarios.map((v) => ({ ...v, id: scenarioIds.get(v.id)! })),
+            mainScenarioId: scenarioIds.get(from.mainScenarioId)!,
           }
         : s,
     ),
@@ -116,7 +116,7 @@ export function duplicateSchedule(
   }
 }
 
-/** Total de minutos por categoria das atividades dadas (ex.: as de uma versão). */
+/** Total de minutos por categoria das atividades dadas (ex.: as de um cenário). */
 export function minutesByCategory(activities: readonly Activity[]): Map<string, number> {
   const totals = new Map<string, number>()
   for (const a of activities) {
@@ -125,61 +125,61 @@ export function minutesByCategory(activities: readonly Activity[]): Map<string, 
   return totals
 }
 
-/* ---------- Versões ---------- */
+/* ---------- Cenários ---------- */
 
-/** Altera a versão `versionId` do cronograma (nada muda se ele ou ela não existirem). */
-function mapVersions(data: AppData, scheduleId: string, change: (s: Schedule) => Schedule): AppData {
+/** Altera o cenário `scenarioId` do cronograma (nada muda se um dos dois não existir). */
+function mapScenarios(data: AppData, scheduleId: string, change: (s: Schedule) => Schedule): AppData {
   return { ...data, schedules: data.schedules.map((s) => (s.id === scheduleId ? change(s) : s)) }
 }
 
 /**
- * Cria a versão `version` no cronograma, ao fim da lista, com uma cópia das atividades da versão `fromVersionId` (outros
- * ids). Ela não vira a principal.
+ * Cria o cenário `scenario` no cronograma, ao fim da lista, com uma cópia das atividades do cenário `fromScenarioId` (outros
+ * ids). Ele não vira o principal.
  */
-export function addVersion(
+export function addScenario(
   data: AppData,
   scheduleId: string,
-  version: ScheduleVersion,
-  fromVersionId: string,
+  scenario: Scenario,
+  fromScenarioId: string,
   genId: () => string = createId,
 ): AppData {
   const copies = data.activities
-    .filter((a) => a.scheduleId === scheduleId && a.versionId === fromVersionId)
-    .map((a) => ({ ...a, id: genId(), versionId: version.id }))
+    .filter((a) => a.scheduleId === scheduleId && a.scenarioId === fromScenarioId)
+    .map((a) => ({ ...a, id: genId(), scenarioId: scenario.id }))
   return {
-    ...mapVersions(data, scheduleId, (s) => ({ ...s, versions: [...s.versions, version] })),
+    ...mapScenarios(data, scheduleId, (s) => ({ ...s, scenarios: [...s.scenarios, scenario] })),
     activities: [...data.activities, ...copies],
   }
 }
 
-export function renameVersion(data: AppData, scheduleId: string, versionId: string, name: string): AppData {
-  return mapVersions(data, scheduleId, (s) => ({
+export function renameScenario(data: AppData, scheduleId: string, scenarioId: string, name: string): AppData {
+  return mapScenarios(data, scheduleId, (s) => ({
     ...s,
-    versions: s.versions.map((v) => (v.id === versionId ? { ...v, name } : v)),
+    scenarios: s.scenarios.map((v) => (v.id === scenarioId ? { ...v, name } : v)),
   }))
 }
 
-/** Passa a usar a versão na agenda. */
-export function setMainVersion(data: AppData, scheduleId: string, versionId: string): AppData {
-  return mapVersions(data, scheduleId, (s) =>
-    s.versions.some((v) => v.id === versionId) ? { ...s, mainVersionId: versionId } : s,
+/** Passa a usar o cenário na agenda. */
+export function setMainScenario(data: AppData, scheduleId: string, scenarioId: string): AppData {
+  return mapScenarios(data, scheduleId, (s) =>
+    s.scenarios.some((v) => v.id === scenarioId) ? { ...s, mainScenarioId: scenarioId } : s,
   )
 }
 
-/** Exclui a versão e as atividades dela. A principal (e a única) não pode ser excluída: nada muda. */
-export function removeVersion(data: AppData, scheduleId: string, versionId: string): AppData {
+/** Exclui o cenário e as atividades dele. O principal (e o único) não pode ser excluído: nada muda. */
+export function removeScenario(data: AppData, scheduleId: string, scenarioId: string): AppData {
   const schedule = data.schedules.find((s) => s.id === scheduleId)
-  if (!schedule || schedule.mainVersionId === versionId || schedule.versions.length < 2) return data
+  if (!schedule || schedule.mainScenarioId === scenarioId || schedule.scenarios.length < 2) return data
   return {
-    ...mapVersions(data, scheduleId, (s) => ({ ...s, versions: s.versions.filter((v) => v.id !== versionId) })),
-    activities: data.activities.filter((a) => !(a.scheduleId === scheduleId && a.versionId === versionId)),
+    ...mapScenarios(data, scheduleId, (s) => ({ ...s, scenarios: s.scenarios.filter((v) => v.id !== scenarioId) })),
+    activities: data.activities.filter((a) => !(a.scheduleId === scheduleId && a.scenarioId === scenarioId)),
   }
 }
 
-/** Atividades da versão principal de cada cronograma (as que valem na agenda). */
+/** Atividades do cenário principal de cada cronograma (as que valem na agenda). */
 export function mainActivities(data: Pick<AppData, 'schedules' | 'activities'>): Activity[] {
-  const main = new Map(data.schedules.map((s) => [s.id, s.mainVersionId]))
-  return data.activities.filter((a) => main.get(a.scheduleId) === a.versionId)
+  const main = new Map(data.schedules.map((s) => [s.id, s.mainScenarioId]))
+  return data.activities.filter((a) => main.get(a.scheduleId) === a.scenarioId)
 }
 
 /** Atividades que ficariam de fora com a grade dada (dia desabilitado ou fora do período). */
@@ -205,7 +205,7 @@ export function applyScheduleGrid(data: AppData, scheduleId: string, grid: GridS
 export type OverwriteEffect = { activity: Activity; effect: 'removed' | 'trimmed' | 'split' }
 
 /**
- * Abre espaço para novas atividades (`ranges`) na versão do cronograma, ajustando as que já estão lá e se sobrepõem:
+ * Abre espaço para novas atividades (`ranges`) no cenário do cronograma, ajustando as que já estão lá e se sobrepõem:
  * - coberta por inteiro: é excluída;
  * - a nova fica no meio dela: é dividida em duas (antes e depois da nova);
  * - sobreposição numa das pontas: é encurtada (perde a parte sobreposta).
@@ -215,7 +215,7 @@ export type OverwriteEffect = { activity: Activity; effect: 'removed' | 'trimmed
 export function overwriteRanges(
   activities: readonly Activity[],
   scheduleId: string,
-  versionId: string,
+  scenarioId: string,
   ranges: readonly TimeRange[],
   keepIds: ReadonlySet<string> = new Set(),
   genId: () => string = createId,
@@ -229,7 +229,7 @@ export function overwriteRanges(
       if (
         keepIds.has(a.id) ||
         a.scheduleId !== scheduleId ||
-        a.versionId !== versionId ||
+        a.scenarioId !== scenarioId ||
         a.day !== r.day ||
         !rangesOverlap(a, r)
       ) {
@@ -264,7 +264,7 @@ export function overwriteRanges(
 export type Placement = Pick<Activity, 'day' | 'startMinutes' | 'endMinutes'>
 
 /**
- * Onde colar um grupo de atividades (uma ou várias) na versão `versionId` do cronograma `scheduleId`, mantendo as
+ * Onde colar um grupo de atividades (uma ou várias) no cenário `scenarioId` do cronograma `scheduleId`, mantendo as
  * posições relativas entre elas (diferença de dias e de horários).
  * - Com `target`: o canto superior esquerdo do grupo (menor dia, menor início) vai para `target`.
  *   O grupo é deslocado no tempo, se preciso, para caber no período. Null se houver conflito.
@@ -274,7 +274,7 @@ export type Placement = Pick<Activity, 'day' | 'startMinutes' | 'endMinutes'>
 export function placeGroup(
   activities: readonly Activity[],
   scheduleId: string,
-  versionId: string,
+  scenarioId: string,
   group: readonly Placement[],
   target: { day: DayIndex; startMinutes: number } | null,
   grid: GridSettings,
@@ -298,7 +298,7 @@ export function placeGroup(
       (p) =>
         p.day >= 0 &&
         p.day <= 6 &&
-        validateActivity(allowOverlap ? [] : activities, { scheduleId, versionId, ...p }, undefined, grid) === null,
+        validateActivity(allowOverlap ? [] : activities, { scheduleId, scenarioId, ...p }, undefined, grid) === null,
     )
     return ok ? placed : null
   }

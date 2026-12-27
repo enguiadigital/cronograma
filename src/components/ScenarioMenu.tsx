@@ -6,9 +6,9 @@ import { ActionMenu } from './ActionMenu'
 type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Nome da versão (título do menu). */
+  /** Nome do cenário (título do menu). */
   heading: string
-  /** É a principal: "Usar na agenda" fica marcado e "Excluir" desligado. */
+  /** É o principal: "Usar na agenda" fica marcado e "Excluir" desligado. */
   main: boolean
   onSetMain: () => void
   /** "Renomear": o nome vira um campo (o foco vai para ele, não volta ao gatilho). */
@@ -20,8 +20,8 @@ type Props = {
   placement?: 'right' | 'below'
 }
 
-/** Menu de uma versão (abas do rodapé da grade): Usar na agenda, Renomear e Excluir. */
-export function VersionMenu({
+/** Menu de um cenário (abas do rodapé da grade): Usar na agenda, Renomear e Excluir. */
+export function ScenarioMenu({
   open,
   onOpenChange,
   heading,
@@ -60,8 +60,8 @@ export function VersionMenu({
         },
         'separator',
         {
-          // A principal não pode ser excluída: antes, escolha outra como principal.
-          label: main ? 'Excluir (é a principal)' : 'Excluir',
+          // O principal não pode ser excluído: antes, escolha outro como principal.
+          label: main ? 'Excluir (é o principal)' : 'Excluir',
           icon: <Trash2 size={15} />,
           onSelect: onRemove,
           disabled: main,
