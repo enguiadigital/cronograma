@@ -446,3 +446,12 @@
   transform-origin: top;
   transition: fill 150ms;
 }
+/*
+ * Calendários (date-picker) dentro dos painéis do app: a altura fixa do calendário não conta a linha dos dias da
+ * semana inteira e cortava a última semana. A grade sempre tem 6 semanas, então a altura do conteúdo não muda.
+ */
+.rdp-popover .rdp-shell,
+.rdp-popover .rdp-range-panel {
+  height: auto;
+  min-height: 0;
+}

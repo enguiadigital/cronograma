@@ -171,7 +171,9 @@ algo muda). O logo fica à esquerda do título de cada aba.
 - **Agendamento avulso** (fora dos horários do cronograma): o botão **Novo agendamento** (ícone de +, à
   direita do header da agenda) abre o mesmo popover de quando se clica num horário (no centro da tela, logo abaixo do
   header; o botão fica marcado e clicar nele de novo, Cancelar ou Esc fecham; no celular, um drawer), com o
-  mesmo formulário e mais campos: **data** (padrão: hoje), **início**
+  mesmo formulário e mais campos: **data** (padrão: hoje; `DateField`, no visual dos outros campos: dá para digitar —
+  "24/12/2026", "24/12", "2412", "hoje", "amanhã"… — ou escolher no calendário, o mesmo do período da agenda, que abre
+  ao clicar e acompanha o que é digitado), **início**
   e **fim** (padrão: a próxima meia hora, por 1 hora), **cronograma** e **categoria** (obrigatórios; já escolhidos se só houver
   um). **Início** e **fim** são campos de hora livres (`TimeField`, o mesmo campo de hora usado em todo o app, com o
   Autocomplete do Base UI): aceitam qualquer
@@ -278,6 +280,7 @@ src/
 │   ├── useKeyboardShortcuts.ts
 │   └── useAppointmentForm.tsx  # o formulário de agendamento (campos, salvar), usado pelo popover e pelo painel
 ├── components/
+│   ├── DateField.tsx           # campo de data padrão (agendamento): digitável (DD/MM/AAAA, hoje, amanhã…) + calendário
 │   ├── TimeField.tsx           # campo de hora padrão (agendamento, atividade, período da grade): texto livre + sugestões
 │   ├── PeriodPicker.tsx        # período da agenda: atalhos + calendário (o DateRangePicker do baseui-cn)
 │   ├── ui/                     # copiados do baseui-cn (date-picker e o que ele usa: button, field, input, popover, spinner);

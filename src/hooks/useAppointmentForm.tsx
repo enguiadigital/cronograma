@@ -18,6 +18,7 @@ import { TimeField } from '../components/TimeField'
 import { Select } from '../components/Select'
 import { TooltipButton } from '../components/Tooltip'
 import type { DatedSlot } from '../lib/agenda'
+import { DateField } from '../components/DateField'
 import { formatDateLong, todayISO } from '../lib/dates'
 import { fitTextarea } from '../lib/misc'
 import { MIDNIGHT, STEP, SUGGESTION_STEP, formatRange } from '../lib/time'
@@ -187,16 +188,13 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
         </SummaryLine>
       ) : (
         <>
-          <IconField icon={<CalendarDays size={16} />}>
-            <input
-              id="appointment-date"
-              type="date"
-              className="input pl-7!"
-              aria-label="Data"
-              value={date}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
-            />
-          </IconField>
+          <DateField
+            id="appointment-date"
+            label="Data"
+            icon={<CalendarDays size={16} />}
+            value={date}
+            onChange={setDate}
+          />
           <div className="grid grid-cols-2 gap-4">
             {/* Hora livre: qualquer horário digitado; as sugestões (de 15 em 15 min) filtram pelo texto. */}
             <TimeField

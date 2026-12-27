@@ -59,3 +59,48 @@ export function formatDateShort(iso: string, now = new Date()): string {
   const date = fromISODate(iso)
   return (date.getFullYear() === now.getFullYear() ? shortFormat : shortYearFormat).format(date)
 }
+
+/** Ex.: "24/12/2026" (o formato do campo de data enquanto se digita). */
+export function formatDateNumeric(iso: string): string {
+  const [y, m, d] = iso.split('-')
+  return `${d}/${m}/${y}`
+}
+
+/**
+ * Data digitada → AAAA-MM-DD (ou `null` se não for uma data que existe). Aceita dia/mês/ano com "/", "-", "." ou espaço
+ * ("24/12/2026", "24-12-26", "24.12"), só os números ("24122026", "2412") e "hoje", "amanhã" e "ontem". Sem o ano, vale
+ * o de `base`; sem o mês, o mês de `base`; ano com 2 dígitos é 20xx.
+ */
+export function parseDateInput(text: string, base: string): string | null {
+  const raw = text
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+  if (!raw) return null
+  const today = todayISO()
+  if (raw === 'hoje') return today
+  if (raw === 'amanha') return addDays(today, 1)
+  if (raw === 'ontem') return addDays(today, -1)
+  let parts: string[]
+  if (/^\d+$/.test(raw)) {
+    // Só números: DD, DDMM, DDMMAA ou DDMMAAAA (1 dígito é só o dia).
+    if (raw.length <= 2) parts = [raw]
+    else if (raw.length === 4 || raw.length === 6 || raw.length === 8)
+      parts = [raw.slice(0, 2), raw.slice(2, 4), raw.slice(4)]
+    else return null
+    parts = parts.filter(Boolean)
+  } else {
+    parts = raw.split(/\s*[/.\-\s]\s*/).filter(Boolean)
+    if (parts.length > 3 || parts.some((p) => !/^\d+$/.test(p))) return null
+  }
+  const [by, bm] = base.split('-').map(Number)
+  const day = Number(parts[0])
+  const month = parts[1] !== undefined ? Number(parts[1]) : bm
+  let year = parts[2] !== undefined ? Number(parts[2]) : by
+  if (parts[2] !== undefined && parts[2].length <= 2) year += 2000
+  else if (parts[2] !== undefined && parts[2].length !== 4) return null
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const iso = `${year}-${pad(month)}-${pad(day)}`
+  return isISODate(iso) ? iso : null
+}
