@@ -4,9 +4,9 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { cn } from '../lib/misc'
 import type { Scenario } from '../types'
-import { TooltipButton } from './Tooltip'
-import { ScenarioMenu } from './ScenarioMenu'
-import { ScenarioRenameField } from './ScenarioRenameField'
+import { TooltipButton } from './tooltip'
+import { ScenarioMenu } from './scenario-menu'
+import { ScenarioRenameField } from './scenario-rename-field'
 
 type Props = {
   scenarios: Scenario[]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoriesToSave, addBlankCategory, gridSettingsValid } from './settingsDraft'
+import { categoriesToSave, addBlankCategory, gridSettingsValid } from './settings-draft'
 import { DEFAULT_GRID } from './time'
 
 const old = { id: 'a', name: ' Atendimento ', color: '#fff' }

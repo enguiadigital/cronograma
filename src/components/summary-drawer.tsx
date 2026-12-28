@@ -1,6 +1,6 @@
 import { Drawer } from '@base-ui/react/drawer'
 import type { ReactNode } from 'react'
-import { drawerBackdropClass, drawerHandleClass, drawerPopupClass, drawerViewportClass } from './drawerStyles'
+import { drawerBackdropClass, drawerHandleClass, drawerPopupClass, drawerViewportClass } from './drawer-styles'
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode }
 

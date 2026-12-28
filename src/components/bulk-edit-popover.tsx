@@ -2,9 +2,9 @@ import { Tag, Tags, TextAlignStart } from 'lucide-react'
 import { useLayoutEffect, useState } from 'react'
 import { fitTextarea } from '../lib/misc'
 import type { Activity, Category } from '../types'
-import { AnchoredPopover } from './AnchoredPopover'
-import { Select } from './Select'
-import { TooltipButton } from './Tooltip'
+import { AnchoredPopover } from './anchored-popover'
+import { Select } from './select'
+import { TooltipButton } from './tooltip'
 
 /** O que muda em todas as selecionadas (campo ausente = cada uma mantém o seu). */
 export type BulkEditChanges = { categoryId?: string; description?: string }

@@ -4,14 +4,14 @@ import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { cn } from '../lib/misc'
-import { TooltipButton } from './Tooltip'
+import { TooltipButton } from './tooltip'
 import {
   SMALL_SCREEN,
   drawerBackdropClass,
   drawerHandleClass,
   drawerPopupFitClass,
   drawerViewportClass,
-} from './drawerStyles'
+} from './drawer-styles'
 
 type Props = {
   /** Aberto; ao virar false, o popover anima o fechamento e então chama `onClosed`. */

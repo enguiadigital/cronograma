@@ -27,7 +27,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return (
     target.isContentEditable ||
     ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-    target.getAttribute('role') === 'combobox' // select personalizado (components/Select.tsx)
+    target.getAttribute('role') === 'combobox' // select personalizado (components/select.tsx)
   )
 }
 

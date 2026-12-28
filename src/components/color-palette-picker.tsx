@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
-import { Popover } from './Popover'
+import { Popover } from './popover'
 
 /** Uma cor da paleta: `hex` é o valor devolvido em `onChange` (e comparado com `value`) e a cor do quadradinho. */
 type PaletteColor = { readonly name: string; readonly hex: string }

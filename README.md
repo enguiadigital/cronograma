@@ -6,7 +6,7 @@ com a própria grade (dias e período), e **categorias** compartilhadas por todo
 movimentação e redimensionamento de atividades por clique e arraste.
 
 **Landing page:** sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app mostra uma landing page
-(`src/landing/Landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
+(`src/landing/landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
 agendados; clicando numa bolinha, a grade de um dos três cronogramas de exemplo, com o painel "Mais detalhes"; o logo volta à agenda —, recursos (cronograma, agenda,
 agendamentos, filtros, categorias, cenários, resumo…), uma seção sobre os cenários (texto e uma prévia da aba Cenários em que clicar num
 cenário faz dele o principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre a tela de novo
@@ -44,7 +44,7 @@ Os dados ficam na chave `cronograma:data`.
 ## Rotas
 
 Feitas com o TanStack Router (`src/router.tsx`, histórico do navegador). O `App` é o layout raiz e escolhe a tela pela
-rota (`src/hooks/useAppRoute.ts`); as rotas só dão a URL e os parâmetros.
+rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 
 | URL | Tela |
 | --- | --- |
@@ -149,6 +149,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   com ✓) —; ao lado, o calendário do [baseui-cn](https://www.baseui-cn.com/docs/components/date-picker) (dois meses; no
   celular, um, com os atalhos numa faixa em cima; semanas de segunda a domingo) para marcar início e fim, que só vale ao
   tocar em **Aplicar** (embaixo, as datas marcadas e **Cancelar**).
+  No rodapé, como as abas dos cenários embaixo da grade, a **situação** em abas: **Todos**, **Livres** e **Agendados**.
   Em cada dia, os horários ficam em ordem de início e, no mesmo horário, na ordem dos cronogramas. O dia de hoje aparece com a etiqueta "Hoje"; dias
   sem horário não aparecem. Clicar numa bolinha da barra lateral volta para a grade daquele cronograma. A tela aberta
   (grade ou agenda) é lembrada (`cronograma:view`); as opções da agenda — período, datas escolhidas, situação, cronogramas e
@@ -272,68 +273,68 @@ src/
 │   ├── operations.ts           # alterações imutáveis (cronogramas, categorias, grade, colar, agenda, agendamentos…)
 │   ├── dates.ts                # datas de calendário (AAAA-MM-DD): somar dias, dia da semana, formatação
 │   ├── agenda.ts               # agenda: horários dia a dia num intervalo de datas (semana, mês), filtros
-│   ├── settingsDraft.ts        # regras dos rascunhos (categorias e grade)
+│   ├── settings-draft.ts       # regras dos rascunhos (categorias e grade)
 │   ├── validation.ts           # valida os dados carregados (localStorage)
 │   ├── color.ts                # contraste automático (texto preto ou branco)
 │   ├── palette.ts              # cores das categorias (tons 300) e temas do app (famílias do Tailwind)
 │   └── *.test.ts
 ├── data/
-│   ├── scheduleRepository.ts   # camada de acesso a dados (localStorage) e preferências de interface
+│   ├── schedule-repository.ts  # camada de acesso a dados (localStorage) e preferências de interface
 │   ├── defaults.ts             # dados iniciais (vazios) e dados de exemplo (testes)
-│   └── scheduleRepository.test.ts
+│   └── schedule-repository.test.ts
 ├── hooks/
-│   ├── useAppRoute.ts          # a rota ativa (tela, cronograma e cenário pedidos na URL)
-│   ├── usePresence.ts          # mantém modais montados enquanto animam a saída
-│   ├── useScheduleStore.ts     # estado + histórico de desfazer/refazer + persistência
-│   ├── useGridDrag.ts          # criar / mover / redimensionar com pointer events
-│   ├── useKeyboardShortcuts.ts
-│   └── useAppointmentForm.tsx  # o formulário de agendamento (campos, salvar), usado pelo popover e pelo painel
+│   ├── use-app-route.ts        # a rota ativa (tela, cronograma e cenário pedidos na URL)
+│   ├── use-presence.ts         # mantém modais montados enquanto animam a saída
+│   ├── use-schedule-store.ts   # estado + histórico de desfazer/refazer + persistência
+│   ├── use-grid-drag.ts        # criar / mover / redimensionar com pointer events
+│   ├── use-keyboard-shortcuts.ts
+│   └── use-appointment-form.tsx  # o formulário de agendamento (campos, salvar), usado pelo popover e pelo painel
 ├── components/
-│   ├── DateField.tsx           # campo de data padrão (agendamento): digitável (DD/MM/AAAA, hoje, amanhã…) + calendário
-│   ├── TimeField.tsx           # campo de hora padrão (agendamento, atividade, período da grade): texto livre + sugestões
-│   ├── PeriodPicker.tsx        # período da agenda: atalhos + calendário (o DateRangePicker do baseui-cn)
+│   ├── date-field.tsx          # campo de data padrão (agendamento): digitável (DD/MM/AAAA, hoje, amanhã…) + calendário
+│   ├── time-field.tsx          # campo de hora padrão (agendamento, atividade, período da grade): texto livre + sugestões
+│   ├── period-picker.tsx       # período da agenda: atalhos + calendário (o DateRangePicker do baseui-cn)
 │   ├── ui/                     # copiados do baseui-cn (date-picker e o que ele usa: button, field, input, popover, spinner);
 │   │                           # o date-picker foi traduzido (pt-BR); cores ligadas às do app em index.css; `@/` = src/
-│   ├── ScheduleGrid.tsx        # grade com cabeçalho e coluna de horários fixos
-│   ├── ActivityBlock.tsx       # atividade e prévia (ghost) de arraste
-│   ├── ActivityPopover.tsx     # popover de criar/editar atividade
-│   ├── BulkEditPopover.tsx     # "Editar N atividades": categoria e/ou descrição de várias selecionadas de uma vez
-│   ├── AnchoredPopover.tsx     # popover ancorado a um elemento (Popover do Base UI, animado ao abrir/fechar; painel embaixo no celular)
-│   ├── ScheduleEditDialog.tsx  # modal "Editar" de um cronograma: nome e grade (menu do cronograma → Editar)
-│   ├── CategoriesEditor.tsx    # lista de categorias do modal: editar, cor, reordenar (Motion), excluir; campo "Nova categoria"
-│   ├── SettingsDialog.tsx      # modal "Configurações" (engrenagem): barra lateral com Tema e Categorias
-│   ├── GridSettingsEditor.tsx  # campos da grade: dias da semana e período
-│   ├── ScheduleSidebar.tsx     # barra lateral de ícones: agenda, bolinhas dos cronogramas e + novo
-│   ├── AgendaPage.tsx          # tela da agenda: período (hoje, semana, escolher período), botões Cronograma e Categoria, situação e horários dia a dia (clique para agendar)
-│   ├── PageHeader.tsx          # header das páginas (agenda; no celular, também Cronogramas e Configurações): título no meio, logo à esquerda, ação à direita
-│   ├── AppointmentPopover.tsx  # popover de agendar (num horário ou avulso; drawer no celular): título, descrição, local…
-│   ├── AppointmentFields.tsx   # campos com ícone e opções presencial/online do formulário de agendamento
-│   ├── MobileHome.tsx          # celular: aba "Cronogramas" (lista dos cronogramas)
-│   ├── MobileTabBar.tsx        # celular: barra de abas para trocar entre Agenda, Cronogramas e Configurações
-│   ├── MobileSettings.tsx      # celular: página Configurações (Tema e Categorias em abas)
-│   ├── settingsSections.tsx    # seções das configurações (Tema, Categorias), do modal e da página
-│   ├── NewSchedulePage.tsx     # tela de novo cronograma (nome e grade)
-│   ├── Logo.tsx                # logo do app (blocos nas cores do tema) com a animação de hover e clique
-│   ├── ThemeMenu.tsx           # botão "Tema" da landing (Padrão + cores do Tailwind)
-│   ├── Tooltip.tsx             # botão com tooltip (Base UI)
-│   ├── ColorPalettePicker.tsx  # paleta de cores (popover da cor da categoria)
-│   ├── ActionMenu.tsx          # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades
-│   ├── Popover.tsx             # painel suspenso (Popover do Base UI; usado pela paleta de cores)
-│   ├── Legend.tsx              # legenda das categorias (na impressão)
-│   ├── ScheduleDetails.tsx     # "Mais detalhes": cabeçalho Detalhes e o Summary do cenário aberto
-│   ├── ScenarioTabs.tsx        # rodapé da grade: os cenários como abas (abrir, + novo cenário, menu)
-│   ├── ScenarioMenu.tsx        # menu de um cenário (abas do rodapé): Usar na agenda, Renomear, Excluir
-│   ├── ScenarioRenameField.tsx # campo de renomear cenário na aba (acompanha o texto; Enter ou ✓ salvam, Esc cancela)
-│   ├── Summary.tsx             # horas e atividades do cenário aberto, por categoria e por dia (Mais detalhes)
-│   ├── Select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
-│   └── Modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
+│   ├── schedule-grid.tsx       # grade com cabeçalho e coluna de horários fixos
+│   ├── activity-block.tsx      # atividade e prévia (ghost) de arraste
+│   ├── activity-popover.tsx    # popover de criar/editar atividade
+│   ├── bulk-edit-popover.tsx   # "Editar N atividades": categoria e/ou descrição de várias selecionadas de uma vez
+│   ├── anchored-popover.tsx    # popover ancorado a um elemento (Popover do Base UI, animado ao abrir/fechar; painel embaixo no celular)
+│   ├── schedule-edit-dialog.tsx  # modal "Editar" de um cronograma: nome e grade (menu do cronograma → Editar)
+│   ├── categories-editor.tsx   # lista de categorias do modal: editar, cor, reordenar (Motion), excluir; campo "Nova categoria"
+│   ├── settings-dialog.tsx     # modal "Configurações" (engrenagem): barra lateral com Tema e Categorias
+│   ├── grid-settings-editor.tsx  # campos da grade: dias da semana e período
+│   ├── schedule-sidebar.tsx    # barra lateral de ícones: agenda, bolinhas dos cronogramas e + novo
+│   ├── agenda-page.tsx         # tela da agenda: período (hoje, semana, escolher período), botões Cronograma e Categoria, situação e horários dia a dia (clique para agendar)
+│   ├── page-header.tsx         # header das páginas (agenda; no celular, também Cronogramas e Configurações): título no meio, logo à esquerda, ação à direita
+│   ├── appointment-popover.tsx  # popover de agendar (num horário ou avulso; drawer no celular): título, descrição, local…
+│   ├── appointment-fields.tsx  # campos com ícone e opções presencial/online do formulário de agendamento
+│   ├── mobile-home.tsx         # celular: aba "Cronogramas" (lista dos cronogramas)
+│   ├── mobile-tab-bar.tsx      # celular: barra de abas para trocar entre Agenda, Cronogramas e Configurações
+│   ├── mobile-settings.tsx     # celular: página Configurações (Tema e Categorias em abas)
+│   ├── settings-sections.tsx   # seções das configurações (Tema, Categorias), do modal e da página
+│   ├── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
+│   ├── logo.tsx                # logo do app (blocos nas cores do tema) com a animação de hover e clique
+│   ├── theme-menu.tsx          # botão "Tema" da landing (Padrão + cores do Tailwind)
+│   ├── tooltip.tsx             # botão com tooltip (Base UI)
+│   ├── color-palette-picker.tsx  # paleta de cores (popover da cor da categoria)
+│   ├── action-menu.tsx         # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades
+│   ├── popover.tsx             # painel suspenso (Popover do Base UI; usado pela paleta de cores)
+│   ├── legend.tsx              # legenda das categorias (na impressão)
+│   ├── schedule-details.tsx    # "Mais detalhes": cabeçalho Detalhes e o Summary do cenário aberto
+│   ├── scenario-tabs.tsx       # rodapé da grade: os cenários como abas (abrir, + novo cenário, menu)
+│   ├── scenario-menu.tsx       # menu de um cenário (abas do rodapé): Usar na agenda, Renomear, Excluir
+│   ├── scenario-rename-field.tsx # campo de renomear cenário na aba (acompanha o texto; Enter ou ✓ salvam, Esc cancela)
+│   ├── summary.tsx             # horas e atividades do cenário aberto, por categoria e por dia (Mais detalhes)
+│   ├── select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
+│   └── modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
 ├── router.tsx                  # rotas (TanStack Router)
-└── App.tsx
+└── app.tsx
 ```
 
 ### Trocar localStorage por uma API
 
-A aplicação só depende da interface `ScheduleRepository` (`src/data/scheduleRepository.ts`):
+A aplicação só depende da interface `ScheduleRepository` (`src/data/schedule-repository.ts`):
 
 ```ts
 interface ScheduleRepository {
@@ -342,6 +343,6 @@ interface ScheduleRepository {
 }
 ```
 
-Crie outra implementação (por exemplo, com `fetch`) e passe-a para `useScheduleStore` em `App.tsx`.
+Crie outra implementação (por exemplo, com `fetch`) e passe-a para `useScheduleStore` em `app.tsx`.
 Os métodos já são assíncronos. Hoje o estado inteiro é salvo a cada alteração; com uma API,
 o mais indicado é salvar com debounce ou trocar para operações granulares.

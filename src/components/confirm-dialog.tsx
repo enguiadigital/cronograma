@@ -1,8 +1,8 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { useCallback, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ConfirmContext } from '../hooks/useConfirm'
-import type { Confirm, ConfirmOptions } from '../hooks/useConfirm'
+import { ConfirmContext } from '../hooks/use-confirm'
+import type { Confirm, ConfirmOptions } from '../hooks/use-confirm'
 import { cn } from '../lib/misc'
 
 /**

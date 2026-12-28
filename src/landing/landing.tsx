@@ -20,7 +20,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Logo } from '../components/Logo'
+import { Logo } from '../components/logo'
 import { weekOf } from '../lib/agenda'
 import { contrastText } from '../lib/color'
 import { addDays, formatDateLong, todayISO } from '../lib/dates'

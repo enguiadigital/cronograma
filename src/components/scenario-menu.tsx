@@ -1,7 +1,7 @@
 import { Check, Pencil, Star, Trash2 } from 'lucide-react'
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
-import { ActionMenu } from './ActionMenu'
+import { ActionMenu } from './action-menu'
 
 type Props = {
   open: boolean

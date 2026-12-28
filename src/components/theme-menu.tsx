@@ -2,8 +2,8 @@ import { Menu } from '@base-ui/react/menu'
 import { Check, Palette } from 'lucide-react'
 import { useState } from 'react'
 import { THEME_COLORS, tailwindShade } from '../lib/palette'
-import { ActionMenu } from './ActionMenu'
-import type { MenuEntry } from './ActionMenu'
+import { ActionMenu } from './action-menu'
+import type { MenuEntry } from './action-menu'
 
 /**
  * Botão "Tema" com ícone (no header da landing page): abre, abaixo, o menu com os temas — "Padrão" e as famílias

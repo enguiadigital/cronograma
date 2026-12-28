@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react'
-import { useGridDrag } from '../hooks/useGridDrag'
-import { useMarqueeSelect } from '../hooks/useMarqueeSelect'
+import { useGridDrag } from '../hooks/use-grid-drag'
+import { useMarqueeSelect } from '../hooks/use-marquee-select'
 import { validateActivity } from '../lib/conflict'
 import { contrastText } from '../lib/color'
 import { cn } from '../lib/misc'
@@ -20,8 +20,8 @@ import {
 import type { CSSProperties } from 'react'
 import type { DayIndex, GridSettings, Activity, Category, TimeRange } from '../types'
 import { Plus } from 'lucide-react'
-import { ActivityBlock, ActivityGhost } from './ActivityBlock'
-import { TooltipButton } from './Tooltip'
+import { ActivityBlock, ActivityGhost } from './activity-block'
+import { TooltipButton } from './tooltip'
 
 type Props = {
   scheduleId: string

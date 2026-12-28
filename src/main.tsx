@@ -4,7 +4,7 @@ import './index.css'
 import { RouterProvider } from '@tanstack/react-router'
 import { MotionConfig } from 'motion/react'
 import { router } from './router'
-import { ConfirmProvider } from './components/ConfirmDialog'
+import { ConfirmProvider } from './components/confirm-dialog'
 
 // O Safari do iOS ignora `user-scalable=no` no gesto de pinça: bloqueia o zoom por gesto diretamente.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {

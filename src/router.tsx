@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
-import App from './App'
+import App from './app'
 
 /**
  * Rotas do app (TanStack Router). O App é o layout raiz e escolhe a tela pela rota ativa (ver `useAppRoute`); as

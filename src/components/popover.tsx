@@ -2,7 +2,7 @@ import { Popover as BasePopover } from '@base-ui/react/popover'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
-import { TooltipButton } from './Tooltip'
+import { TooltipButton } from './tooltip'
 
 type Props = {
   /** Conteúdo do botão que abre o painel. */

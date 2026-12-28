@@ -4,9 +4,9 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, SetStateAction } from 'react'
 import { cn } from '../lib/misc'
 import { CATEGORY_COLORS } from '../lib/palette'
-import { ColorPalettePicker } from './ColorPalettePicker'
-import { TooltipButton } from './Tooltip'
-import { useConfirm } from '../hooks/useConfirm'
+import { ColorPalettePicker } from './color-palette-picker'
+import { TooltipButton } from './tooltip'
+import { useConfirm } from '../hooks/use-confirm'
 import type { Activity, Category } from '../types'
 
 type Props = {

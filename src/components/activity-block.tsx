@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { contrastText, withAlpha } from '../lib/color'
 import { lastPointerWasTouch } from '../lib/pointer'
 import { cn } from '../lib/misc'
-import { TooltipButton } from './Tooltip'
+import { TooltipButton } from './tooltip'
 import { DAYS, STEP, formatRange } from '../lib/time'
 import type { Activity, Category, TimeRange } from '../types'
 

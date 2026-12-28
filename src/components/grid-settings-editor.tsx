@@ -1,9 +1,9 @@
 import { cn } from '../lib/misc'
-import { gridSettingsValid } from '../lib/settingsDraft'
+import { gridSettingsValid } from '../lib/settings-draft'
 import { DAYS, DAY_INDICES, DAY_SHORT, MIDNIGHT, STEP } from '../lib/time'
 import type { DayIndex, GridSettings } from '../types'
-import { TimeField } from './TimeField'
-import { TooltipButton } from './Tooltip'
+import { TimeField } from './time-field'
+import { TooltipButton } from './tooltip'
 
 type Props = {
   value: GridSettings

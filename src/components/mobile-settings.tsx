@@ -2,10 +2,10 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 import type { Activity, Category } from '../types'
-import { CategoriesSection, ThemeSection } from './SettingsDialog'
-import { PageHeader } from './PageHeader'
-import { SETTINGS_SECTIONS } from './settingsSections'
-import type { SettingsSection } from './settingsSections'
+import { CategoriesSection, ThemeSection } from './settings-dialog'
+import { PageHeader } from './page-header'
+import { SETTINGS_SECTIONS } from './settings-sections'
+import type { SettingsSection } from './settings-sections'
 
 type Props = {
   theme: string | undefined

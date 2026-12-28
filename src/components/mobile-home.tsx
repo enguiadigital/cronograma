@@ -6,10 +6,10 @@ import type { ReactNode } from 'react'
 import { cn, initials } from '../lib/misc'
 import { formatDuration } from '../lib/time'
 import type { Activity, Schedule } from '../types'
-import { ActionMenu } from './ActionMenu'
-import type { MenuEntry } from './ActionMenu'
-import { TooltipButton } from './Tooltip'
-import { PageHeader } from './PageHeader'
+import { ActionMenu } from './action-menu'
+import type { MenuEntry } from './action-menu'
+import { TooltipButton } from './tooltip'
+import { PageHeader } from './page-header'
 
 type Props = {
   schedules: Schedule[]

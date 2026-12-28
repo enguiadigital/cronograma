@@ -1,6 +1,6 @@
-import type { AppointmentFormProps } from '../hooks/useAppointmentForm'
-import { useAppointmentForm } from '../hooks/useAppointmentForm'
-import { AnchoredPopover } from './AnchoredPopover'
+import type { AppointmentFormProps } from '../hooks/use-appointment-form'
+import { useAppointmentForm } from '../hooks/use-appointment-form'
+import { AnchoredPopover } from './anchored-popover'
 
 type Props = {
   /** Aberto (false = animando a saída; ao terminar, `onClosed`). */

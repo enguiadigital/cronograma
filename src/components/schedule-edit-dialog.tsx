@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { useConfirm } from '../hooks/useConfirm'
+import { useConfirm } from '../hooks/use-confirm'
 import { activitiesOutsideGrid } from '../lib/operations'
-import { gridSettingsValid } from '../lib/settingsDraft'
+import { gridSettingsValid } from '../lib/settings-draft'
 import type { Activity, GridSettings } from '../types'
-import { GridSettingsEditor } from './GridSettingsEditor'
-import { Modal } from './Modal'
+import { GridSettingsEditor } from './grid-settings-editor'
+import { Modal } from './modal'
 
 type Props = {
   /** Aberto (false = animando a saída; ao terminar, `onClosed`). */

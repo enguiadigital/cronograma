@@ -1,6 +1,6 @@
 import { cn } from '../lib/misc'
 import type { Activity, Category, DayIndex } from '../types'
-import { Summary } from './Summary'
+import { Summary } from './summary'
 
 type Props = {
   /** Cenário aberto na grade. */

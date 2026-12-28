@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer } from 'react'
-import type { ScheduleRepository } from '../data/scheduleRepository'
+import type { ScheduleRepository } from '../data/schedule-repository'
 import { createEmptyData } from '../data/defaults'
 import type { AppData } from '../types'
 

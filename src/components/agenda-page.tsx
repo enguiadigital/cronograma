@@ -2,7 +2,7 @@ import { Popover as BasePopover } from '@base-ui/react/popover'
 import { CalendarCheck, Check, ChevronDown, MapPin, NotebookPen, Plus, Tags, Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { loadAgendaPrefs, saveAgendaPrefs } from '../data/scheduleRepository'
+import { loadAgendaPrefs, saveAgendaPrefs } from '../data/schedule-repository'
 import type { AgendaDay, AgendaFilter, AgendaPeriod, DateRange, DatedSlot } from '../lib/agenda'
 import {
   NO_FILTER,
@@ -19,12 +19,12 @@ import {
 import { addDays, formatDateLong, todayISO } from '../lib/dates'
 import { cn, initials } from '../lib/misc'
 import { formatRange } from '../lib/time'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useMediaQuery } from '../hooks/use-media-query'
 import type { AppData, Category, Schedule } from '../types'
-import { PeriodPicker } from './PeriodPicker'
-import type { PeriodPreset } from './PeriodPicker'
-import { TooltipButton } from './Tooltip'
-import { PageHeader } from './PageHeader'
+import { PeriodPicker } from './period-picker'
+import type { PeriodPreset } from './period-picker'
+import { TooltipButton } from './tooltip'
+import { PageHeader } from './page-header'
 
 type Props = {
   data: AppData
@@ -65,7 +65,7 @@ const RANGE_PRESETS: PeriodPreset[] = [
 /**
  * A agenda (caderno de agendamento): uma visualização dos horários das atividades dos cronogramas, dia a dia, num
  * período — por padrão, a semana de hoje. Na barra de filtros: o período (hoje, semana ou escolher período),
- * os botões de cronograma e de categoria e livres/agendados; embaixo, os horários, livres ou agendados.
+ * os botões de cronograma e de categoria; no meio, os horários; no rodapé, as abas todos/livres/agendados.
  * Clicar num horário agenda (ou abre o agendamento).
  */
 export function AgendaPage({
@@ -221,7 +221,7 @@ function AgendaDays({
 
   return (
     <>
-      {/* Barra (fixa): período, livres/agendados e, à direita, cronograma e categoria (nenhum marcado = todos). */}
+      {/* Barra (fixa): período, cronograma e categoria (nenhum marcado = todos). Livres/agendados ficam no rodapé. */}
       <AgendaFilters
         leading={dateControls}
         schedules={data.schedules}
@@ -388,6 +388,9 @@ function AgendaDays({
           </ol>
         )}
       </div>
+
+      {/* Rodapé (fixo), como as abas dos cenários na grade: todos, livres ou agendados. */}
+      <StatusTabs value={active.status} onChange={(status) => onFilterChange({ ...active, status })} />
     </>
   )
 }
@@ -407,8 +410,47 @@ const STATUS_OPTIONS: { value: AgendaFilter['status']; label: string }[] = [
 ]
 
 /**
- * Barra de filtros da agenda, tudo à esquerda e no mesmo formato de botão: o período, a situação (todos, livres ou
- * agendados) e os de cronograma e de categoria (nenhum marcado = todos). No celular, rola na horizontal.
+ * Rodapé da agenda: a situação (todos, livres ou agendados) em abas, no mesmo visual das abas dos cenários embaixo da
+ * grade (fundo branco; a escolhida com a linha de destaque em cima e o texto em negrito).
+ */
+function StatusTabs({
+  value,
+  onChange,
+}: {
+  value: AgendaFilter['status']
+  onChange: (status: AgendaFilter['status']) => void
+}) {
+  return (
+    <div className="flex h-[38px] shrink-0 items-stretch border-t border-(--theme-border-strong) bg-white select-none print:hidden">
+      <div role="tablist" aria-label="Situação" className="flex min-w-0 items-stretch overflow-x-auto">
+        {STATUS_OPTIONS.map((o) => {
+          const selected = o.value === value
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => onChange(o.value)}
+              className={cn(
+                '-mt-px flex shrink-0 cursor-pointer items-center border-t-2 border-r border-r-(--theme-border) px-3.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-inset',
+                selected
+                  ? 'border-t-(--theme-accent) font-medium text-(--theme-text-900)'
+                  : 'border-t-transparent text-(--theme-text-500) hover:bg-slate-50 hover:text-(--theme-text-900)',
+              )}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Barra de filtros da agenda, tudo à esquerda e no mesmo formato de botão: o período e os de cronograma e de categoria
+ * (nenhum marcado = todos). No celular, rola na horizontal. A situação (todos, livres ou agendados) fica no rodapé.
  */
 function AgendaFilters({
   leading,
@@ -431,15 +473,7 @@ function AgendaFilters({
       className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-(--theme-border) px-3 py-2.5 [scrollbar-width:none]"
     >
       {leading}
-      {/* Tudo à esquerda, no mesmo formato: situação, cronograma e categoria. */}
-      <ChoiceButton
-        label="Situação"
-        options={STATUS_OPTIONS}
-        value={filter.status}
-        onChange={(status) => onChange({ ...filter, status })}
-        // Filtrando (livres ou agendados), o botão fica destacado, como os de cronograma e categoria.
-        highlighted={filter.status !== 'all'}
-      />
+      {/* Tudo à esquerda, no mesmo formato: cronograma e categoria. */}
       <FilterButton
         label="Cronograma"
         pluralLabel="Cronogramas"
@@ -472,71 +506,6 @@ function AgendaFilters({
         />
       )}
     </div>
-  )
-}
-
-/**
- * Botão de escolha única (situação): mostra a opção escolhida e abre a lista com as opções (a escolhida com ✓);
- * escolher fecha.
- */
-function ChoiceButton<T extends string>({
-  label,
-  icon,
-  options,
-  value,
-  onChange,
-  highlighted = false,
-}: {
-  label: string
-  icon?: ReactNode
-  options: { value: T; label: string }[]
-  value: T
-  onChange: (value: T) => void
-  highlighted?: boolean
-}) {
-  const [open, setOpen] = useState(false)
-  const current = options.find((o) => o.value === value)!
-  return (
-    <BasePopover.Root open={open} onOpenChange={setOpen}>
-      <BasePopover.Trigger
-        aria-label={`${label}: ${current.label.toLowerCase()}`}
-        className={cn(chipClass(highlighted), 'pr-2 data-popup-open:ring-2')}
-      >
-        {icon}
-        {current.label}
-        <ChevronDown size={14} className="shrink-0 opacity-70" />
-      </BasePopover.Trigger>
-      <BasePopover.Portal>
-        <BasePopover.Positioner
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          collisionPadding={8}
-          className="z-60 outline-none"
-        >
-          <BasePopover.Popup className="theme-neutral w-52 origin-(--transform-origin) rounded-xl border border-(--theme-border) bg-white p-1.5 shadow-lg outline-none transition-[scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-            <div role="radiogroup" aria-label={label}>
-              {options.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={o.value === value}
-                  onClick={() => {
-                    onChange(o.value)
-                    setOpen(false)
-                  }}
-                  className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-sm text-(--theme-text-800) outline-none hover:bg-slate-100 focus-visible:bg-slate-100"
-                >
-                  <span className="flex-1">{o.label}</span>
-                  {o.value === value && <Check size={16} className="shrink-0 text-(--theme-accent)" />}
-                </button>
-              ))}
-            </div>
-          </BasePopover.Popup>
-        </BasePopover.Positioner>
-      </BasePopover.Portal>
-    </BasePopover.Root>
   )
 }
 

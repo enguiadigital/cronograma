@@ -3,10 +3,10 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { cn, fitTextarea } from '../lib/misc'
 import { DAYS, DAY_SHORT, STEP, formatDuration } from '../lib/time'
 import type { DayIndex, GridSettings, Category, TimeRange } from '../types'
-import { AnchoredPopover } from './AnchoredPopover'
-import { Select } from './Select'
-import { TimeField } from './TimeField'
-import { TooltipButton } from './Tooltip'
+import { AnchoredPopover } from './anchored-popover'
+import { Select } from './select'
+import { TimeField } from './time-field'
+import { TooltipButton } from './tooltip'
 
 export type ActivityFormValues = TimeRange & {
   categoryId: string

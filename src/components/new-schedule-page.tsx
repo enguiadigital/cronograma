@@ -1,11 +1,11 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { gridSettingsValid } from '../lib/settingsDraft'
+import { gridSettingsValid } from '../lib/settings-draft'
 import { defaultGrid } from '../lib/time'
 import type { GridSettings } from '../types'
-import { GridSettingsEditor } from './GridSettingsEditor'
-import { TooltipButton } from './Tooltip'
+import { GridSettingsEditor } from './grid-settings-editor'
+import { TooltipButton } from './tooltip'
 
 type Props = {
   /** Aberta (false = animando a saída; ao terminar, `onClosed`). */

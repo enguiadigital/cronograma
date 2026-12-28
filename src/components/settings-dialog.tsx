@@ -2,12 +2,12 @@ import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '../lib/misc'
 import { THEME_COLORS, nextCategoryColor, tailwindShade } from '../lib/palette'
-import { addBlankCategory, categoriesToSave } from '../lib/settingsDraft'
+import { addBlankCategory, categoriesToSave } from '../lib/settings-draft'
 import type { Activity, Category } from '../types'
-import { CategoriesEditor, NewCategoryField } from './CategoriesEditor'
-import { Modal } from './Modal'
-import { SETTINGS_SECTIONS } from './settingsSections'
-import type { SettingsSection } from './settingsSections'
+import { CategoriesEditor, NewCategoryField } from './categories-editor'
+import { Modal } from './modal'
+import { SETTINGS_SECTIONS } from './settings-sections'
+import type { SettingsSection } from './settings-sections'
 
 export type { SettingsSection }
 

@@ -3,7 +3,7 @@ import { Drawer } from '@base-ui/react/drawer'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useMediaQuery } from '../hooks/use-media-query'
 import { cn } from '../lib/misc'
 import {
   SMALL_SCREEN,
@@ -11,8 +11,8 @@ import {
   drawerHandleClass,
   drawerPopupClass,
   drawerViewportClass,
-} from './drawerStyles'
-import { TooltipButton } from './Tooltip'
+} from './drawer-styles'
+import { TooltipButton } from './tooltip'
 
 type Props = {
   /** Aberto (padrão). Ao virar false, o modal anima a saída e então chama `onClosed`. */

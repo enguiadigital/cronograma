@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultData, createEmptyData } from './defaults'
-import { createLocalStorageRepository } from './scheduleRepository'
+import { createLocalStorageRepository } from './schedule-repository'
 
 /** Storage em memória para os testes (o Vitest roda em Node, sem localStorage). */
 function memoryStorage(initial: Record<string, string> = {}): Storage {

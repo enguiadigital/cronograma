@@ -5,10 +5,10 @@ import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn, initials } from '../lib/misc'
 import type { Schedule } from '../types'
-import { ActionMenu } from './ActionMenu'
-import { Logo } from './Logo'
-import type { MenuEntry } from './ActionMenu'
-import { TooltipButton, TooltipProvider } from './Tooltip'
+import { ActionMenu } from './action-menu'
+import { Logo } from './logo'
+import type { MenuEntry } from './action-menu'
+import { TooltipButton, TooltipProvider } from './tooltip'
 
 type Props = {
   schedules: Schedule[]
