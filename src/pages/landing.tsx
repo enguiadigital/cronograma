@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  LogIn,
   CalendarDays,
   CalendarPlus,
   CalendarRange,
@@ -26,6 +27,7 @@ import { contrastText } from '../lib/color'
 import { addDays, formatDateLong, todayISO } from '../lib/dates'
 import { cn, initials } from '../lib/misc'
 import { DAYS, STEP, formatDuration, formatMinutes, formatRange } from '../lib/time'
+import { firebaseEnabled } from '../data/firebase'
 
 /**
  * Landing page: aparece no lugar do app enquanto não há nenhum cronograma. "Criar cronograma" abre a tela de novo
@@ -41,15 +43,18 @@ export function Landing({
   onCreate,
   themeMenu,
   onOpenApp,
+  onSignIn,
 }: Props & {
   themeMenu: ReactNode
-  /** Já há cronogramas (landing aberta por `/landing`): "Abrir o app", no header, volta para ele. */
+  /** Já há cronogramas: "Abrir o app", no header, vai para a agenda. */
   onOpenApp?: () => void
+  /** Sem login (com o Firebase configurado): "Entrar", no header, entra com o Google (e abre os dados da conta). */
+  onSignIn?: () => void
 }) {
   return (
     // Rola por conta própria (o app ocupa a altura da tela, sem rolagem da página).
     <div className="min-h-0 flex-1 overflow-y-auto bg-(--theme-bg) text-(--theme-text-900)">
-      <Nav themeMenu={themeMenu} onOpenApp={onOpenApp} />
+      <Nav themeMenu={themeMenu} onOpenApp={onOpenApp} onSignIn={onSignIn} />
       <main>
         <Hero onCreate={onCreate} />
         <Features />
@@ -57,7 +62,10 @@ export function Landing({
         <FinalCta onCreate={onCreate} />
       </main>
       <footer className="px-6 py-10 text-center text-sm text-(--theme-text-500)">
-        Cronogramas · Seus cronogramas ficam salvos neste navegador.
+        Cronogramas ·{' '}
+        {firebaseEnabled
+          ? 'Seus cronogramas ficam salvos na sua conta do Google.'
+          : 'Seus cronogramas ficam salvos neste navegador.'}
       </footer>
     </div>
   )
@@ -81,13 +89,29 @@ function Brand() {
   )
 }
 
-/** Header: logo à esquerda e, à direita, o botão "Tema" (o mesmo menu de temas do app) e, com cronogramas, "Abrir o app". */
-function Nav({ themeMenu, onOpenApp }: { themeMenu: ReactNode; onOpenApp?: () => void }) {
+/**
+ * Header: logo à esquerda e, à direita, o botão "Tema" (o mesmo menu de temas do app), "Entrar" (sem login) e, com
+ * cronogramas, "Abrir o app".
+ */
+function Nav({
+  themeMenu,
+  onOpenApp,
+  onSignIn,
+}: {
+  themeMenu: ReactNode
+  onOpenApp?: () => void
+  onSignIn?: () => void
+}) {
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
       <Brand />
       <div className="flex items-center gap-2">
         {themeMenu}
+        {onSignIn && (
+          <button type="button" onClick={onSignIn} className="btn btn-secondary print:hidden">
+            <LogIn size={16} /> Entrar
+          </button>
+        )}
         {onOpenApp && (
           <button type="button" onClick={onOpenApp} className="btn btn-primary print:hidden">
             Abrir o app
@@ -772,11 +796,17 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
     title: 'No mural ou no celular',
     text: 'Imprima a semana para deixar à vista de todos ou consulte a agenda pelo celular.',
   },
-  {
-    icon: <Sparkles size={20} />,
-    title: 'Grátis e sem cadastro',
-    text: 'Abra e comece a usar. Seus cronogramas ficam salvos no seu navegador.',
-  },
+  firebaseEnabled
+    ? {
+        icon: <Sparkles size={20} />,
+        title: 'Grátis, é só entrar',
+        text: 'Entre com a sua conta do Google e comece a usar. Seus cronogramas abrem em qualquer dispositivo.',
+      }
+    : {
+        icon: <Sparkles size={20} />,
+        title: 'Grátis e sem cadastro',
+        text: 'Abra e comece a usar. Seus cronogramas ficam salvos no seu navegador.',
+      },
 ]
 
 function Features() {

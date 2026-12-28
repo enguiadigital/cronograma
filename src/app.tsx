@@ -36,21 +36,13 @@ import { SchedulePage } from './pages/schedule-page'
 import { ScheduleSidebar } from './components/schedule-sidebar'
 import { ThemeMenu } from './components/theme-menu'
 import { Logo } from './components/logo'
-import {
-  loadSelectedScheduleId,
-  loadView,
-  loadMobileScheduleOpen,
-  loadTheme,
-  saveMobileScheduleOpen,
-  saveSelectedScheduleId,
-  saveView,
-  saveTheme,
-  scheduleRepository,
-} from './data/schedule-repository'
+import { loadSelectedScheduleId, loadTheme, saveSelectedScheduleId, saveTheme } from './data/schedule-repository'
 import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts'
 import { useMediaQuery } from './hooks/use-media-query'
 import { usePresence } from './hooks/use-presence'
 import { useScheduleStore } from './hooks/use-schedule-store'
+import { useDataRepository } from './hooks/use-data-repository'
+import { signInWithGoogle, signOutOfGoogle, useAuth } from './hooks/use-auth'
 import { useAppRoute } from './hooks/use-app-route'
 import { useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
 import { findConflicts, fitsGrid, validateActivity } from './lib/conflict'
@@ -105,9 +97,14 @@ function slotElement(slot: DatedSlot): Element | null {
 export default function App() {
   /** Confirmações com o diálogo do app (no lugar do `confirm()` nativo). */
   const confirm = useConfirm()
-  const { data, loaded, apply, undo, redo } = useScheduleStore(scheduleRepository)
+  /** Dados: na conta do Google (Firestore) com login; senão, neste navegador (localStorage). */
+  const repository = useDataRepository()
+  const auth = useAuth()
+  /** Sem login (com o Firebase configurado): o app não abre, só a landing (ver `showLanding`). */
+  const signedOut = auth.status === 'signed-out'
+  const { data, loaded, error: loadError, retry: retryLoad, apply, undo, redo } = useScheduleStore(repository)
   /** Tela pedida pela URL (TanStack Router, ver `src/router.tsx`). */
-  const { route, scheduleId: routeScheduleId, scenarioId: routeScenarioId } = useAppRoute()
+  const { route, scheduleId: routeScheduleId, scenarioId: routeScenarioId, settingsSection } = useAppRoute()
   const navigate = useNavigate()
   const router = useRouter()
   const canGoBack = useCanGoBack()
@@ -194,12 +191,10 @@ export default function App() {
    * Celular: no lugar da barra lateral, três abas numa barra embaixo — a agenda (`/agenda`, a página principal), a
    * lista de cronogramas (`/schedules`) e as configurações (`/settings`, no lugar do modal do desktop); tocar
    * num cronograma abre a página dele (`/schedules/$id`, sem a barra). O "voltar" do aparelho é o do navegador.
-   * Desktop: a agenda ou a grade do cronograma aberto. Em `/`, abre a última tela usada (fica salva).
+   * Desktop: a agenda ou a grade do cronograma aberto. `/` é a landing (página inicial), sempre.
    */
   const mobile = useMediaQuery(SMALL_SCREEN)
-  /** Tela que `/` abre: a última usada (no celular, a agenda ou, se estava num cronograma, ele). */
-  const startsInSchedule = mobile ? loadMobileScheduleOpen() : loadView() === 'grid'
-  /** A rota, sem `/` (vale a tela que ele abre) e sem o "Novo cronograma" (vale o que fica atrás dele). */
+  /** A tela do app pela rota; no "Novo cronograma", a que fica atrás dele (a landing, em `/`, fica por cima). */
   const screen: 'agenda' | 'schedules' | 'schedule' | 'settings' =
     route === 'agenda' || route === 'schedules' || route === 'schedule' || route === 'settings'
       ? route
@@ -207,19 +202,10 @@ export default function App() {
         ? mobile
           ? 'schedules'
           : 'schedule'
-        : startsInSchedule
-          ? 'schedule'
-          : 'agenda'
+        : 'agenda'
   const mobileView = screen === 'schedules' ? 'home' : screen
   /** Agenda aberta (no desktop, `/settings` abre o modal sobre a agenda). */
   const agendaShown = screen === 'agenda' || (!mobile && screen === 'settings')
-  useEffect(() => {
-    // Lembra a última tela, para o `/`: no celular, se estava num cronograma (qualquer outra aba conta como fora dele).
-    if (mobile) {
-      if (route === 'agenda' || route === 'schedules' || route === 'schedule' || route === 'settings')
-        saveMobileScheduleOpen(route === 'schedule')
-    } else if (route === 'agenda' || route === 'schedule') saveView(route === 'agenda' ? 'agenda' : 'grid')
-  }, [route, mobile])
 
   /** Modal do agendamento: o horário clicado (com o agendamento dele, se já houver). */
   // Popover de agendamento: de um horário da agenda (`slot`) ou avulso novo (`slot: null`).
@@ -262,17 +248,25 @@ export default function App() {
     else delete html.dataset.theme
     saveTheme(theme)
   }, [theme])
-  /** Modal "Gerenciar categorias" aberto (pela engrenagem; no celular, pelo menu do logo). */
   /**
-   * Modal "Configurações" aberto, na seção dada: pela engrenagem (Tema), pelo botão de etiquetas do popover da atividade
-   * e, no celular, pelo menu do logo (Categorias).
+   * Modal "Configurações", controlado pela URL (`?settings=account|categories`, em qualquer tela): abre pela engrenagem
+   * (Conta), pelo botão de etiquetas do popover da atividade e pelo "Gerenciar categorias" da agenda (Categorias).
+   * Abrir cria uma entrada no histórico (o "voltar" fecha); trocar de seção, não. Fechar volta no histórico se o
+   * modal foi aberto pelo app; aberto por um link, só tira o parâmetro.
    */
-  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null)
-  // No desktop, a rota `/settings` abre o modal (sobre a agenda); fechar volta para `/agenda`.
-  const settingsPresence = usePresence(settingsSection ?? (!mobile && route === 'settings' ? 'theme' : null))
+  const settingsPresence = usePresence(signedOut ? null : settingsSection)
+  const settingsOpenedInApp = useRef(false)
+  const setSettingsParam = (section: SettingsSection | null, replace: boolean) =>
+    void navigate({ to: '.', search: (prev) => ({ ...prev, settings: section ?? undefined }), replace })
+  const openSettings = (section: SettingsSection) => {
+    if (settingsSection) return setSettingsParam(section, true)
+    settingsOpenedInApp.current = true
+    setSettingsParam(section, false)
+  }
   const closeSettings = () => {
-    setSettingsSection(null)
-    if (route === 'settings') void navigate({ to: '/agenda', replace: true })
+    if (settingsOpenedInApp.current && canGoBack) router.history.back()
+    else setSettingsParam(null, true)
+    settingsOpenedInApp.current = false
   }
   /** Celular: o logo (só a marca, como no desktop) no topo da lista, da agenda e das configurações. */
   const mobileLogo = <Logo className="size-9 shrink-0" />
@@ -1038,7 +1032,7 @@ export default function App() {
             editor.mode === 'edit' ? `[data-activity-id="${editor.activityId}"]` : '[data-activity-draft]',
           )
         }
-        onManageCategories={() => setSettingsSection('categories')}
+        onManageCategories={() => openSettings('categories')}
         onCreateCategory={createCategory}
         selectCategoryId={categoryToSelect}
         pickedRange={editor.mode === 'create' ? editor.picked : undefined}
@@ -1198,11 +1192,11 @@ export default function App() {
 
   // Os atalhos ficam ativos com o popover de atividade aberto (ele não é modal);
   // só os modais (grade, tela de novo cronograma) os desligam. Com a landing (nenhum cronograma), continuam ativos:
-  // o Ctrl+Z desfaz a exclusão do último. Na landing aberta por `/landing` (com cronogramas), ficam desligados.
+  // o Ctrl+Z desfaz a exclusão do último. Na landing com cronogramas (em `/`), ficam desligados.
   // Em campos de texto/seleção as teclas mantêm o comportamento normal (ver useKeyboardShortcuts).
   useKeyboardShortcuts({
     enabled:
-      editScheduleId === null && !newScheduleOpen && !slotDialog && !(route === 'landing' && data.schedules.length > 0),
+      editScheduleId === null && !newScheduleOpen && !slotDialog && !(route === 'index' && data.schedules.length > 0),
     onUndo: undo,
     onRedo: redo,
     onDelete: () => {
@@ -1305,36 +1299,72 @@ export default function App() {
   const newSchedulePresence = usePresence(newScheduleOpen)
   /**
    * Sem nenhum cronograma (primeiro acesso, ou todos excluídos): a landing page no lugar do app. Os atalhos continuam
-   * valendo (o Ctrl+Z desfaz a exclusão do último cronograma e volta para o app). Em `/landing`, ela aparece sempre.
+   * valendo (o Ctrl+Z desfaz a exclusão do último cronograma). Em `/` (a página inicial), ela aparece sempre; com
+   * cronogramas, ganha "Abrir o app".
    */
   const hasSchedules = data.schedules.length > 0
-  const showLanding = loaded && (!hasSchedules || route === 'landing')
+  /**
+   * Sem login (com o Firebase configurado), o app não abre: só a landing, em `/`, com "Entrar" (e "Criar cronograma",
+   * que entra antes). Sem o Firebase configurado (ex.: desenvolvimento sem `.env.local`), o app usa o localStorage.
+   */
+  const showLanding = signedOut || (loaded && (!hasSchedules || route === 'index'))
+  /** Entra com o Google e, entrando, vai para `to` (sem cronogramas na conta, a landing volta sozinha). */
+  const signInAndGo = (to: '/agenda' | '/schedules/new') =>
+    void signInWithGoogle()
+      .then((signedIn) => {
+        if (signedIn) void navigate({ to })
+      })
+      .catch(() => notify('Não foi possível entrar. Tente de novo.'))
 
   /**
-   * URLs que não abrem uma tela por si: `/` (com cronogramas) vai para a última tela usada; `/schedules` no desktop,
-   * para a grade; um cronograma que não existe (excluído), para outro (celular: a lista); endereço desconhecido, ou
+   * URLs que não abrem uma tela por si: `/schedules` no desktop, para a grade; um cronograma que não existe (excluído), para outro (celular: a lista); endereço desconhecido, ou
    * qualquer tela sem cronogramas (fora o "Novo cronograma"), para `/` (a landing). Sempre no lugar da entrada atual.
    */
   const firstScheduleId = data.schedules[0]?.id
   const routeScheduleExists = data.schedules.some((a) => a.id === routeScheduleId)
   useEffect(() => {
+    // Sem login, qualquer tela do app volta para a landing.
+    if (signedOut) {
+      if (route !== 'index') void navigate({ to: '/', replace: true })
+      return
+    }
     if (!loaded) return
     const toSchedule = (id: string) =>
       void navigate({ to: '/schedules/$scheduleId', params: { scheduleId: id }, replace: true })
     if (!firstScheduleId) {
-      if (route !== 'index' && route !== 'new' && route !== 'landing') void navigate({ to: '/', replace: true })
+      if (route !== 'index' && route !== 'new') void navigate({ to: '/', replace: true })
     } else if (route === 'unknown') void navigate({ to: '/', replace: true })
-    else if (route === 'index') {
-      if (startsInSchedule && scheduleId) toSchedule(scheduleId)
-      else void navigate({ to: '/agenda', replace: true })
-    } else if (route === 'schedules' && !mobile && scheduleId) toSchedule(scheduleId)
+    // No desktop, Configurações é o modal (sobre a agenda): `/settings` vira `/agenda?settings=account`.
+    else if (route === 'settings' && !mobile)
+      void navigate({ to: '/agenda', search: { settings: settingsSection ?? 'account' }, replace: true })
+    else if (route === 'schedules' && !mobile && scheduleId) toSchedule(scheduleId)
     else if (route === 'schedule' && !routeScheduleExists) {
       if (mobile) void navigate({ to: '/schedules', replace: true })
       else if (scheduleId) toSchedule(scheduleId)
     }
-  }, [loaded, route, mobile, firstScheduleId, routeScheduleExists, startsInSchedule, scheduleId, navigate])
+  }, [signedOut, loaded, route, mobile, firstScheduleId, routeScheduleExists, scheduleId, settingsSection, navigate])
 
-  if (!loaded) {
+  if (loadError) {
+    // Não conseguiu ler os dados da conta (ex.: primeiro acesso sem internet): tentar de novo ou sair da conta.
+    return (
+      <div className="grid min-h-dvh place-items-center p-6 text-center">
+        <div className="max-w-sm">
+          <p className="font-medium text-(--theme-text-900)">Não foi possível carregar os seus dados</p>
+          <p className="mt-1 text-sm text-(--theme-text-500)">Verifique a conexão com a internet e tente de novo.</p>
+          <div className="mt-5 flex justify-center gap-2">
+            <button type="button" onClick={() => void signOutOfGoogle()} className="btn btn-secondary">
+              Sair da conta
+            </button>
+            <button type="button" onClick={retryLoad} className="btn btn-primary">
+              Tentar de novo
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!loaded && !signedOut) {
     return <div className="grid min-h-dvh place-items-center text-(--theme-text-500)">Carregando…</div>
   }
 
@@ -1343,9 +1373,10 @@ export default function App() {
       {showLanding ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <Landing
-            onCreate={openNewSchedule}
+            onCreate={signedOut ? () => signInAndGo('/schedules/new') : openNewSchedule}
             themeMenu={<ThemeMenu value={theme} onChange={setTheme} />}
-            onOpenApp={hasSchedules ? () => void navigate({ to: '/' }) : undefined}
+            onOpenApp={!signedOut && hasSchedules ? () => void navigate({ to: '/agenda' }) : undefined}
+            onSignIn={signedOut ? () => signInAndGo('/agenda') : undefined}
           />
         </div>
       ) : (
@@ -1390,7 +1421,7 @@ export default function App() {
                   themeMenu={
                     // Engrenagem no fim da barra lateral: abre o modal "Configurações".
                     <TooltipButton
-                      onClick={() => setSettingsSection('theme')}
+                      onClick={() => openSettings('account')}
                       content="Configurações"
                       side="right"
                       aria-label="Configurações"
@@ -1418,7 +1449,7 @@ export default function App() {
                     }
                     newAppointmentOpen={!!slotDialog && !slotDialog.slot}
                     onSaveBookable={saveBookable}
-                    onManageCategories={() => setSettingsSection('categories')}
+                    onManageCategories={() => openSettings('categories')}
                     onOpenSlot={(slot) =>
                       // Clicar de novo no horário aberto fecha o popover.
                       setSlotDialog((open) =>
@@ -1563,7 +1594,7 @@ export default function App() {
           onSave={saveBulkEdit}
           onClose={() => setBulkEdit(null)}
           getAnchor={() => document.querySelector(`[data-activity-id="${bulkPresence.shown!.anchorId}"]`)}
-          onManageCategories={() => setSettingsSection('categories')}
+          onManageCategories={() => openSettings('categories')}
           onCreateCategory={createCategory}
           selectCategoryId={categoryToSelect}
         />
@@ -1597,7 +1628,8 @@ export default function App() {
         <SettingsDialog
           open={settingsPresence.open}
           onClosed={settingsPresence.onClosed}
-          initialSection={settingsPresence.shown}
+          section={settingsPresence.shown}
+          onSectionChange={(section) => setSettingsParam(section, true)}
           theme={theme}
           onThemeChange={setTheme}
           categories={data.categories}

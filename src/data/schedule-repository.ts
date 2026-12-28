@@ -41,6 +41,15 @@ export function createLocalStorageRepository(
 
 export const scheduleRepository: ScheduleRepository = createLocalStorageRepository()
 
+/** Apaga os dados deste navegador (depois de subirem para a conta do Google, no primeiro login). */
+export function clearLocalData() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // (sem localStorage: nada a apagar)
+  }
+}
+
 /* ---------- Preferências de interface (não fazem parte dos dados) ---------- */
 
 const SELECTED_SCHEDULE_KEY = 'cronograma:selectedSchedule'
@@ -81,27 +90,6 @@ export function saveSummaryOpen(open: boolean) {
   }
 }
 
-const VIEW_KEY = 'cronograma:view'
-
-/** Tela principal: a grade do cronograma aberto ou a agenda (fica salva). */
-export type AppView = 'grid' | 'agenda'
-
-export function loadView(): AppView {
-  try {
-    return window.localStorage.getItem(VIEW_KEY) === 'agenda' ? 'agenda' : 'grid'
-  } catch {
-    return 'grid'
-  }
-}
-
-export function saveView(view: AppView) {
-  try {
-    window.localStorage.setItem(VIEW_KEY, view)
-  } catch {
-    /* ignora */
-  }
-}
-
 const AGENDA_KEY = 'cronograma:agenda'
 
 /** Opções da agenda (período, datas escolhidas e filtros), salvas para a próxima vez. */
@@ -117,25 +105,6 @@ export function loadAgendaPrefs(): AgendaPrefs {
 export function saveAgendaPrefs(prefs: AgendaPrefs) {
   try {
     window.localStorage.setItem(AGENDA_KEY, JSON.stringify(prefs))
-  } catch {
-    /* ignora */
-  }
-}
-
-const MOBILE_SCHEDULE_OPEN_KEY = 'cronograma:mobileScheduleOpen'
-
-/** Celular: a página do cronograma estava aberta (true) ou a lista de cronogramas (false, o padrão). */
-export function loadMobileScheduleOpen(): boolean {
-  try {
-    return window.localStorage.getItem(MOBILE_SCHEDULE_OPEN_KEY) === 'true'
-  } catch {
-    return false
-  }
-}
-
-export function saveMobileScheduleOpen(open: boolean) {
-  try {
-    window.localStorage.setItem(MOBILE_SCHEDULE_OPEN_KEY, String(open))
   } catch {
     /* ignora */
   }

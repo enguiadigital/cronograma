@@ -1,5 +1,7 @@
-import { Check } from 'lucide-react'
+import { Check, LogIn, LogOut } from 'lucide-react'
 import { useState } from 'react'
+import { firebaseEnabled } from '../data/firebase'
+import { signInWithGoogle, signOutOfGoogle, useAuth } from '../hooks/use-auth'
 import { cn } from '../lib/misc'
 import { THEME_COLORS, nextCategoryColor, tailwindShade } from '../lib/palette'
 import { addBlankCategory, categoriesToSave } from '../lib/settings-draft'
@@ -15,8 +17,10 @@ type Props = {
   /** Aberto (false = animando a saída; ao terminar, `onClosed`). */
   open?: boolean
   onClosed?: () => void
-  /** Seção que abre primeiro. */
-  initialSection: SettingsSection
+  /** Seção aberta (vem da URL, `?settings=`). */
+  section: SettingsSection
+  /** Trocar de seção (atualiza a URL). */
+  onSectionChange: (section: SettingsSection) => void
   theme: string | undefined
   onThemeChange: (theme: string | undefined) => void
   categories: Category[]
@@ -30,14 +34,16 @@ type Props = {
 /**
  * Modal "Configurações" (engrenagem da barra lateral; também pelo botão de etiquetas do popover da atividade — no
  * celular, a aba "Configurações" do rodapé é uma página, ver MobileSettings), com uma barra lateral para trocar de seção (no celular, abas no topo):
- * - **Tema:** a cor do app, aplicada na hora.
  * - **Categorias:** "Nova categoria" e a lista para renomear, trocar a cor, reordenar e excluir, num rascunho:
  *   "Salvar" aplica tudo de uma vez (um passo de desfazer); "Cancelar", Esc ou fechar descartam.
+ * - **Conta** (a primeira): a conta do Google (com o Firebase configurado: foto, nome, e-mail e "Sair") e o tema
+ *   do app, aplicado na hora.
  */
 export function SettingsDialog({
   open = true,
   onClosed,
-  initialSection,
+  section,
+  onSectionChange,
   theme,
   onThemeChange,
   categories,
@@ -45,7 +51,6 @@ export function SettingsDialog({
   onSaveCategories,
   onClose,
 }: Props) {
-  const [section, setSection] = useState(initialSection)
   return (
     <Modal
       open={open}
@@ -67,7 +72,7 @@ export function SettingsDialog({
           <button
             key={s.id}
             type="button"
-            onClick={() => setSection(s.id)}
+            onClick={() => onSectionChange(s.id)}
             aria-current={section === s.id ? 'page' : undefined}
             className={cn(
               'flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
@@ -82,9 +87,9 @@ export function SettingsDialog({
         ))}
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* As duas seções ficam montadas (só a ativa aparece): trocar de seção não perde o rascunho das categorias. */}
-        <div className={section === 'theme' ? 'contents' : 'hidden'}>
-          <ThemeSection value={theme} onChange={onThemeChange} />
+        {/* As seções ficam montadas (só a ativa aparece): trocar de seção não perde o rascunho das categorias. */}
+        <div className={section === 'account' ? 'contents' : 'hidden'}>
+          <AccountSection theme={theme} onThemeChange={onThemeChange} />
         </div>
         <div className={section === 'categories' ? 'contents' : 'hidden'}>
           <CategoriesSection
@@ -112,54 +117,44 @@ function SectionHeader({ title, description, page }: { title: string; descriptio
   )
 }
 
-/**
- * Temas: "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ no atual). Aplica na hora.
- * `page`: na página do celular (sem rolagem própria; quem rola é a página).
- */
-export function ThemeSection({
+/** Temas: "Padrão" e as famílias de cor do Tailwind (bolinha no tom 700, ✓ no atual). Aplica na hora. */
+function ThemeOptions({
   value,
   onChange,
-  page,
 }: {
   value: string | undefined
   onChange: (theme: string | undefined) => void
-  page?: boolean
 }) {
   const themes = [{ key: undefined, name: 'Padrão' }, ...THEME_COLORS]
   return (
-    <>
-      <SectionHeader title="Tema" description="A cor do app, para todos os cronogramas." page={page} />
-      <div className={page ? 'px-4 pb-4' : 'min-h-0 flex-1 overflow-y-auto px-6 pb-6'}>
-        <ul className="grid grid-cols-2 gap-2 pt-0.5 sm:grid-cols-3">
-          {themes.map((t) => {
-            const selected = value === t.key
-            return (
-              <li key={t.name}>
-                <button
-                  type="button"
-                  onClick={() => onChange(t.key)}
-                  aria-pressed={selected}
-                  className={cn(
-                    'flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm outline-none ring-1 transition focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
-                    selected
-                      ? 'font-medium text-(--theme-text-900) ring-2 ring-slate-900'
-                      : 'text-(--theme-text-700) ring-slate-200 hover:bg-slate-50',
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className="size-5 shrink-0 rounded-full"
-                    style={{ backgroundColor: t.key ? tailwindShade(t.key, 700) : 'var(--color-slate-900)' }}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                  {selected && <Check size={15} className="shrink-0" />}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-    </>
+    <ul aria-label="Tema" className="grid grid-cols-2 gap-2 pt-0.5 sm:grid-cols-3">
+      {themes.map((t) => {
+        const selected = value === t.key
+        return (
+          <li key={t.name}>
+            <button
+              type="button"
+              onClick={() => onChange(t.key)}
+              aria-pressed={selected}
+              className={cn(
+                'flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm outline-none ring-1 transition focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
+                selected
+                  ? 'font-medium text-(--theme-text-900) ring-2 ring-slate-900'
+                  : 'text-(--theme-text-700) ring-slate-200 hover:bg-slate-50',
+              )}
+            >
+              <span
+                aria-hidden
+                className="size-5 shrink-0 rounded-full"
+                style={{ backgroundColor: t.key ? tailwindShade(t.key, 700) : 'var(--color-slate-900)' }}
+              />
+              <span className="min-w-0 flex-1 truncate">{t.name}</span>
+              {selected && <Check size={15} className="shrink-0" />}
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -237,6 +232,115 @@ export function CategoriesSection({
           </button>
         </div>
       )}
+    </>
+  )
+}
+
+/**
+ * Conta, a primeira seção: a conta do Google (com o Firebase configurado) e, embaixo, o tema do app.
+ * - Conta: com login, foto, nome e e-mail, e "Sair"; sem login, o que muda ao entrar e "Entrar com o Google".
+ * - Tema: "Padrão" e as cores do Tailwind, aplicado na hora.
+ * `page`: na página do celular (sem rolagem própria; quem rola é a página).
+ */
+export function AccountSection({
+  theme,
+  onThemeChange,
+  page,
+}: {
+  theme: string | undefined
+  onThemeChange: (theme: string | undefined) => void
+  page?: boolean
+}) {
+  const auth = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const run = (action: () => Promise<unknown>, failure: string) => {
+    setBusy(true)
+    setError(null)
+    action()
+      .catch((e) => {
+        console.error(failure, e)
+        setError(failure)
+      })
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <>
+      <SectionHeader
+        title="Conta"
+        description={
+          firebaseEnabled ? 'A sua conta do Google e a cor do app.' : 'A cor do app, para todos os cronogramas.'
+        }
+        page={page}
+      />
+      <div className={page ? 'px-4 pb-4' : 'min-h-0 flex-1 overflow-y-auto px-6 pb-6'}>
+        {!firebaseEnabled ? null : auth.status === 'signed-in' ? (
+          <div className="flex items-center gap-3 rounded-xl p-3 ring-1 ring-slate-200">
+            {auth.user.photoURL ? (
+              <img
+                src={auth.user.photoURL}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="size-10 shrink-0 rounded-full bg-slate-100"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-semibold text-(--theme-text-600)"
+              >
+                {(auth.user.name ?? auth.user.email ?? '?').slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-(--theme-text-900)">
+                {auth.user.name ?? 'Conta do Google'}
+              </p>
+              {auth.user.email && <p className="truncate text-sm text-(--theme-text-500)">{auth.user.email}</p>}
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(signOutOfGoogle, 'Não foi possível sair da conta.')}
+              className="btn btn-secondary btn-sm shrink-0"
+            >
+              <LogOut size={14} /> Sair
+            </button>
+          </div>
+        ) : (
+          <div>
+            <ul className="space-y-1.5 text-sm text-(--theme-text-600)">
+              <li>Cronogramas, categorias e agendamentos ficam salvos na sua conta e abrem em qualquer dispositivo.</li>
+              <li>Na primeira vez, o que já está neste navegador vai para a conta.</li>
+            </ul>
+            <button
+              type="button"
+              disabled={busy || auth.status !== 'signed-out'}
+              onClick={() => run(signInWithGoogle, 'Não foi possível entrar. Tente de novo.')}
+              className="btn btn-primary mt-4"
+            >
+              <LogIn size={16} /> Entrar com o Google
+            </button>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-red-600">
+            {error}
+          </p>
+        )}
+        {firebaseEnabled ? (
+          <section aria-labelledby="settings-theme-title" className="mt-6">
+            <h4 id="settings-theme-title" className="text-sm font-semibold text-(--theme-text-900)">
+              Tema
+            </h4>
+            <p className="mt-0.5 mb-3 text-sm text-(--theme-text-500)">A cor do app, para todos os cronogramas.</p>
+            <ThemeOptions value={theme} onChange={onThemeChange} />
+          </section>
+        ) : (
+          // Sem o Firebase configurado, não há conta: a seção é só o tema (o cabeçalho já diz o que é).
+          <ThemeOptions value={theme} onChange={onThemeChange} />
+        )}
+      </div>
     </>
   )
 }

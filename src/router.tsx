@@ -5,18 +5,27 @@ import App from './app'
  * Rotas do app (TanStack Router). O App é o layout raiz e escolhe a tela pela rota ativa (ver `useAppRoute`); as
  * rotas filhas só dão a URL e os parâmetros — não têm componente próprio.
  *
- * - `/`: a landing (sem cronogramas) ou, com cronogramas, a última tela usada (agenda ou o cronograma aberto).
- * - `/landing`: a landing, sempre (com cronogramas, ganha "Abrir o app").
+ * - `/`: a landing (página inicial), sempre; com cronogramas, ganha "Abrir o app" (vai para a agenda).
  * - `/agenda`: a agenda.
  * - `/schedules`: a lista de cronogramas (celular; no desktop, vai para o cronograma aberto).
  * - `/schedules/new`: a tela "Novo cronograma".
  * - `/schedules/$scheduleId`: a grade do cronograma; `?scenario=` abre um cenário que não é o principal.
- * - `/settings`: Tema e Categorias (celular: a página; desktop: o modal, sobre a agenda).
+ * - `/settings`: no celular, a página Configurações; no desktop, vai para a agenda com o modal aberto.
+ * - `?settings=account|categories` (em qualquer tela): o modal Configurações aberto nessa seção.
  */
-const rootRoute = createRootRoute({ component: App })
+/** Seções do modal Configurações que podem vir na URL (`?settings=`). */
+const SETTINGS_PARAM = ['account', 'categories'] as const
+
+const rootRoute = createRootRoute({
+  component: App,
+  // `?settings=account|categories`, em qualquer tela: o modal Configurações aberto nessa seção, por cima dela.
+  validateSearch: (search: Record<string, unknown>): { settings?: (typeof SETTINGS_PARAM)[number] } => {
+    const section = SETTINGS_PARAM.find((s) => s === search.settings)
+    return section ? { settings: section } : {}
+  },
+})
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' })
-const landingRoute = createRoute({ getParentRoute: () => rootRoute, path: 'landing' })
 const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: 'agenda' })
 const schedulesRoute = createRoute({ getParentRoute: () => rootRoute, path: 'schedules' })
 const newScheduleRoute = createRoute({ getParentRoute: () => schedulesRoute, path: 'new' })
@@ -34,7 +43,6 @@ const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'sett
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
-  landingRoute,
   agendaRoute,
   schedulesRoute.addChildren([schedulesIndexRoute, newScheduleRoute, scheduleRoute]),
   settingsRoute,

@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Cada usuário lê e grava só os próprios dados: users/{uid} e tudo embaixo dele
+// (schedules, categories, activities, appointments). Todo o resto é negado.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

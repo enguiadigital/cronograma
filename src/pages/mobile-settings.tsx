@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 import type { Activity, Category } from '../types'
-import { CategoriesSection, ThemeSection } from '../components/settings-dialog'
+import { AccountSection, CategoriesSection } from '../components/settings-dialog'
 import { PageHeader } from '../components/page-header'
 import { SETTINGS_SECTIONS } from '../components/settings-sections'
 import type { SettingsSection } from '../components/settings-sections'
@@ -24,10 +24,10 @@ const cardClass =
 
 /**
  * Aba "Configurações" no celular (no lugar do modal do desktop): uma página com as mesmas seções, trocadas por abas
- * no topo — **Tema** (aplica na hora) e **Categorias** (rascunho: "Salvar" e "Cancelar" aparecem com alguma mudança).
+ * no topo — **Conta** (a conta e o tema, que aplica na hora) e **Categorias** (rascunho: "Salvar" e "Cancelar" aparecem com alguma mudança).
  */
 export function MobileSettings({ theme, onThemeChange, categories, activities, onSaveCategories, headerStart }: Props) {
-  const [section, setSection] = useState<SettingsSection>('theme')
+  const [section, setSection] = useState<SettingsSection>('account')
   /** Salvar ou cancelar recomeça o rascunho das categorias (a seção é montada de novo). */
   const [draftKey, setDraftKey] = useState(0)
   const resetDraft = () => setDraftKey((k) => k + 1)
@@ -56,9 +56,9 @@ export function MobileSettings({ theme, onThemeChange, categories, activities, o
               </button>
             ))}
           </nav>
-          {/* As duas seções ficam montadas (só a ativa aparece): trocar de aba não perde o rascunho das categorias. */}
-          <div className={cn(cardClass, 'overflow-hidden', section !== 'theme' && 'hidden')}>
-            <ThemeSection value={theme} onChange={onThemeChange} page />
+          {/* As seções ficam montadas (só a ativa aparece): trocar de aba não perde o rascunho das categorias. */}
+          <div className={cn(cardClass, 'overflow-hidden', section !== 'account' && 'hidden')}>
+            <AccountSection theme={theme} onThemeChange={onThemeChange} page />
           </div>
           {/* (sem overflow-hidden: o rodapé com Salvar fica preso embaixo da tela enquanto a página rola) */}
           <div className={cn(cardClass, section !== 'categories' && 'hidden')}>

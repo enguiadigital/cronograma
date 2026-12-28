@@ -1,11 +1,11 @@
 import { useParams, useRouterState, useSearch } from '@tanstack/react-router'
+import { SETTINGS_SECTIONS } from '../components/settings-sections'
 
 /** Tela pedida pela URL (ver `src/router.tsx`); `unknown`: endereço que não existe. */
-export type AppRoute = 'index' | 'landing' | 'agenda' | 'schedules' | 'new' | 'schedule' | 'settings' | 'unknown'
+export type AppRoute = 'index' | 'agenda' | 'schedules' | 'new' | 'schedule' | 'settings' | 'unknown'
 
 const ROUTES: Record<string, AppRoute> = {
   '/': 'index',
-  '/landing': 'landing',
   '/agenda': 'agenda',
   '/schedules/': 'schedules',
   '/schedules/new': 'new',
@@ -13,14 +13,19 @@ const ROUTES: Record<string, AppRoute> = {
   '/settings': 'settings',
 }
 
-/** A rota ativa, com o cronograma (`/schedules/$scheduleId`) e o cenário (`?scenario=`) pedidos na URL. */
+/**
+ * A rota ativa, com o cronograma (`/schedules/$scheduleId`), o cenário (`?scenario=`) e a seção do modal Configurações
+ * (`?settings=`) pedidos na URL.
+ */
 export function useAppRoute() {
   const routeId = useRouterState({ select: (s) => s.matches.at(-1)?.routeId })
   const params: { scheduleId?: string } = useParams({ strict: false })
-  const search: { scenario?: string } = useSearch({ strict: false })
+  const search: { scenario?: unknown; settings?: unknown } = useSearch({ strict: false })
   return {
     route: (routeId && ROUTES[routeId]) || 'unknown',
     scheduleId: params.scheduleId ?? null,
-    scenarioId: search.scenario ?? null,
+    scenarioId: typeof search.scenario === 'string' && search.scenario ? search.scenario : null,
+    /** Seção do modal Configurações aberto pela URL (`?settings=`), ou null (inclusive com um valor que não existe). */
+    settingsSection: SETTINGS_SECTIONS.find((s) => s.id === search.settings)?.id ?? null,
   }
 }
