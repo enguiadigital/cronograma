@@ -591,6 +591,22 @@ export default function App() {
     [scheduleActivities, focusedDays, selectedIds],
   )
 
+  /**
+   * Clique no canto do cabeçalho (antes do primeiro dia): todos os dias da grade em foco e todas as atividades deles
+   * selecionadas. Clicar de novo, com todos já em foco, desfaz o foco e a seleção.
+   */
+  const handleSelectAll = useCallback(() => {
+    setEditor(null)
+    setCellSelection(null)
+    if (grid.days.length > 0 && grid.days.every((d) => focusedDays.has(d))) {
+      setFocusedDays(new Set())
+      setSelectedIds(new Set())
+      return
+    }
+    setFocusedDays(new Set(grid.days))
+    setSelectedIds(new Set(scheduleActivities.filter((a) => grid.days.includes(a.day)).map((a) => a.id)))
+  }, [grid.days, scheduleActivities, focusedDays])
+
   /** Seleção por área (Ctrl/⌘ ou Shift + arrastar na grade). */
   const handleMarqueeSelect = useCallback((ids: ReadonlySet<string>) => {
     setSelectedIds(ids)
@@ -1550,6 +1566,7 @@ export default function App() {
                             }
                             cellLocatorRef={cellLocatorRef}
                             onDayHeaderClick={handleDayHeaderClick}
+                            onSelectAll={handleSelectAll}
                             focusedDays={focusedDays}
                             sidePanelOpen={summaryOpen && !compactSummary}
                             onMarqueeSelect={handleMarqueeSelect}

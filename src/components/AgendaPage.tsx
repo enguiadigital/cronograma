@@ -1,5 +1,5 @@
 import { Popover as BasePopover } from '@base-ui/react/popover'
-import { CalendarCheck, Check, ChevronDown, MapPin, NotebookPen, Plus, Settings, Tags, Video } from 'lucide-react'
+import { CalendarCheck, Check, ChevronDown, MapPin, NotebookPen, Plus, Tags, Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadAgendaPrefs, saveAgendaPrefs } from '../data/scheduleRepository'
@@ -216,7 +216,8 @@ function AgendaDays({
   // Primeira vez: antes de tudo, quais categorias aceitam agendamentos (ocupa a área toda, sem filtros nem horários).
   // Sem nenhuma categoria, pede para criar (depois de criadas, vem a pergunta).
   if (data.categories.length === 0) return <NoCategories onCreate={onManageCategories} />
-  if (bookableUnset(data.categories)) return <BookableSetup categories={data.categories} onSave={onSaveBookable} />
+  if (bookableUnset(data.categories))
+    return <BookableSetup categories={data.categories} onSave={onSaveBookable} onManage={onManageCategories} />
 
   return (
     <>
@@ -668,9 +669,17 @@ function NoCategories({ onCreate }: { onCreate: () => void }) {
  * Configuração da agenda, na primeira vez (enquanto nenhuma categoria tem a escolha guardada): ocupa a área toda,
  * centralizada, no lugar dos filtros e dos horários. Pergunta quais categorias podem receber agendamentos; todas
  * começam desmarcadas e tocar numa marca ou desmarca ("Salvar" só com pelo menos uma marcada). "Salvar" guarda a escolha nas categorias (as desmarcadas deixam de
- * aparecer como horários livres) e a agenda aparece; dá para mudar depois em Configurações › Categorias.
+ * aparecer como horários livres) e a agenda aparece. "Gerenciar categorias" abre Configurações › Categorias.
  */
-function BookableSetup({ categories, onSave }: { categories: Category[]; onSave: (categoryIds: string[]) => void }) {
+function BookableSetup({
+  categories,
+  onSave,
+  onManage,
+}: {
+  categories: Category[]
+  onSave: (categoryIds: string[]) => void
+  onManage: () => void
+}) {
   const [checked, setChecked] = useState<string[]>([])
   const toggle = (id: string) => setChecked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   return (
@@ -684,17 +693,6 @@ function BookableSetup({ categories, onSave }: { categories: Category[]; onSave:
       <h3 id="bookable-setup-title" className="mt-4 text-lg font-semibold text-balance text-(--theme-text-900)">
         Quais categorias podem receber agendamentos?
       </h3>
-      <p className="mt-1.5 max-w-md text-sm text-pretty text-(--theme-text-600)">
-        Você pode mudar depois em{' '}
-        <span className="whitespace-nowrap">
-          <Settings size={15} aria-hidden className="inline-block -translate-y-px align-middle" /> Configurações
-        </span>{' '}
-        ›{' '}
-        <span className="whitespace-nowrap">
-          <Tags size={15} aria-hidden className="inline-block -translate-y-px align-middle" /> Categorias
-        </span>
-        .
-      </p>
       <div
         role="group"
         aria-label="Categorias que aceitam agendamentos"
@@ -726,17 +724,19 @@ function BookableSetup({ categories, onSave }: { categories: Category[]; onSave:
           )
         })}
       </div>
-      <p className="mt-4 text-xs text-(--theme-text-500)">
-        {checked.length === 0 ? 'Marque pelo menos uma' : `${checked.length} de ${categories.length} aceitam`}
-      </p>
-      <button
-        type="button"
-        disabled={checked.length === 0}
-        onClick={() => onSave(checked)}
-        className="btn btn-primary mt-6"
-      >
-        Salvar
-      </button>
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+        <button type="button" onClick={onManage} className="btn btn-secondary">
+          <Tags size={16} aria-hidden /> Gerenciar categorias
+        </button>
+        <button
+          type="button"
+          disabled={checked.length === 0}
+          onClick={() => onSave(checked)}
+          className="btn btn-primary"
+        >
+          Salvar
+        </button>
+      </div>
     </section>
   )
 }

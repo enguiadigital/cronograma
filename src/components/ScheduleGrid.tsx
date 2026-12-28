@@ -66,6 +66,8 @@ type Props = {
   cellLocatorRef?: RefObject<CellLocator | null>
   /** Clique no cabeçalho de um dia. `additive` = Ctrl/⌘ pressionado. */
   onDayHeaderClick?: (day: DayIndex, additive: boolean) => void
+  /** Clique no canto do cabeçalho, antes do primeiro dia: seleciona todas as atividades (de novo: desfaz). */
+  onSelectAll?: () => void
   /** Dias em foco (cabeçalhos clicados): destacados na grade. */
   focusedDays?: ReadonlySet<DayIndex>
   /** Seleção por área (Ctrl/⌘ + arrastar num espaço vazio): nova seleção de atividades. */
@@ -116,6 +118,7 @@ export function ScheduleGrid({
   editCopies,
   cellLocatorRef,
   onDayHeaderClick,
+  onSelectAll,
   focusedDays = NO_DAYS,
   sidePanelOpen = false,
   roundedBottom = false,
@@ -256,6 +259,8 @@ export function ScheduleGrid({
     onSelect: (ids) => onMarqueeSelect?.(ids),
   })
 
+  const allFocused = days.length > 0 && days.every((d) => focusedDays.has(d))
+
   // No celular só a coluna ativa aparece; em telas maiores e na impressão, todas.
   const visibility = (day: DayIndex) => (day === activeDay ? 'flex' : 'hidden md:flex print:flex')
 
@@ -319,7 +324,22 @@ export function ScheduleGrid({
               ref={headerRef}
               className="sticky top-0 z-30 flex border-b border-(--theme-border-strong) bg-(--theme-bg) select-none"
             >
-              <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
+              {/* Canto antes do primeiro dia: seleciona todas as atividades (todos os dias em foco). */}
+              {onSelectAll ? (
+                <TooltipButton
+                  content="Selecionar todas as atividades"
+                  side="bottom"
+                  onClick={onSelectAll}
+                  aria-label="Selecionar todas as atividades"
+                  aria-pressed={allFocused}
+                  className={cn(
+                    'sticky left-0 z-10 w-14 shrink-0 cursor-pointer border-r border-(--theme-border) transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset print:cursor-default',
+                    allFocused ? 'bg-(--theme-accent)' : 'bg-(--theme-bg) hover:bg-slate-100',
+                  )}
+                />
+              ) : (
+                <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-(--theme-border) bg-(--theme-bg)" />
+              )}
               {days.map((day) => (
                 <TooltipButton
                   key={day}
