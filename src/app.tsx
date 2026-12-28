@@ -948,7 +948,7 @@ export default function App() {
         : schedule
           ? { scheduleId: schedule.id, scheduleName: schedule.name }
           : {}),
-      ...(base?.categoryId && base.categoryId === placement.categoryId && base.categoryName
+      ...(base?.categoryId === placement.categoryId && base.categoryName
         ? { categoryId: base.categoryId, categoryName: base.categoryName, categoryColor: base.categoryColor }
         : category
           ? { categoryId: category.id, categoryName: category.name, categoryColor: category.color }
