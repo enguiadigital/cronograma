@@ -184,7 +184,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   mesmo formulário e mais campos: **data** (padrão: hoje; `DateField`, no visual dos outros campos: dá para digitar —
   "24/12/2026", "24/12", "2412", "hoje", "amanhã"… — ou escolher no calendário, o mesmo do período da agenda, que abre
   ao clicar e acompanha o que é digitado), **início**
-  e **fim** (padrão: a próxima meia hora, por 1 hora), **cronograma** e **categoria** (obrigatórios; na categoria, só as que aceitam agendamentos; já escolhidos se só houver
+  e **fim** (padrão: a próxima meia hora, por 1 hora), **cronograma** (obrigatório) e **categoria** (opcional, com "Sem categoria" no topo da lista; só as que aceitam agendamentos; já escolhidos se só houver
   um). **Início** e **fim** são campos de hora livres (`TimeField`, o mesmo campo de hora usado em todo o app, com o
   Autocomplete do Base UI): aceitam qualquer
   horário digitado ("9", "930", "9:30", "9h30", "10:07"…) e o texto filtra a lista de sugestões, de 15 em 15 minutos

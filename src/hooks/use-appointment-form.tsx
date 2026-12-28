@@ -31,7 +31,7 @@ export type AppointmentFormProps = {
    * (fora dos horários do cronograma).
    */
   slot: DatedSlot | null
-  /** Para escolher o cronograma e a categoria (obrigatórios). */
+  /** Para escolher o cronograma (obrigatório) e a categoria (opcional). */
   schedules: Schedule[]
   categories: Category[]
   onSave: (values: AppointmentValues) => void
@@ -46,7 +46,7 @@ type Mode = NonNullable<Appointment['mode']>
  * categoria (os do horário, se não foram mudados).
  */
 export type AppointmentValues = Pick<Appointment, 'title' | 'description' | 'mode' | 'location'> & {
-  placement: Pick<Appointment, 'date' | 'startMinutes' | 'endMinutes'> & { scheduleId: string; categoryId: string }
+  placement: Pick<Appointment, 'date' | 'startMinutes' | 'endMinutes'> & { scheduleId: string; categoryId?: string }
 }
 
 /** Início sugerido para um agendamento avulso novo: a próxima meia hora (até 23:00). */
@@ -76,8 +76,9 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
   const [scheduleId, setScheduleId] = useState(
     () => slot?.scheduleId ?? (schedules.length === 1 ? schedules[0].id : ''),
   )
-  const [categoryId, setCategoryId] = useState(
-    () => slot?.categoryId ?? (bookable.length === 1 ? bookable[0].id : ''),
+  // Editando, a do agendamento (sem categoria, nenhuma); só o avulso novo começa com a única que aceita agendamentos.
+  const [categoryId, setCategoryId] = useState(() =>
+    slot ? (slot.categoryId ?? '') : bookable.length === 1 ? bookable[0].id : '',
   )
   // Num horário, data/horário e cronograma/categoria aparecem como uma linha de texto cada; clicar nela mostra os campos
   // (e foca o primeiro). No avulso novo, os campos já aparecem.
@@ -118,7 +119,7 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
 
   const trimmedTitle = title.trim()
   const location = (mode === 'presencial' ? place : mode === 'online' ? link : '').trim()
-  const canSave = !!trimmedTitle && !!date && end > start && !!scheduleId && !!categoryId
+  const canSave = !!trimmedTitle && !!date && end > start && !!scheduleId
 
   const save = () => {
     if (!canSave) return
@@ -127,7 +128,7 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
       ...(description.trim() ? { description: description.trim() } : {}),
       ...(mode ? { mode } : {}),
       ...(mode && location ? { location } : {}),
-      placement: { date, startMinutes: start, endMinutes: end, scheduleId, categoryId },
+      placement: { date, startMinutes: start, endMinutes: end, scheduleId, ...(categoryId ? { categoryId } : {}) },
     })
   }
   const submitOnEnter = (e: KeyboardEvent) => {
@@ -226,7 +227,7 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
         </>
       )}
 
-      {/* Cronograma e categoria (obrigatórios). Num horário, uma linha de texto; clicar mostra os campos. */}
+      {/* Cronograma (obrigatório) e categoria (opcional). Num horário, uma linha de texto; clicar mostra os campos. */}
       {!editWho ? (
         <SummaryLine
           icon={<User size={16} />}
@@ -238,14 +239,21 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
         >
           {scheduleName}
           <span className="text-(--theme-text-400)"> · </span>
-          {categoryColor && (
-            <span
-              aria-hidden
-              className="mr-1.5 inline-block size-2.5 rounded-full align-middle"
-              style={{ backgroundColor: categoryColor }}
-            />
+          {categoryName ? (
+            <>
+              {categoryColor && (
+                <span
+                  aria-hidden
+                  className="mr-1.5 inline-block size-2.5 rounded-full align-middle"
+                  style={{ backgroundColor: categoryColor }}
+                />
+              )}
+              {categoryName}
+            </>
+          ) : (
+            // Sem categoria: avisa (clicar mostra os campos para escolher uma).
+            <span className="text-(--theme-text-400)">Sem categoria</span>
           )}
-          {categoryName}
         </SummaryLine>
       ) : (
         <>
@@ -264,9 +272,13 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
             label="Categoria"
             labelClassName="sr-only"
             icon={<Tag size={16} />}
-            placeholder="Categoria"
+            placeholder="Categoria (opcional)"
             value={bookable.some((c) => c.id === categoryId) ? categoryId : ''}
-            options={bookable.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
+            // "Sem categoria" no topo: volta para nenhuma.
+            options={[
+              { value: '', label: 'Sem categoria' },
+              ...bookable.map((c) => ({ value: c.id, label: c.name, color: c.color })),
+            ]}
             onChange={setCategoryId}
           />
         </>
