@@ -329,7 +329,8 @@ src/
 │   ├── landing.tsx             # landing page (hero, prévia interativa do app, cenários…)
 │   ├── mobile-home.tsx         # celular: aba "Cronogramas" (lista dos cronogramas)
 │   ├── mobile-settings.tsx     # celular: página Configurações (Tema e Categorias em abas)
-│   └── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
+│   ├── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
+│   └── schedule-page.tsx       # tela do cronograma: nome, "Mais detalhes" (painel ou drawer), a grade e as abas dos cenários
 ├── router.tsx                  # rotas (TanStack Router)
 └── app.tsx
 ```

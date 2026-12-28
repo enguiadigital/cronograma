@@ -23,7 +23,7 @@ import { Plus } from 'lucide-react'
 import { ActivityBlock, ActivityGhost } from './activity-block'
 import { TooltipButton } from './tooltip'
 
-type Props = {
+export type ScheduleGridProps = {
   scheduleId: string
   /** Cenário do cronograma aberto na grade. */
   scenarioId: string
@@ -125,7 +125,7 @@ export function ScheduleGrid({
   footer,
   onSwap,
   onMarqueeSelect,
-}: Props) {
+}: ScheduleGridProps) {
   const { days, startMinutes } = grid
   const rows = rowCount(grid)
   const rowStarts = useMemo(() => Array.from({ length: rows }, (_, i) => startMinutes + i * STEP), [rows, startMinutes])

@@ -1,8 +1,6 @@
 import {
-  ChevronLeft,
   ClipboardPaste,
   Copy,
-  Info,
   Settings,
   Pencil,
   Plus,
@@ -11,22 +9,17 @@ import {
   SquareDashedMousePointer,
   Trash2,
 } from 'lucide-react'
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { TooltipButton } from './components/tooltip'
 import { ActionMenu } from './components/action-menu'
 import { useConfirm } from './hooks/use-confirm'
 import type { MenuEntry } from './components/action-menu'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ScheduleDetails } from './components/schedule-details'
-import { Legend } from './components/legend'
-import { ScheduleGrid } from './components/schedule-grid'
-import { ScenarioTabs } from './components/scenario-tabs'
 import type { CellLocator } from './components/schedule-grid'
 import { ActivityPopover } from './components/activity-popover'
 import { BulkEditPopover } from './components/bulk-edit-popover'
 import type { BulkEditChanges } from './components/bulk-edit-popover'
 import type { ActivityFormValues } from './components/activity-popover'
-import { SummaryDrawer } from './components/summary-drawer'
 import { MobileHome } from './pages/mobile-home'
 import { MobileTabBar } from './components/mobile-tab-bar'
 import { MobileSettings } from './pages/mobile-settings'
@@ -39,18 +32,17 @@ import type { SettingsSection } from './components/settings-dialog'
 import { AppointmentPopover } from './components/appointment-popover'
 import type { AppointmentValues } from './hooks/use-appointment-form'
 import { AgendaPage } from './pages/agenda-page'
+import { SchedulePage } from './pages/schedule-page'
 import { ScheduleSidebar } from './components/schedule-sidebar'
 import { ThemeMenu } from './components/theme-menu'
 import { Logo } from './components/logo'
 import {
   loadSelectedScheduleId,
-  loadSummaryOpen,
   loadView,
   loadMobileScheduleOpen,
   loadTheme,
   saveMobileScheduleOpen,
   saveSelectedScheduleId,
-  saveSummaryOpen,
   saveView,
   saveTheme,
   scheduleRepository,
@@ -101,14 +93,6 @@ type EditorState =
     }
   | null
 type Toast = { id: number; message: string; tone: 'info' | 'error' }
-
-/**
- * Painel "Mais detalhes", à direita da grade (só em telas grandes; nas menores é um drawer). Card igual ao da
- * grade: branco e neutro, sem borda, canto superior esquerdo arredondado, sombra bem sutil e colado nas bordas
- * direita e de baixo da tela.
- */
-const sidePanelClass =
-  'theme-neutral flex w-80 shrink-0 flex-col overflow-y-auto rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:hidden'
 
 /** macOS/iOS: os atalhos usam ⌘ em vez de Ctrl (só para exibir no menu). */
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
@@ -205,16 +189,6 @@ export default function App() {
       document.documentElement.removeEventListener('pointerleave', forget)
     }
   }, [])
-  const [summaryOpen, setSummaryOpen] = useState(loadSummaryOpen)
-  const reduceMotion = useReducedMotion()
-  useEffect(() => saveSummaryOpen(summaryOpen), [summaryOpen])
-  /**
-   * Telas menores (sem espaço para o painel ao lado da grade): as horas abrem num drawer que sobe de baixo.
-   * Ele começa sempre fechado (não usa a preferência salva do painel).
-   */
-  const compactSummary = useMediaQuery('(max-width: 1023px)')
-  const [summaryDrawerOpen, setSummaryDrawerOpen] = useState(false)
-  const summaryShown = compactSummary ? summaryDrawerOpen : summaryOpen
 
   /**
    * Celular: no lugar da barra lateral, três abas numa barra embaixo — a agenda (`/agenda`, a página principal), a
@@ -272,7 +246,6 @@ export default function App() {
       schedule.scenarios[0])
     : null
   const scenarioId = scenario?.id ?? null
-  /** Aba aberta em "Mais detalhes". */
 
   useEffect(() => {
     if (loaded) saveSelectedScheduleId(scheduleId)
@@ -1073,33 +1046,6 @@ export default function App() {
       />
     )
 
-  /** "Mais detalhes" do cronograma aberto (painel ao lado da grade e drawer do celular). */
-  const detailsProps = schedule &&
-    scenarioId && {
-      scenarioId,
-      days: schedule.grid.days,
-      activities: data.activities.filter((a) => a.scheduleId === schedule.id),
-      categories: data.categories,
-    }
-
-  /** À direita do nome do cronograma: liga/desliga o painel "Mais detalhes" (ativo enquanto ele está aberto). */
-  const toolbar = (
-    <TooltipButton
-      content={summaryShown ? 'Ocultar detalhes' : 'Mais detalhes'}
-      side="left"
-      aria-label="Mais detalhes"
-      aria-pressed={summaryShown}
-      onClick={() => (compactSummary ? setSummaryDrawerOpen((open) => !open) : setSummaryOpen((open) => !open))}
-      // Botão redondo; aberto, fica com o fundo branco e o ícone na cor do tema.
-      className={cn(
-        'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) print:hidden',
-        summaryShown ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
-      )}
-    >
-      <Info size={18} />
-    </TooltipButton>
-  )
-
   /* ---------- Seleção, copiar e colar ---------- */
 
   /** Atividades em foco: a aberta no popover, ou as selecionadas (no cronograma atual). */
@@ -1482,158 +1428,56 @@ export default function App() {
                     headerStart={mobile ? mobileLogo : undefined}
                   />
                 ) : (
-                  /* Grade */
-                  <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-                    {schedule ? (
-                      <>
-                        {/* Header: nome do cronograma no meio e, à direita, o resumo. */}
-                        {/* (no desktop, -mr-3 desfaz o espaço da direita: o botão "Mais detalhes" fica alinhado à borda da grade) */}
-                        <div
-                          className={cn(
-                            'grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:mr-0 print:px-0',
-                            !mobile && '-mr-3',
-                          )}
-                        >
-                          {mobile ? (
-                            // Celular: volta para a lista de cronogramas.
-                            <TooltipButton
-                              onClick={backToMobileHome}
-                              content="Voltar para os cronogramas"
-                              side="bottom"
-                              className="btn-icon -ml-1 justify-self-start print:hidden"
-                              aria-label="Voltar para os cronogramas"
-                            >
-                              <ChevronLeft size={20} />
-                            </TooltipButton>
-                          ) : (
-                            <div aria-hidden />
-                          )}
-                          <div className="flex min-w-0 items-center justify-center gap-0.5">
-                            {/* Só o nome (para renomear: menu do cronograma → Editar). */}
-                            <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
-                              {schedule.name}
-                            </h2>
-                          </div>
-                          <div className="flex justify-end">{toolbar}</div>
-                        </div>
-                        <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-                          <ScheduleGrid
-                            key={`${schedule.id}|${scenarioId}`}
-                            scheduleId={schedule.id}
-                            scenarioId={scenarioId!}
-                            activities={scheduleActivities}
-                            categories={categoryMap}
-                            grid={grid}
-                            selectedIds={selectedIds}
-                            onCreate={handleCreate}
-                            onCommit={handleCommit}
-                            onCopy={handleCopyDrop}
-                            onCommitGroup={handleCommitGroup}
-                            onCopyGroup={handleCopyGroup}
-                            roundedBottom={!mobile}
-                            footer={
-                              scenario && (
-                                <ScenarioTabs
-                                  scenarios={schedule.scenarios}
-                                  mainScenarioId={schedule.mainScenarioId}
-                                  activeId={scenario.id}
-                                  onOpen={openScenario}
-                                  onCreate={createScenario}
-                                  onSetMain={setMainScenario}
-                                  onRename={renameScenario}
-                                  onRemove={removeScenario}
-                                  popStarId={starPopId}
-                                />
-                              )
-                            }
-                            onActivityClick={handleActivityClick}
-                            onActivityEdit={handleActivityEdit}
-                            onActivityContextMenu={handleActivityContextMenu}
-                            onCellContextMenu={handleCellContextMenu}
-                            // Arrastar na grade (criar em outra hora, mover, esticar) fecha o popover aberto: ele anima a
-                            // saída no lugar, e o novo (se for criação) entra ao soltar.
-                            onDragStart={handleGridDragStart}
-                            draft={editor?.mode === 'create' ? editor.range : cellSelection}
-                            draftDays={editor?.mode === 'create' ? editor.days : undefined}
-                            editingId={editor?.mode === 'edit' ? editor.activityId : undefined}
-                            editCopies={
-                              editor?.mode === 'edit' && editor.range && editor.days
-                                ? { range: editor.range, days: editor.days }
-                                : undefined
-                            }
-                            onDraftAdd={
-                              editor?.mode !== 'create' && cellSelection ? () => openCreate(cellSelection) : undefined
-                            }
-                            cellLocatorRef={cellLocatorRef}
-                            onDayHeaderClick={handleDayHeaderClick}
-                            onSelectAll={handleSelectAll}
-                            focusedDays={focusedDays}
-                            sidePanelOpen={summaryOpen && !compactSummary}
-                            onMarqueeSelect={handleMarqueeSelect}
-                            onSwap={handleSwap}
-                          />
-                          {/* Painel "Mais detalhes" à direita da grade (em telas menores, o drawer abaixo) */}
-                          {/*
-                          Abre e fecha animando a largura (a grade acompanha) com fade; a margem negativa compensa o
-                          gap-3 quando fechado, para não haver salto no fim. Sem animação na primeira carga e com
-                          "reduzir movimento". `overflow-clip` com margem: corta o conteúdo durante a animação sem
-                          cortar a sombra do card.
-                       */}
-                          <AnimatePresence initial={false}>
-                            {summaryOpen && !compactSummary && (
-                              <motion.div
-                                key="summary-panel"
-                                className="flex shrink-0 overflow-clip [overflow-clip-margin:4px] print:hidden"
-                                initial={{ width: 0, marginLeft: -12, opacity: 0 }}
-                                animate={{ width: 320, marginLeft: 0, opacity: 1 }}
-                                exit={{ width: 0, marginLeft: -12, opacity: 0 }}
-                                transition={
-                                  reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }
-                                }
-                              >
-                                <aside
-                                  // No desktop o painel não encosta na direita nem embaixo: todos os cantos arredondados.
-                                  className={cn(sidePanelClass, !mobile && 'rounded-xl')}
-                                  aria-label="Mais detalhes"
-                                >
-                                  {detailsProps && (
-                                    <ScheduleDetails
-                                      {...detailsProps}
-                                      // Cabeçalho no mesmo padrão do cabeçalho dos dias da grade (altura, texto e linha de baixo).
-                                      headerClassName="sticky top-0 z-10 shrink-0 bg-(--theme-bg)"
-                                      panelClassName="p-4"
-                                    />
-                                  )}
-                                </aside>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                          {compactSummary && (
-                            <SummaryDrawer open={summaryDrawerOpen} onOpenChange={setSummaryDrawerOpen}>
-                              {detailsProps && (
-                                <ScheduleDetails {...detailsProps} headerClassName="-mx-5 px-5" panelClassName="pt-4" />
-                              )}
-                            </SummaryDrawer>
-                          )}
-                        </div>
-                        {/* Legenda só na impressão */}
-                        <div className="mt-3 hidden print:block">
-                          <Legend categories={data.categories} />
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="grid flex-1 place-items-center border-t border-(--theme-border) p-10 text-center">
-                          <div>
-                            <p className="font-medium text-(--theme-text-800)">Nenhum cronograma criado</p>
-                            <button type="button" onClick={openNewSchedule} className="btn btn-primary mt-3">
-                              <Plus size={16} /> Novo cronograma
-                            </button>
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </main>
+                  <SchedulePage
+                    schedule={schedule}
+                    scenario={scenario}
+                    categories={data.categories}
+                    detailsActivities={schedule ? data.activities.filter((a) => a.scheduleId === schedule.id) : []}
+                    mobile={mobile}
+                    onBack={backToMobileHome}
+                    onCreateSchedule={openNewSchedule}
+                    scenarioActions={{
+                      onOpen: openScenario,
+                      onCreate: createScenario,
+                      onSetMain: setMainScenario,
+                      onRename: renameScenario,
+                      onRemove: removeScenario,
+                      popStarId: starPopId,
+                    }}
+                    gridProps={{
+                      activities: scheduleActivities,
+                      categories: categoryMap,
+                      grid,
+                      selectedIds,
+                      onCreate: handleCreate,
+                      onCommit: handleCommit,
+                      onCopy: handleCopyDrop,
+                      onCommitGroup: handleCommitGroup,
+                      onCopyGroup: handleCopyGroup,
+                      onActivityClick: handleActivityClick,
+                      onActivityEdit: handleActivityEdit,
+                      onActivityContextMenu: handleActivityContextMenu,
+                      onCellContextMenu: handleCellContextMenu,
+                      // Arrastar na grade (criar em outra hora, mover, esticar) fecha o popover aberto: ele anima a
+                      // saída no lugar, e o novo (se for criação) entra ao soltar.
+                      onDragStart: handleGridDragStart,
+                      draft: editor?.mode === 'create' ? editor.range : cellSelection,
+                      draftDays: editor?.mode === 'create' ? editor.days : undefined,
+                      editingId: editor?.mode === 'edit' ? editor.activityId : undefined,
+                      editCopies:
+                        editor?.mode === 'edit' && editor.range && editor.days
+                          ? { range: editor.range, days: editor.days }
+                          : undefined,
+                      onDraftAdd:
+                        editor?.mode !== 'create' && cellSelection ? () => openCreate(cellSelection) : undefined,
+                      cellLocatorRef,
+                      onDayHeaderClick: handleDayHeaderClick,
+                      onSelectAll: handleSelectAll,
+                      focusedDays,
+                      onMarqueeSelect: handleMarqueeSelect,
+                      onSwap: handleSwap,
+                    }}
+                  />
                 )}
               </div>
             </>

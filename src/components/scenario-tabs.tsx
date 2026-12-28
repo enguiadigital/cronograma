@@ -8,7 +8,7 @@ import { TooltipButton } from './tooltip'
 import { ScenarioMenu } from './scenario-menu'
 import { ScenarioRenameField } from './scenario-rename-field'
 
-type Props = {
+export type ScenarioTabsProps = {
   scenarios: Scenario[]
   /** O principal (o que vale na agenda): estrela antes do nome. */
   mainScenarioId: string
@@ -49,7 +49,7 @@ export function ScenarioTabs({
   onRename,
   onRemove,
   popStarId,
-}: Props) {
+}: ScenarioTabsProps) {
   /** Menu aberto: de qual cenário e, pelo botão direito, em que ponto. */
   const [menu, setMenu] = useState<{ id: string; x?: number; y?: number } | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
