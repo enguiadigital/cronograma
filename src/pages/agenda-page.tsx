@@ -21,10 +21,10 @@ import { cn, initials } from '../lib/misc'
 import { formatRange } from '../lib/time'
 import { useMediaQuery } from '../hooks/use-media-query'
 import type { AppData, Category, Schedule } from '../types'
-import { PeriodPicker } from './period-picker'
-import type { PeriodPreset } from './period-picker'
-import { TooltipButton } from './tooltip'
-import { PageHeader } from './page-header'
+import { PeriodPicker } from '../components/period-picker'
+import type { PeriodPreset } from '../components/period-picker'
+import { TooltipButton } from '../components/tooltip'
+import { PageHeader } from '../components/page-header'
 
 type Props = {
   data: AppData

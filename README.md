@@ -6,7 +6,7 @@ com a própria grade (dias e período), e **categorias** compartilhadas por todo
 movimentação e redimensionamento de atividades por clique e arraste.
 
 **Landing page:** sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app mostra uma landing page
-(`src/landing/landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
+(`src/pages/landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
 agendados; clicando numa bolinha, a grade de um dos três cronogramas de exemplo, com o painel "Mais detalhes"; o logo volta à agenda —, recursos (cronograma, agenda,
 agendamentos, filtros, categorias, cenários, resumo…), uma seção sobre os cenários (texto e uma prévia da aba Cenários em que clicar num
 cenário faz dele o principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre a tela de novo
@@ -305,15 +305,11 @@ src/
 │   ├── settings-dialog.tsx     # modal "Configurações" (engrenagem): barra lateral com Tema e Categorias
 │   ├── grid-settings-editor.tsx  # campos da grade: dias da semana e período
 │   ├── schedule-sidebar.tsx    # barra lateral de ícones: agenda, bolinhas dos cronogramas e + novo
-│   ├── agenda-page.tsx         # tela da agenda: período (hoje, semana, escolher período), botões Cronograma e Categoria, situação e horários dia a dia (clique para agendar)
 │   ├── page-header.tsx         # header das páginas (agenda; no celular, também Cronogramas e Configurações): título no meio, logo à esquerda, ação à direita
 │   ├── appointment-popover.tsx  # popover de agendar (num horário ou avulso; drawer no celular): título, descrição, local…
 │   ├── appointment-fields.tsx  # campos com ícone e opções presencial/online do formulário de agendamento
-│   ├── mobile-home.tsx         # celular: aba "Cronogramas" (lista dos cronogramas)
 │   ├── mobile-tab-bar.tsx      # celular: barra de abas para trocar entre Agenda, Cronogramas e Configurações
-│   ├── mobile-settings.tsx     # celular: página Configurações (Tema e Categorias em abas)
 │   ├── settings-sections.tsx   # seções das configurações (Tema, Categorias), do modal e da página
-│   ├── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
 │   ├── logo.tsx                # logo do app (blocos nas cores do tema) com a animação de hover e clique
 │   ├── theme-menu.tsx          # botão "Tema" da landing (Padrão + cores do Tailwind)
 │   ├── tooltip.tsx             # botão com tooltip (Base UI)
@@ -328,6 +324,12 @@ src/
 │   ├── summary.tsx             # horas e atividades do cenário aberto, por categoria e por dia (Mais detalhes)
 │   ├── select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
+├── pages/                      # as telas (as rotas ficam em router.tsx; app.tsx escolhe qual mostrar)
+│   ├── agenda-page.tsx         # tela da agenda: período (hoje, semana, escolher período), botões Cronograma e Categoria, situação e horários dia a dia (clique para agendar)
+│   ├── landing.tsx             # landing page (hero, prévia interativa do app, cenários…)
+│   ├── mobile-home.tsx         # celular: aba "Cronogramas" (lista dos cronogramas)
+│   ├── mobile-settings.tsx     # celular: página Configurações (Tema e Categorias em abas)
+│   └── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
 ├── router.tsx                  # rotas (TanStack Router)
 └── app.tsx
 ```
