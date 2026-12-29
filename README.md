@@ -315,7 +315,9 @@ src/
 │   ├── schedule-edit-dialog.tsx  # modal "Editar" de um cronograma: nome e grade (menu do cronograma → Editar)
 │   ├── categories-editor.tsx   # lista de categorias do modal: editar, cor, reordenar (Motion), excluir; campo "Nova categoria"
 │   ├── settings-dialog.tsx     # modal "Configurações" (engrenagem): barra lateral com Conta (e o tema) e Categorias
+│   ├── details-panel.tsx       # "Mais detalhes": o botão do header e o painel ao lado da grade / drawer (app e link compartilhado)
 │   ├── share-dialog.tsx        # modal "Compartilhar" (menu do cronograma): criar link, copiar, parar
+│   ├── view-popover.tsx        # popovers só para ver (link compartilhado): a atividade e o horário/agendamento
 │   ├── grid-settings-editor.tsx  # campos da grade: dias da semana e período
 │   ├── schedule-sidebar.tsx    # barra lateral de ícones: agenda, bolinhas dos cronogramas e + novo
 │   ├── page-header.tsx         # header das páginas (agenda; no celular, também Cronogramas e Configurações): título no meio, logo à esquerda, ação à direita
@@ -392,10 +394,14 @@ No menu do cronograma (bolinha da barra lateral; no celular, o ⋯ da lista), **
 link** publica uma cópia só de leitura do cronograma e mostra o link (`/s/{id}`), com **Copiar link** e **Parar de
 compartilhar**. Qualquer pessoa com o link vê, sem login, a mesma agenda e a mesma grade do app, ocupando a tela toda:
 o link abre os agendamentos do cronograma (a agenda, com os horários livres, os filtros de período e categoria e as
-abas Todos/Livres/Agendados) e `/s/{id}/schedule` mostra a grade (o cenário principal). No header, o logo e o nome do
-cronograma à esquerda e, à direita, os links **Agenda** e **Cronograma** (no celular, só os ícones); sem barra lateral
-nem abas embaixo. Ninguém edita pelo link: a grade não reage a cliques nem arrastes e os horários da agenda não abrem
-nada.
+abas Todos/Livres/Agendados) e `/s/{id}/schedule` mostra a grade (o cenário principal) com o **Mais detalhes** (o
+botão à direita do header abre o painel ao lado da grade, ou o drawer em telas menores, com as horas e atividades por
+categoria e por dia; a página só lê, neste aparelho, a preferência de deixar o painel aberto). No computador, uma barra
+lateral como a do app, com o logo e os ícones **Agenda** e **Cronograma** (nome no tooltip); no celular, os dois numa
+barra de abas embaixo e o logo à esquerda do header. O nome do cronograma fica sempre no meio do header. Ninguém edita pelo link: a grade não cria nem arrasta nada, mas clicar numa atividade (ou Enter nela)
+abre o mesmo popover do app, só para ver (categoria, dia e horário, descrição); na agenda, clicar num horário abre o
+popover do agendamento (título, data e horário, categoria, presencial ou online com o local ou o link, descrição) ou,
+se estiver livre, o do horário. Clicar de novo, Esc ou um clique fora fecham; no celular, um drawer.
 
 - A cópia fica em `shares/{id}` (o id é aleatório, impossível de adivinhar), no mesmo formato dos dados da conta, mas
   só com o cronograma (cenário principal), as atividades dele, as categorias que ele usa e os agendamentos dele; o

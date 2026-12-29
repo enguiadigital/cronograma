@@ -80,8 +80,12 @@ export type ScheduleGridProps = {
   roundedBottom?: boolean
   /** Embaixo da grade, dentro do card e fora da rolagem (as abas dos cenários). */
   footer?: ReactNode
-  /** Só para ver (link compartilhado): a grade não reage a cliques nem arrastes (as abas dos dias no celular sim). */
+  /**
+   * Só para ver (link compartilhado): a grade não cria, não arrasta nem seleciona; clicar numa atividade (ou Enter nela)
+   * chama `onActivityView` (abre o popover só para ver).
+   */
   readOnly?: boolean
+  onActivityView?: (activity: Activity) => void
 }
 
 export type CellLocator = (clientX: number, clientY: number) => { day: DayIndex; startMinutes: number } | null
@@ -128,6 +132,7 @@ export function ScheduleGrid({
   onSwap,
   onMarqueeSelect,
   readOnly = false,
+  onActivityView,
 }: ScheduleGridProps) {
   const { days, startMinutes } = grid
   const rows = rowCount(grid)
@@ -315,7 +320,6 @@ export function ScheduleGrid({
         >
           <div
             ref={contentRef}
-            inert={readOnly}
             // Ctrl/⌘ ou Shift + arrastar começando no cabeçalho dos dias ou na coluna dos horários também
             // faz a seleção por área (colunas e atividades tratam o próprio toque antes e não chegam aqui).
             onPointerDown={(e) => {
@@ -406,12 +410,15 @@ export function ScheduleGrid({
                     columnRefs.current[day] = el
                   }}
                   data-day={day}
-                  aria-label={`${DAYS[day]}: clique e arraste para criar uma atividade`}
+                  aria-label={readOnly ? DAYS[day] : `${DAYS[day]}: clique e arraste para criar uma atividade`}
                   // Ctrl/⌘ ou Shift + arrastar num espaço vazio: seleção por área (em vez de escolher um período).
-                  onPointerDown={(e) =>
-                    onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey) ? startMarquee(e) : startCreate(e, day)
-                  }
+                  onPointerDown={(e) => {
+                    if (readOnly) return
+                    if (onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)) startMarquee(e)
+                    else startCreate(e, day)
+                  }}
                   onPointerMove={(e) => {
+                    if (readOnly) return
                     // Só com mouse e fora de atividades, botões e arrastes; células ocupadas não ficam realçadas.
                     const blocked =
                       e.pointerType !== 'mouse' ||
@@ -432,8 +439,8 @@ export function ScheduleGrid({
                   }}
                   onPointerLeave={() => setHoverCell(null)}
                   onContextMenu={(e) => {
-                    // (o botão direito numa atividade é tratado por ela)
-                    if ((e.target as Element).closest('[data-activity]')) return
+                    // (o botão direito numa atividade é tratado por ela; só para ver, fica o menu do navegador)
+                    if (readOnly || (e.target as Element).closest('[data-activity]')) return
                     e.preventDefault()
                     if (e.ctrlKey) return // Ctrl+clique no macOS: não é botão direito
                     if (lastPointerWasTouch()) return // celular: segurar o dedo é para escolher um período
@@ -442,7 +449,8 @@ export function ScheduleGrid({
                     onCellContextMenu?.({ day, startMinutes }, e.clientX, e.clientY)
                   }}
                   className={cn(
-                    'relative min-w-0 flex-1 cursor-cell touch-pan-y select-none flex-col border-r border-(--theme-border) last:border-r-0',
+                    'relative min-w-0 flex-1 touch-pan-y select-none flex-col border-r border-(--theme-border) last:border-r-0',
+                    !readOnly && 'cursor-cell',
                     focusedDays.has(day) &&
                       // Coluna do dia em foco: contorno e um leve fundo na cor de destaque.
                       'bg-(--theme-accent)/[0.04] shadow-[inset_0_0_0_2px_var(--theme-accent)] print:bg-transparent print:shadow-none',
@@ -479,41 +487,56 @@ export function ScheduleGrid({
 
                   {activities
                     .filter((a) => a.day === day)
-                    .map((activity) => (
-                      <ActivityBlock
-                        key={activity.id}
-                        activity={activity}
-                        category={categories.get(activity.categoryId)}
-                        dayStart={startMinutes}
-                        selected={selectedIds.has(activity.id)}
-                        controls={selectedIds.size === 1 && selectedIds.has(activity.id)}
-                        editing={editingId === activity.id}
-                        // Movendo (não copiando), a original fica esmaecida no lugar — inclusive as do grupo.
-                        dimmed={
-                          !!preview &&
-                          !preview.copy &&
-                          (preview.activityId === activity.id ||
-                            !!preview.group?.some((g) => g.activityId === activity.id))
-                        }
-                        onPointerDown={(e, mode) =>
-                          // Ctrl/⌘ ou Shift: seleção por área começando em cima da atividade (só o clique, sem
-                          // arrastar, acrescenta ou tira ela da seleção). Senão, mover/esticar (Alt: copiar).
-                          onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)
-                            ? startMarquee(e, () => onActivityClick(activity, true))
-                            : startActivityDrag(e, activity, mode)
-                        }
-                        onEdit={() => onActivityEdit(activity)}
-                        onContextMenu={(x, y) => onActivityContextMenu?.(activity, x, y)}
-                        onSwapStart={
-                          onSwap && selectedIds.size > 1 && selectedIds.has(activity.id) && !preview
-                            ? (e) => startSwap(e, activity.id)
-                            : undefined
-                        }
-                        swapRole={
-                          swap?.fromId === activity.id ? 'source' : swap?.toId === activity.id ? 'target' : undefined
-                        }
-                      />
-                    ))}
+                    .map((activity) =>
+                      readOnly ? (
+                        <ActivityBlock
+                          key={activity.id}
+                          activity={activity}
+                          category={categories.get(activity.categoryId)}
+                          dayStart={startMinutes}
+                          selected={false}
+                          controls={false}
+                          dimmed={false}
+                          viewOnly
+                          onPointerDown={() => {}}
+                          onEdit={() => onActivityView?.(activity)}
+                        />
+                      ) : (
+                        <ActivityBlock
+                          key={activity.id}
+                          activity={activity}
+                          category={categories.get(activity.categoryId)}
+                          dayStart={startMinutes}
+                          selected={selectedIds.has(activity.id)}
+                          controls={selectedIds.size === 1 && selectedIds.has(activity.id)}
+                          editing={editingId === activity.id}
+                          // Movendo (não copiando), a original fica esmaecida no lugar — inclusive as do grupo.
+                          dimmed={
+                            !!preview &&
+                            !preview.copy &&
+                            (preview.activityId === activity.id ||
+                              !!preview.group?.some((g) => g.activityId === activity.id))
+                          }
+                          onPointerDown={(e, mode) =>
+                            // Ctrl/⌘ ou Shift: seleção por área começando em cima da atividade (só o clique, sem
+                            // arrastar, acrescenta ou tira ela da seleção). Senão, mover/esticar (Alt: copiar).
+                            onMarqueeSelect && (e.ctrlKey || e.metaKey || e.shiftKey)
+                              ? startMarquee(e, () => onActivityClick(activity, true))
+                              : startActivityDrag(e, activity, mode)
+                          }
+                          onEdit={() => onActivityEdit(activity)}
+                          onContextMenu={(x, y) => onActivityContextMenu?.(activity, x, y)}
+                          onSwapStart={
+                            onSwap && selectedIds.size > 1 && selectedIds.has(activity.id) && !preview
+                              ? (e) => startSwap(e, activity.id)
+                              : undefined
+                          }
+                          swapRole={
+                            swap?.fromId === activity.id ? 'source' : swap?.toId === activity.id ? 'target' : undefined
+                          }
+                        />
+                      ),
+                    )}
 
                   {/* Bloco provisório (área selecionada): não é arrastável; clicar ou arrastar por cima faz uma nova seleção. */}
                   {draft && !preview && draft.day === day && (

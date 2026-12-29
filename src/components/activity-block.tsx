@@ -77,6 +77,8 @@ type Props = {
   onSwapStart?: (e: ReactPointerEvent) => void
   /** Durante a troca: a arrastada ('source') ou a que está sob o ponteiro ('target'). */
   swapRole?: 'source' | 'target'
+  /** Só para ver (link compartilhado): sem arrastar, esticar nem selecionar; clique ou Enter chamam `onEdit` (ver). */
+  viewOnly?: boolean
 }
 
 /**
@@ -96,6 +98,7 @@ export function ActivityBlock({
   dimmed,
   onSwapStart,
   swapRole,
+  viewOnly = false,
 }: Props) {
   const color = category?.color ?? FALLBACK_COLOR
   const text = contrastText(color)
@@ -114,10 +117,13 @@ export function ActivityBlock({
       tabIndex={0}
       title={tooltip}
       aria-label={tooltip.replaceAll('\n', ' — ')}
-      aria-pressed={selected}
+      aria-pressed={viewOnly ? undefined : selected}
+      aria-haspopup={viewOnly ? 'dialog' : undefined}
       data-activity
       data-activity-id={activity.id}
+      onClick={viewOnly ? onEdit : undefined}
       onPointerDown={(e) => {
+        if (viewOnly) return
         // O arraste cancela o foco padrão do navegador; foca o bloco à mão (o atalho Delete age nele).
         if (e.button === 0) e.currentTarget.focus({ preventScroll: true })
         onPointerDown(e, 'move')
@@ -125,6 +131,7 @@ export function ActivityBlock({
       // Botão direito: menu de ações da atividade. Ctrl+clique no macOS (seleção múltipla) também gera
       // "contextmenu": aí não abre nada (nem o menu do navegador).
       onContextMenu={(e) => {
+        if (viewOnly) return
         e.preventDefault()
         // (no celular, segurar o dedo é para arrastar: o "contextmenu" que ele dispara não abre o menu)
         if (!e.ctrlKey && !lastPointerWasTouch()) onContextMenu?.(e.clientX, e.clientY)
@@ -136,8 +143,9 @@ export function ActivityBlock({
         }
       }}
       className={cn(
-        'group absolute inset-x-px z-10 cursor-grab touch-pan-y overflow-hidden rounded-md px-1.5 shadow-sm outline-none',
-        'transition-[box-shadow,opacity,scale,filter] active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-1',
+        'group absolute inset-x-px z-10 touch-pan-y overflow-hidden rounded-md px-1.5 shadow-sm outline-none',
+        viewOnly ? 'cursor-pointer hover:brightness-95' : 'cursor-grab active:cursor-grabbing',
+        'transition-[box-shadow,opacity,scale,filter] focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-1',
         selected && 'ring-2 ring-(--theme-accent) ring-offset-1',
         dimmed && 'opacity-35',
         swapRole === 'source' && 'opacity-60',
@@ -197,26 +205,34 @@ export function ActivityBlock({
       )}
 
       {/* Alças de redimensionamento (superior e inferior): visíveis no hover e quando é a única selecionada */}
-      <div aria-hidden onPointerDown={handle('resize-start')} className="absolute inset-x-0 top-0 h-2 cursor-ns-resize">
-        <div
-          className={cn(
-            'mx-auto mt-0.5 h-1 w-6 rounded-full bg-current transition-opacity group-hover:opacity-50',
-            controls ? 'opacity-60' : 'opacity-0',
-          )}
-        />
-      </div>
-      <div
-        aria-hidden
-        onPointerDown={handle('resize-end')}
-        className="absolute inset-x-0 bottom-0 flex h-2 cursor-ns-resize items-end"
-      >
-        <div
-          className={cn(
-            'mx-auto mb-0.5 h-1 w-6 rounded-full bg-current transition-opacity group-hover:opacity-50',
-            controls ? 'opacity-60' : 'opacity-0',
-          )}
-        />
-      </div>
+      {!viewOnly && (
+        <>
+          <div
+            aria-hidden
+            onPointerDown={handle('resize-start')}
+            className="absolute inset-x-0 top-0 h-2 cursor-ns-resize"
+          >
+            <div
+              className={cn(
+                'mx-auto mt-0.5 h-1 w-6 rounded-full bg-current transition-opacity group-hover:opacity-50',
+                controls ? 'opacity-60' : 'opacity-0',
+              )}
+            />
+          </div>
+          <div
+            aria-hidden
+            onPointerDown={handle('resize-end')}
+            className="absolute inset-x-0 bottom-0 flex h-2 cursor-ns-resize items-end"
+          >
+            <div
+              className={cn(
+                'mx-auto mb-0.5 h-1 w-6 rounded-full bg-current transition-opacity group-hover:opacity-50',
+                controls ? 'opacity-60' : 'opacity-0',
+              )}
+            />
+          </div>
+        </>
+      )}
     </div>
   )
 }

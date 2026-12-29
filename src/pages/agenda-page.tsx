@@ -394,37 +394,37 @@ function AgendaDays({
                     )
                     return (
                       <li key={slotKey(slot)}>
-                        {/* O horário inteiro é um botão: livre, agenda; agendado, abre o agendamento. */}
-                        {readOnly ? (
-                          // Só para ver: a linha não é clicável.
-                          <div className={rowClass}>{row}</div>
-                        ) : (
-                          <button
-                            type="button"
-                            data-slot-row={slotKey(slot)}
-                            aria-expanded={active}
-                            onClick={() => onOpenSlot(slot)}
-                            // Botão direito: o menu de opções do horário (no celular, segurar o dedo não abre).
-                            onContextMenu={(e) => {
-                              if (!onSlotContextMenu || lastPointerWasTouch()) return
-                              e.preventDefault()
-                              onSlotContextMenu(slot, e.clientX, e.clientY)
-                            }}
-                            aria-label={
-                              appointment
-                                ? [time, slot.scheduleName].filter(Boolean).join(', ') + `: ${appointment.title}`
+                        {/*
+                          O horário inteiro é um botão: livre, agenda; agendado, abre o agendamento. Só para ver (link
+                          compartilhado): abre o horário num popover só para ver.
+                        */}
+                        <button
+                          type="button"
+                          data-slot-row={slotKey(slot)}
+                          aria-expanded={active}
+                          onClick={() => onOpenSlot(slot)}
+                          // Botão direito: o menu de opções do horário (no celular, segurar o dedo não abre).
+                          onContextMenu={(e) => {
+                            if (readOnly || !onSlotContextMenu || lastPointerWasTouch()) return
+                            e.preventDefault()
+                            onSlotContextMenu(slot, e.clientX, e.clientY)
+                          }}
+                          aria-label={
+                            appointment
+                              ? [time, slot.scheduleName].filter(Boolean).join(', ') + `: ${appointment.title}`
+                              : readOnly
+                                ? `${time}: livre (${slot.categoryName})`
                                 : `Agendar ${time} com ${slot.scheduleName} (${slot.categoryName})`
-                            }
-                            className={cn(
-                              rowClass,
-                              'cursor-pointer',
-                              // Com o popover de agendamento aberto, a linha fica destacada.
-                              active ? 'bg-slate-100' : 'hover:bg-slate-50 focus-visible:bg-slate-50',
-                            )}
-                          >
-                            {row}
-                          </button>
-                        )}
+                          }
+                          className={cn(
+                            rowClass,
+                            'cursor-pointer',
+                            // Com o popover de agendamento aberto, a linha fica destacada.
+                            active ? 'bg-slate-100' : 'hover:bg-slate-50 focus-visible:bg-slate-50',
+                          )}
+                        >
+                          {row}
+                        </button>
                       </li>
                     )
                   })}
@@ -441,7 +441,7 @@ function AgendaDays({
   )
 }
 
-/** Linha de um horário na lista (botão; só para ver, um div). */
+/** Linha de um horário na lista (um botão). */
 const rowClass =
   'group flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-inset'
 

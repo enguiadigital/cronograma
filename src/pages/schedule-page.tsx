@@ -1,16 +1,12 @@
-import { ChevronLeft, Info, Plus } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { ChevronLeft, Plus } from 'lucide-react'
+import { DetailsPanel, DetailsToggle } from '../components/details-panel'
 import { Legend } from '../components/legend'
 import { ScenarioTabs } from '../components/scenario-tabs'
 import type { ScenarioTabsProps } from '../components/scenario-tabs'
-import { ScheduleDetails } from '../components/schedule-details'
 import { ScheduleGrid } from '../components/schedule-grid'
 import type { ScheduleGridProps } from '../components/schedule-grid'
-import { SummaryDrawer } from '../components/summary-drawer'
 import { TooltipButton } from '../components/tooltip'
-import { loadSummaryOpen, saveSummaryOpen } from '../data/schedule-repository'
-import { useMediaQuery } from '../hooks/use-media-query'
+import { useDetailsPanel } from '../hooks/use-details-panel'
 import { cn } from '../lib/misc'
 import type { Activity, Category, Scenario, Schedule } from '../types'
 
@@ -33,14 +29,6 @@ type Props = {
 }
 
 /**
- * Painel "Mais detalhes", à direita da grade (só em telas grandes; nas menores é um drawer). Card igual ao da
- * grade: branco e neutro, sem borda, canto superior esquerdo arredondado, sombra bem sutil e colado nas bordas
- * direita e de baixo da tela.
- */
-const sidePanelClass =
-  'theme-neutral flex w-80 shrink-0 flex-col overflow-y-auto rounded-tl-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)] print:hidden'
-
-/**
  * Tela do cronograma: no topo, o nome (no celular, o voltar) e o botão "Mais detalhes"; embaixo, a grade com as abas
  * dos cenários no rodapé e, ao lado, o painel "Mais detalhes" (em telas menores, um drawer). O estado da grade
  * (seleção, popovers, arrastes) fica no App, que também cuida dos atalhos e dos menus.
@@ -56,16 +44,7 @@ export function SchedulePage({
   scenarioActions,
   gridProps,
 }: Props) {
-  const [summaryOpen, setSummaryOpen] = useState(loadSummaryOpen)
-  const reduceMotion = useReducedMotion()
-  useEffect(() => saveSummaryOpen(summaryOpen), [summaryOpen])
-  /**
-   * Telas menores (sem espaço para o painel ao lado da grade): as horas abrem num drawer que sobe de baixo.
-   * Ele começa sempre fechado (não usa a preferência salva do painel).
-   */
-  const compactSummary = useMediaQuery('(max-width: 1023px)')
-  const [summaryDrawerOpen, setSummaryDrawerOpen] = useState(false)
-  const summaryShown = compactSummary ? summaryDrawerOpen : summaryOpen
+  const details = useDetailsPanel({ remember: true })
 
   if (!schedule || !scenario) {
     return (
@@ -117,20 +96,7 @@ export function SchedulePage({
         </div>
         <div className="flex justify-end">
           {/* Liga/desliga o painel "Mais detalhes" (ativo enquanto ele está aberto). */}
-          <TooltipButton
-            content={summaryShown ? 'Ocultar detalhes' : 'Mais detalhes'}
-            side="left"
-            aria-label="Mais detalhes"
-            aria-pressed={summaryShown}
-            onClick={() => (compactSummary ? setSummaryDrawerOpen((open) => !open) : setSummaryOpen((open) => !open))}
-            // Botão redondo; aberto, fica com o fundo branco e o ícone na cor do tema.
-            className={cn(
-              'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) print:hidden',
-              summaryShown ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
-            )}
-          >
-            <Info size={18} />
-          </TooltipButton>
+          <DetailsToggle state={details} />
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
@@ -140,7 +106,7 @@ export function SchedulePage({
           scheduleId={schedule.id}
           scenarioId={scenario.id}
           roundedBottom={!mobile}
-          sidePanelOpen={summaryOpen && !compactSummary}
+          sidePanelOpen={details.sideOpen}
           footer={
             <ScenarioTabs
               {...scenarioActions}
@@ -150,43 +116,8 @@ export function SchedulePage({
             />
           }
         />
-        {/* Painel "Mais detalhes" à direita da grade (em telas menores, o drawer abaixo) */}
-        {/*
-          Abre e fecha animando a largura (a grade acompanha) com fade; a margem negativa compensa o
-          gap-3 quando fechado, para não haver salto no fim. Sem animação na primeira carga e com
-          "reduzir movimento". `overflow-clip` com margem: corta o conteúdo durante a animação sem
-          cortar a sombra do card.
-        */}
-        <AnimatePresence initial={false}>
-          {summaryOpen && !compactSummary && (
-            <motion.div
-              key="summary-panel"
-              className="flex shrink-0 overflow-clip [overflow-clip-margin:4px] print:hidden"
-              initial={{ width: 0, marginLeft: -12, opacity: 0 }}
-              animate={{ width: 320, marginLeft: 0, opacity: 1 }}
-              exit={{ width: 0, marginLeft: -12, opacity: 0 }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-            >
-              <aside
-                // No desktop o painel não encosta na direita nem embaixo: todos os cantos arredondados.
-                className={cn(sidePanelClass, !mobile && 'rounded-xl')}
-                aria-label="Mais detalhes"
-              >
-                <ScheduleDetails
-                  {...detailsProps}
-                  // Cabeçalho no mesmo padrão do cabeçalho dos dias da grade (altura, texto e linha de baixo).
-                  headerClassName="sticky top-0 z-10 shrink-0 bg-(--theme-bg)"
-                  panelClassName="p-4"
-                />
-              </aside>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        {compactSummary && (
-          <SummaryDrawer open={summaryDrawerOpen} onOpenChange={setSummaryDrawerOpen}>
-            <ScheduleDetails {...detailsProps} headerClassName="-mx-5 px-5" panelClassName="pt-4" />
-          </SummaryDrawer>
-        )}
+        {/* Painel "Mais detalhes" à direita da grade (em telas menores, um drawer) */}
+        <DetailsPanel state={details} mobile={mobile} {...detailsProps} />
       </div>
       {/* Legenda só na impressão */}
       <div className="mt-3 hidden print:block">
