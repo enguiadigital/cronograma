@@ -1,6 +1,7 @@
 import {
   ClipboardPaste,
   Copy,
+  ExternalLink,
   Settings,
   Pencil,
   Plus,
@@ -220,6 +221,8 @@ export default function App() {
   /** Modal do agendamento: o horário clicado (com o agendamento dele, se já houver). */
   // Popover de agendamento: de um horário da agenda (`slot`) ou avulso novo (`slot: null`).
   const [slotDialog, setSlotDialog] = useState<{ key: string; slot: DatedSlot | null } | null>(null)
+  /** Menu de opções de um horário da agenda (botão direito), no ponto do clique. Fica guardado ao fechar (animação). */
+  const [slotMenu, setSlotMenu] = useState<{ slot: DatedSlot; x: number; y: number; open: boolean } | null>(null)
   // O popover só cuida dos horários da lista e, em telas menores, do avulso novo (no computador, ele abre no painel).
   const slotPresence = usePresence(slotDialog)
 
@@ -771,7 +774,7 @@ export default function App() {
   /** Fecha o "Novo cronograma" sem criar: volta para onde estava. */
   const closeNewSchedule = () => {
     if (canGoBack) router.history.back()
-    else void navigate({ to: '/', replace: true })
+    else void navigate({ to: '/agenda', replace: true })
   }
 
   /** Primeiro nome livre: `base`, depois `numbered(2)`, `numbered(3)`… */
@@ -969,6 +972,38 @@ export default function App() {
     apply((d) => ops.removeAppointment(d, appointment.id))
     setSlotDialog(null)
     notify('Agendamento excluído.')
+  }
+
+  /**
+   * Opções de um horário da agenda (botão direito): livre, "Agendar"; agendado, "Editar", "Abrir link" (online, com
+   * o link preenchido) e "Excluir" (dá para desfazer com Ctrl+Z).
+   */
+  const slotMenuItems = (slot: DatedSlot): MenuEntry[] => {
+    const open = () => setSlotDialog({ key: createId(), slot })
+    const { appointment } = slot
+    if (!appointment) return [{ label: 'Agendar', icon: <Plus size={15} />, onSelect: open }]
+    // Online, com um endereço no local (com ou sem o https://): "Abrir link".
+    const location = appointment.mode === 'online' ? appointment.location?.trim() : undefined
+    const url =
+      location && /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(location)
+        ? /^https?:\/\//i.test(location)
+          ? location
+          : `https://${location}`
+        : null
+    return [
+      { label: 'Editar', icon: <Pencil size={15} />, onSelect: open },
+      ...(url
+        ? [
+            {
+              label: 'Abrir link',
+              icon: <ExternalLink size={15} />,
+              onSelect: () => void window.open(url, '_blank', 'noopener,noreferrer'),
+            },
+          ]
+        : []),
+      'separator',
+      { label: 'Excluir', icon: <Trash2 size={15} />, danger: true, onSelect: () => deleteAppointment(appointment) },
+    ]
   }
 
   /** Opções de um cronograma: menu da bolinha dele (sidebar) e do ⋯ na lista do celular. */
@@ -1324,20 +1359,15 @@ export default function App() {
   const editPresence = usePresence(editSchedule)
   const shareSchedule = data.schedules.find((a) => a.id === shareScheduleId) ?? null
   const sharePresence = usePresence(shareSchedule)
-  // Sem nenhum cronograma, ela abre pelo "Criar cronograma" da landing (e o Cancelar volta para a landing).
   const newSchedulePresence = usePresence(newScheduleOpen)
   /**
-   * Sem nenhum cronograma (primeiro acesso, ou todos excluídos): a landing page no lugar do app. Os atalhos continuam
-   * valendo (o Ctrl+Z desfaz a exclusão do último cronograma). Em `/` (a página inicial), ela aparece sempre; com
-   * cronogramas, ganha "Abrir o app".
-   */
-  const hasSchedules = data.schedules.length > 0
-  /**
+   * A landing page aparece em `/` (a página inicial), com "Abrir o app" (vai para a agenda). Sem nenhum cronograma
+   * (primeiro acesso, ou todos excluídos), o app abre na agenda, com o aviso para criar um.
    * Sem login (com o Firebase configurado), o app não abre: só a landing, em `/`, com "Entrar" (e "Criar cronograma",
    * que entra antes). Sem o Firebase configurado (ex.: desenvolvimento sem `.env.local`), o app usa o localStorage.
    */
-  const showLanding = signedOut || (loaded && (!hasSchedules || route === 'index'))
-  /** Entra com o Google e, entrando, vai para `to` (sem cronogramas na conta, a landing volta sozinha). */
+  const showLanding = signedOut || route === 'index'
+  /** Entra com o Google e, entrando, vai para `to`. */
   const signInAndGo = (to: '/agenda' | '/schedules/new') =>
     void signInWithGoogle()
       .then((signedIn) => {
@@ -1346,10 +1376,10 @@ export default function App() {
       .catch(() => notify('Não foi possível entrar. Tente de novo.'))
 
   /**
-   * URLs que não abrem uma tela por si: `/schedules` no desktop, para a grade; um cronograma que não existe (excluído), para outro (celular: a lista); endereço desconhecido, ou
-   * qualquer tela sem cronogramas (fora o "Novo cronograma"), para `/` (a landing). Sempre no lugar da entrada atual.
+   * URLs que não abrem uma tela por si: `/schedules` no desktop, para a grade; um cronograma que não existe (excluído),
+   * para outro (celular: a lista); no desktop sem nenhum cronograma, as duas vão para a agenda; endereço desconhecido,
+   * para `/` (a landing). Sempre no lugar da entrada atual.
    */
-  const firstScheduleId = data.schedules[0]?.id
   const routeScheduleExists = data.schedules.some((a) => a.id === routeScheduleId)
   useEffect(() => {
     // Sem login, qualquer tela do app volta para a landing.
@@ -1360,18 +1390,20 @@ export default function App() {
     if (!loaded) return
     const toSchedule = (id: string) =>
       void navigate({ to: '/schedules/$scheduleId', params: { scheduleId: id }, replace: true })
-    if (!firstScheduleId) {
-      if (route !== 'index' && route !== 'new') void navigate({ to: '/', replace: true })
-    } else if (route === 'unknown') void navigate({ to: '/', replace: true })
+    if (route === 'unknown') void navigate({ to: '/', replace: true })
     // No desktop, Configurações é o modal (sobre a agenda): `/settings` vira `/agenda?settings=account`.
     else if (route === 'settings' && !mobile)
       void navigate({ to: '/agenda', search: { settings: settingsSection ?? 'account' }, replace: true })
-    else if (route === 'schedules' && !mobile && scheduleId) toSchedule(scheduleId)
-    else if (route === 'schedule' && !routeScheduleExists) {
+    // Desktop sem nenhum cronograma: a lista e a grade dão lugar à agenda (no celular, a lista tem o "Novo cronograma").
+    else if (route === 'schedules' && !mobile) {
+      if (scheduleId) toSchedule(scheduleId)
+      else void navigate({ to: '/agenda', replace: true })
+    } else if (route === 'schedule' && !routeScheduleExists) {
       if (mobile) void navigate({ to: '/schedules', replace: true })
       else if (scheduleId) toSchedule(scheduleId)
+      else void navigate({ to: '/agenda', replace: true })
     }
-  }, [signedOut, loaded, route, mobile, firstScheduleId, routeScheduleExists, scheduleId, settingsSection, navigate])
+  }, [signedOut, loaded, route, mobile, routeScheduleExists, scheduleId, settingsSection, navigate])
 
   if (loadError) {
     // Não conseguiu ler os dados da conta (ex.: primeiro acesso sem internet): tentar de novo ou sair da conta.
@@ -1404,7 +1436,7 @@ export default function App() {
           <Landing
             onCreate={signedOut ? () => signInAndGo('/schedules/new') : openNewSchedule}
             themeMenu={<ThemeMenu value={theme} onChange={setTheme} />}
-            onOpenApp={!signedOut && hasSchedules ? () => void navigate({ to: '/agenda' }) : undefined}
+            onOpenApp={!signedOut ? () => void navigate({ to: '/agenda' }) : undefined}
             onSignIn={signedOut ? () => signInAndGo('/agenda') : undefined}
           />
         </div>
@@ -1471,7 +1503,14 @@ export default function App() {
                 {agendaShown ? (
                   <AgendaPage
                     data={data}
-                    activeSlotKey={slotDialog?.slot ? slotKey(slotDialog.slot) : null}
+                    // A linha fica destacada com o popover ou com o menu do botão direito aberto.
+                    activeSlotKey={
+                      slotDialog?.slot ? slotKey(slotDialog.slot) : slotMenu?.open ? slotKey(slotMenu.slot) : null
+                    }
+                    onSlotContextMenu={(slot, x, y) => {
+                      setSlotDialog(null)
+                      setSlotMenu({ slot, x, y, open: true })
+                    }}
                     onNewAppointment={() =>
                       // De novo no botão com o popover do avulso aberto: fecha.
                       setSlotDialog((open) => (open && !open.slot ? null : { key: createId(), slot: null }))
@@ -1486,6 +1525,7 @@ export default function App() {
                       )
                     }
                     headerStart={mobile ? mobileLogo : undefined}
+                    onCreateSchedule={openNewSchedule}
                   />
                 ) : (
                   <SchedulePage
@@ -1563,6 +1603,16 @@ export default function App() {
           heading={menuTargets.length > 1 ? `${menuTargets.length} atividades` : undefined}
           items={activityMenuItems}
           anchor={{ getBoundingClientRect: () => new DOMRect(activityMenu.x, activityMenu.y, 0, 0) }}
+        />
+      )}
+
+      {/* Menu de opções de um horário da agenda (botão direito), aberto no ponto do clique. */}
+      {slotMenu && (
+        <ActionMenu
+          open={slotMenu.open}
+          onOpenChange={(open) => !open && setSlotMenu((m) => m && { ...m, open: false })}
+          items={slotMenuItems(slotMenu.slot)}
+          anchor={{ getBoundingClientRect: () => new DOMRect(slotMenu.x, slotMenu.y, 0, 0) }}
         />
       )}
 

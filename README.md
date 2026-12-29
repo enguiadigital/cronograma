@@ -5,13 +5,13 @@ com a própria grade (dias e período), e **categorias** compartilhadas por todo
 30 minutos (por padrão de segunda a sábado, das 08:00 às 21:00; configurável por cronograma), com criação,
 movimentação e redimensionamento de atividades por clique e arraste.
 
-**Landing page:** é a página inicial (`/`); sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app mostra só ela. É uma landing page
+**Landing page:** é a página inicial (`/`), com "Abrir o app" (vai para a agenda). É uma landing page
 (`src/pages/landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
 agendados; clicando numa bolinha, a grade de um dos três cronogramas de exemplo, com o painel "Mais detalhes"; o logo volta à agenda —, recursos (cronograma, agenda,
 agendamentos, filtros, categorias, cenários, resumo…), uma seção sobre os cenários (texto e uma prévia da aba Cenários em que clicar num
 cenário faz dele o principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre a tela de novo
-cronograma (Cancelar volta para a landing); com o primeiro cronograma criado, aparece o app. O Ctrl+Z continua
-valendo na landing (desfaz a exclusão do último cronograma).
+cronograma (Cancelar volta para onde estava). Sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app abre
+na agenda, com o aviso "Nenhum cronograma ainda" e o botão **Novo cronograma**.
 
 **Stack:** React 19 + TypeScript + Vite, Tailwind CSS v4, Base UI (`@base-ui/react`: Combobox, Dialog, Menu, Popover, Tooltip), Motion (animação ao reordenar as
 categorias), TanStack Router (rotas), Vitest. O arraste usa pointer events
@@ -36,8 +36,8 @@ npm run preview    # serve o build de produção
 npm run lint       # oxlint
 ```
 
-No primeiro acesso não há nenhum cronograma nem categoria: o app abre a tela "Novo cronograma" (nome e grade), que
-fica aberta até um ser criado (as categorias são criadas depois, no campo Categoria da atividade).
+No primeiro acesso não há nenhum cronograma nem categoria: o app abre na agenda, com o botão **Novo cronograma** (nome
+e grade); as categorias são criadas depois, no campo Categoria da atividade.
 Para recomeçar do zero, limpe o localStorage do site.
 Os dados ficam na chave `cronograma:data`.
 
@@ -48,7 +48,7 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 
 | URL | Tela |
 | --- | --- |
-| `/` | Landing (página inicial), sempre; com cronogramas, o header ganha "Abrir o app" (vai para a agenda) e os atalhos de teclado ficam desligados |
+| `/` | Landing (página inicial), sempre; o header tem "Abrir o app" (vai para a agenda) e os atalhos de teclado ficam desligados |
 | `/agenda` | Agenda |
 | `/schedules` | Lista de cronogramas (celular); no desktop, vai para o cronograma aberto |
 | `/schedules/new` | Tela "Novo cronograma" (fechar volta para onde estava) |
@@ -58,8 +58,8 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | `/settings` | Celular: a página Configurações; desktop: vai para `/agenda?settings=account` (o modal) |
 | `?settings=account` ou `?settings=categories` | Em qualquer tela: o modal Configurações aberto nessa seção, por cima dela. Abrir cria uma entrada no histórico (o "voltar" fecha); trocar de seção, não; fechar tira o parâmetro. Valor desconhecido é ignorado |
 
-Endereço desconhecido (inclusive o antigo `/landing`) volta para `/`; sem cronogramas, qualquer tela (fora o "Novo
-cronograma") também; cronograma que não existe (excluído) leva a outro (no celular, à lista). Em
+Endereço desconhecido (inclusive o antigo `/landing`) volta para `/`; cronograma que não existe (excluído) leva a outro
+(no celular, à lista); no desktop sem nenhum cronograma, `/schedules` e `/schedules/:id` vão para a agenda. Em
 produção o app fica em `/cronograma/` (`basepath` do router = `base` do Vite). Como o GitHub Pages não tem fallback de
 SPA, o build copia o `index.html` para `404.html`: um link direto (ex.: `/cronograma/schedules/<id>`) abre o app na rota certa.
 
@@ -173,7 +173,9 @@ algo muda). O logo fica à esquerda do título de cada aba.
   numa data tem no máximo um agendamento; o horário agendado mostra o título, a descrição e o local (📍) ou o link (🎥) — sem
   local nem link, "Presencial" ou "Online" — sem a categoria —, e o cabeçalho do dia conta os agendados ("2 horários · 1 agendado"; no celular, "1/2"). No celular, cada linha junta a bolinha do cronograma com o
   horário e, embaixo dele, o nome do cronograma. Clique num horário
-  agendado para editar ou excluir (lixeira no cabeçalho do popover). Tudo entra no desfazer.
+  agendado para editar ou excluir (lixeira no cabeçalho do popover). No computador, o botão direito num horário abre as
+  opções dele: livre, **Agendar**; agendado, **Editar**, **Abrir link** (online, com o link preenchido) e **Excluir**.
+  Tudo entra no desfazer.
   **Mudanças no cronograma não afetam o que já foi agendado:** o agendamento guarda uma cópia do horário (data, início,
   fim, cronograma e categoria, com nome e cor). Mover, esticar ou excluir a atividade, trocar a categoria dela ou excluir
   a categoria ou o cronograma não muda nem apaga o agendamento (se o cronograma ou a categoria ainda existem, aparecem os

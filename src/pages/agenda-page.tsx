@@ -19,6 +19,7 @@ import {
 } from '../lib/agenda'
 import { addDays, formatDateLong, todayISO } from '../lib/dates'
 import { cn, initials } from '../lib/misc'
+import { lastPointerWasTouch } from '../lib/pointer'
 import { formatRange } from '../lib/time'
 import { useMediaQuery } from '../hooks/use-media-query'
 import type { AppData, Category, Schedule } from '../types'
@@ -33,6 +34,8 @@ type Props = {
   activeSlotKey: string | null
   /** Clique num horário: agendar (livre) ou abrir o agendamento dele. */
   onOpenSlot: (slot: DatedSlot) => void
+  /** Botão direito num horário: o menu de opções dele, no ponto (x, y) da tela. */
+  onSlotContextMenu?: (slot: DatedSlot, x: number, y: number) => void
   /** Botão "Novo agendamento" (à direita do header): agendamento avulso, fora dos horários do cronograma. */
   onNewAppointment: () => void
   /** O formulário do agendamento avulso novo está aberto (o botão fica marcado). */
@@ -50,6 +53,8 @@ type Props = {
   readOnly?: boolean
   /** Sem o header "Agenda" (o link compartilhado tem o próprio, em cima da agenda e da grade). */
   hideHeader?: boolean
+  /** Sem nenhum cronograma: o botão "Novo cronograma" do aviso. */
+  onCreateSchedule?: () => void
 }
 
 const PERIOD_OPTIONS: { value: Exclude<AgendaPeriod, 'custom'>; label: string; range: (today: string) => DateRange }[] =
@@ -80,6 +85,7 @@ export function AgendaPage({
   data,
   activeSlotKey,
   onOpenSlot,
+  onSlotContextMenu,
   onNewAppointment,
   newAppointmentOpen,
   headerStart,
@@ -87,6 +93,7 @@ export function AgendaPage({
   onManageCategories,
   readOnly = false,
   hideHeader = false,
+  onCreateSchedule,
 }: Props) {
   const today = todayISO()
   // Período, datas escolhidas e filtros ficam salvos (voltam como estavam).
@@ -155,7 +162,7 @@ export function AgendaPage({
           )}
         >
           {data.schedules.length === 0 ? (
-            <EmptyState />
+            <EmptyState onCreate={onCreateSchedule} />
           ) : (
             <AgendaDays
               data={data}
@@ -165,6 +172,7 @@ export function AgendaPage({
               onFilterChange={setFilter}
               activeSlotKey={activeSlotKey}
               onOpenSlot={onOpenSlot}
+              onSlotContextMenu={onSlotContextMenu}
               onSaveBookable={onSaveBookable}
               onManageCategories={onManageCategories}
               readOnly={readOnly}
@@ -176,7 +184,7 @@ export function AgendaPage({
   )
 }
 
-function EmptyState() {
+function EmptyState({ onCreate }: { onCreate?: () => void }) {
   return (
     <div className="grid flex-1 place-items-center p-10 text-center">
       <div className="max-w-sm">
@@ -187,6 +195,11 @@ function EmptyState() {
         <p className="mt-1 text-sm text-(--theme-text-500)">
           A agenda mostra, dia a dia, os horários das atividades dos cronogramas. Crie um cronograma para começar.
         </p>
+        {onCreate && (
+          <button type="button" onClick={onCreate} className="btn btn-primary mt-5">
+            <Plus size={16} /> Novo cronograma
+          </button>
+        )}
       </div>
     </div>
   )
@@ -201,6 +214,7 @@ function AgendaDays({
   onFilterChange,
   activeSlotKey,
   onOpenSlot,
+  onSlotContextMenu,
   onSaveBookable,
   onManageCategories,
   readOnly,
@@ -212,6 +226,7 @@ function AgendaDays({
   activeSlotKey: string | null
   onFilterChange: (filter: AgendaFilter) => void
   onOpenSlot: (slot: DatedSlot) => void
+  onSlotContextMenu?: (slot: DatedSlot, x: number, y: number) => void
   onSaveBookable: (categoryIds: string[]) => void
   onManageCategories: () => void
   readOnly: boolean
@@ -389,6 +404,12 @@ function AgendaDays({
                             data-slot-row={slotKey(slot)}
                             aria-expanded={active}
                             onClick={() => onOpenSlot(slot)}
+                            // Botão direito: o menu de opções do horário (no celular, segurar o dedo não abre).
+                            onContextMenu={(e) => {
+                              if (!onSlotContextMenu || lastPointerWasTouch()) return
+                              e.preventDefault()
+                              onSlotContextMenu(slot, e.clientX, e.clientY)
+                            }}
                             aria-label={
                               appointment
                                 ? [time, slot.scheduleName].filter(Boolean).join(', ') + `: ${appointment.title}`

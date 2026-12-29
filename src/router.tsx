@@ -5,7 +5,7 @@ import { Root } from './root'
  * Rotas do app (TanStack Router). O App é o layout raiz (fora o link público, ver `Root`) e escolhe a tela pela rota ativa (ver `useAppRoute`); as
  * rotas filhas só dão a URL e os parâmetros — não têm componente próprio.
  *
- * - `/`: a landing (página inicial), sempre; com cronogramas, ganha "Abrir o app" (vai para a agenda).
+ * - `/`: a landing (página inicial), sempre, com "Abrir o app" (vai para a agenda).
  * - `/agenda`: a agenda.
  * - `/schedules`: a lista de cronogramas (celular; no desktop, vai para o cronograma aberto).
  * - `/schedules/new`: a tela "Novo cronograma".

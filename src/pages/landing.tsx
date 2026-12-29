@@ -30,7 +30,7 @@ import { DAYS, STEP, formatDuration, formatMinutes, formatRange } from '../lib/t
 import { firebaseEnabled } from '../data/firebase'
 
 /**
- * Landing page: aparece no lugar do app enquanto não há nenhum cronograma. "Criar cronograma" abre a tela de novo
+ * Landing page: a página inicial (`/`), e a única tela sem login. "Criar cronograma" abre a tela de novo
  * cronograma. Usa as mesmas cores, fontes e botões do app
  * (index.css), inclusive o tema escolhido lá.
  */
@@ -46,7 +46,7 @@ export function Landing({
   onSignIn,
 }: Props & {
   themeMenu: ReactNode
-  /** Já há cronogramas: "Abrir o app", no header, vai para a agenda. */
+  /** Com login (ou sem o Firebase): "Abrir o app", no header, vai para a agenda. */
   onOpenApp?: () => void
   /** Sem login (com o Firebase configurado): "Entrar", no header, entra com o Google (e abre os dados da conta). */
   onSignIn?: () => void
@@ -90,8 +90,8 @@ function Brand() {
 }
 
 /**
- * Header: logo à esquerda e, à direita, o botão "Tema" (o mesmo menu de temas do app), "Entrar" (sem login) e, com
- * cronogramas, "Abrir o app".
+ * Header: logo à esquerda e, à direita, o botão "Tema" (o mesmo menu de temas do app) e "Entrar" (sem login) ou
+ * "Abrir o app".
  */
 function Nav({
   themeMenu,
