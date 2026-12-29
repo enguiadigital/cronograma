@@ -149,7 +149,7 @@ export function Modal({
           className={cn(
             'theme-neutral fixed inset-0 z-50 m-auto flex max-h-[calc(100dvh-2rem)] flex-col rounded-2xl bg-white shadow-xl outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 print:hidden',
             size === 'lg' ? 'w-[min(42rem,calc(100vw-2rem))]' : 'w-[min(28rem,calc(100vw-2rem))]',
-            fixedHeight ? 'h-[min(40rem,calc(100dvh-2rem))]' : 'h-fit',
+            fixedHeight ? 'h-[min(36rem,calc(100dvh-2rem))]' : 'h-fit',
             hideHeader && 'overflow-hidden',
           )}
         >

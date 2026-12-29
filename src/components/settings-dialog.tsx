@@ -36,7 +36,7 @@ type Props = {
  * celular, a aba "Configurações" do rodapé é uma página, ver MobileSettings), com uma barra lateral para trocar de seção (no celular, abas no topo):
  * - **Categorias:** "Nova categoria" e a lista para renomear, trocar a cor, reordenar e excluir, num rascunho:
  *   "Salvar" aplica tudo de uma vez (um passo de desfazer); "Cancelar", Esc ou fechar descartam.
- * - **Conta** (a primeira): a conta do Google (com o Firebase configurado: foto, nome, e-mail e "Sair") e o tema
+ * - **Conta** (a primeira): a conta do Google (com o Firebase configurado: "Sair da conta") e o tema
  *   do app, aplicado na hora.
  */
 export function SettingsDialog({
@@ -108,11 +108,11 @@ export function SettingsDialog({
 }
 
 /** Título da seção, à esquerda do × do modal (que flutua no canto). Na página (celular), sem o espaço do ×. */
-function SectionHeader({ title, description, page }: { title: string; description: string; page?: boolean }) {
+function SectionHeader({ title, description, page }: { title: string; description?: string; page?: boolean }) {
   return (
     <div className={cn('shrink-0', page ? 'px-4 pt-4 pb-3' : 'px-6 pt-5 pr-14 pb-4')}>
       <h3 className="text-base font-semibold text-(--theme-text-900)">{title}</h3>
-      <p className="mt-0.5 text-sm text-(--theme-text-500)">{description}</p>
+      {description && <p className="mt-0.5 text-sm text-(--theme-text-500)">{description}</p>}
     </div>
   )
 }
@@ -238,7 +238,7 @@ export function CategoriesSection({
 
 /**
  * Conta, a primeira seção: a conta do Google (com o Firebase configurado) e, embaixo, o tema do app.
- * - Conta: com login, foto, nome e e-mail, e "Sair"; sem login, o que muda ao entrar e "Entrar com o Google".
+ * - Conta: com login, o botão "Sair da conta"; sem login, o que muda ao entrar e "Entrar com o Google".
  * - Tema: "Padrão" e as cores do Tailwind, aplicado na hora.
  * `page`: na página do celular (sem rolagem própria; quem rola é a página).
  */
@@ -269,44 +269,19 @@ export function AccountSection({
     <>
       <SectionHeader
         title="Conta"
-        description={
-          firebaseEnabled ? 'A sua conta do Google e a cor do app.' : 'A cor do app, para todos os cronogramas.'
-        }
+        description={firebaseEnabled ? 'A sua conta do Google e a cor do app.' : undefined}
         page={page}
       />
       <div className={page ? 'px-4 pb-4' : 'min-h-0 flex-1 overflow-y-auto px-6 pb-6'}>
         {!firebaseEnabled ? null : auth.status === 'signed-in' ? (
-          <div className="flex items-center gap-3 rounded-xl p-3 ring-1 ring-slate-200">
-            {auth.user.photoURL ? (
-              <img
-                src={auth.user.photoURL}
-                alt=""
-                referrerPolicy="no-referrer"
-                className="size-10 shrink-0 rounded-full bg-slate-100"
-              />
-            ) : (
-              <span
-                aria-hidden
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-semibold text-(--theme-text-600)"
-              >
-                {(auth.user.name ?? auth.user.email ?? '?').slice(0, 1).toUpperCase()}
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-(--theme-text-900)">
-                {auth.user.name ?? 'Conta do Google'}
-              </p>
-              {auth.user.email && <p className="truncate text-sm text-(--theme-text-500)">{auth.user.email}</p>}
-            </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run(signOutOfGoogle, 'Não foi possível sair da conta.')}
-              className="btn btn-secondary btn-sm shrink-0"
-            >
-              <LogOut size={14} /> Sair
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(signOutOfGoogle, 'Não foi possível sair da conta.')}
+            className="btn btn-secondary btn-sm"
+          >
+            <LogOut size={14} /> Sair da conta
+          </button>
         ) : (
           <div>
             <ul className="space-y-1.5 text-sm text-(--theme-text-600)">
@@ -330,10 +305,9 @@ export function AccountSection({
         )}
         {firebaseEnabled ? (
           <section aria-labelledby="settings-theme-title" className="mt-6">
-            <h4 id="settings-theme-title" className="text-sm font-semibold text-(--theme-text-900)">
+            <h4 id="settings-theme-title" className="mb-3 text-sm font-semibold text-(--theme-text-900)">
               Tema
             </h4>
-            <p className="mt-0.5 mb-3 text-sm text-(--theme-text-500)">A cor do app, para todos os cronogramas.</p>
             <ThemeOptions value={theme} onChange={onThemeChange} />
           </section>
         ) : (
