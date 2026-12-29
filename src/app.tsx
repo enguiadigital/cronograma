@@ -6,12 +6,17 @@ import {
   Plus,
   Printer,
   Scissors,
+  Share2,
   SquareDashedMousePointer,
   Trash2,
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { TooltipButton } from './components/tooltip'
 import { ActionMenu } from './components/action-menu'
+import { ShareDialog } from './components/share-dialog'
+import { publishShare, unpublishShare } from './data/shares'
+import { useSharePublisher } from './hooks/use-share-publisher'
+import { buildSharedSchedule } from './lib/share'
 import { useConfirm } from './hooks/use-confirm'
 import type { MenuEntry } from './components/action-menu'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -35,6 +40,7 @@ import { AgendaPage } from './pages/agenda-page'
 import { SchedulePage } from './pages/schedule-page'
 import { ScheduleSidebar } from './components/schedule-sidebar'
 import { ThemeMenu } from './components/theme-menu'
+import { LoadingScreen } from './components/loading-screen'
 import { Logo } from './components/logo'
 import { loadSelectedScheduleId, loadTheme, saveSelectedScheduleId, saveTheme } from './data/schedule-repository'
 import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts'
@@ -103,6 +109,8 @@ export default function App() {
   /** Sem login (com o Firebase configurado): o app não abre, só a landing (ver `showLanding`). */
   const signedOut = auth.status === 'signed-out'
   const { data, loaded, error: loadError, retry: retryLoad, apply, undo, redo } = useScheduleStore(repository)
+  // Cronogramas compartilhados por link: a cópia pública acompanha os dados.
+  useSharePublisher(data, auth.status === 'signed-in' ? auth.user.uid : null, loaded)
   /** Tela pedida pela URL (TanStack Router, ver `src/router.tsx`). */
   const { route, scheduleId: routeScheduleId, scenarioId: routeScenarioId, settingsSection } = useAppRoute()
   const navigate = useNavigate()
@@ -153,6 +161,8 @@ export default function App() {
   const newScheduleOpen = route === 'new'
   /** Cronograma sendo editado (modal "Editar": nome e grade). */
   const [editScheduleId, setEditScheduleId] = useState<string | null>(null)
+  /** Modal "Compartilhar" aberto: de qual cronograma. */
+  const [shareScheduleId, setShareScheduleId] = useState<string | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   /**
    * Opção do menu do cronograma que leva o foco para outro lugar ("Editar": o modal; "Excluir":
@@ -975,6 +985,19 @@ export default function App() {
         },
       },
       { label: 'Duplicar', icon: <Copy size={15} />, onSelect: () => duplicateSchedule(target) },
+      // Link público, só de leitura (precisa da conta: a cópia pública fica no Firestore).
+      ...(auth.status === 'signed-in'
+        ? [
+            {
+              label: 'Compartilhar',
+              icon: <Share2 size={15} />,
+              onSelect: () => {
+                keepFocusFromMenuRef.current = true // o foco vai para o modal
+                setShareScheduleId(target.id)
+              },
+            },
+          ]
+        : []),
       {
         label: 'Imprimir',
         icon: <Printer size={15} />,
@@ -1196,7 +1219,11 @@ export default function App() {
   // Em campos de texto/seleção as teclas mantêm o comportamento normal (ver useKeyboardShortcuts).
   useKeyboardShortcuts({
     enabled:
-      editScheduleId === null && !newScheduleOpen && !slotDialog && !(route === 'index' && data.schedules.length > 0),
+      editScheduleId === null &&
+      shareScheduleId === null &&
+      !newScheduleOpen &&
+      !slotDialog &&
+      !(route === 'index' && data.schedules.length > 0),
     onUndo: undo,
     onRedo: redo,
     onDelete: () => {
@@ -1295,6 +1322,8 @@ export default function App() {
   // (se o cronograma deixar de existir com o modal aberto, ele fecha)
   const editSchedule = data.schedules.find((a) => a.id === editScheduleId) ?? null
   const editPresence = usePresence(editSchedule)
+  const shareSchedule = data.schedules.find((a) => a.id === shareScheduleId) ?? null
+  const sharePresence = usePresence(shareSchedule)
   // Sem nenhum cronograma, ela abre pelo "Criar cronograma" da landing (e o Cancelar volta para a landing).
   const newSchedulePresence = usePresence(newScheduleOpen)
   /**
@@ -1365,7 +1394,7 @@ export default function App() {
   }
 
   if (!loaded && !signedOut) {
-    return <div className="grid min-h-dvh place-items-center text-(--theme-text-500)">Carregando…</div>
+    return <LoadingScreen />
   }
 
   return (
@@ -1664,6 +1693,35 @@ export default function App() {
               )
             setEditScheduleId(null)
             notify('Cronograma salvo.')
+          }}
+        />
+      )}
+
+      {sharePresence.shown && (
+        <ShareDialog
+          key={sharePresence.shown.id}
+          open={sharePresence.open}
+          onClosed={sharePresence.onClosed}
+          scheduleName={sharePresence.shown.name}
+          // (o atual, não o da animação de saída: criar ou parar muda o modal na hora)
+          shareId={shareSchedule?.shareId}
+          onClose={() => setShareScheduleId(null)}
+          onShare={async () => {
+            if (!shareSchedule || auth.status !== 'signed-in') return
+            // Publica a cópia antes de guardar o link: quem abrir o link logo em seguida já a encontra.
+            const shareId = createId()
+            const withShare = ops.setScheduleShare(data, shareSchedule.id, shareId)
+            const shared = buildSharedSchedule(withShare, shareSchedule.id, auth.user.uid)
+            if (!shared) return
+            await publishShare(shareId, shared)
+            apply((d) => ops.setScheduleShare(d, shareSchedule.id, shareId))
+            notify('Link criado.')
+          }}
+          onStop={async () => {
+            if (!shareSchedule?.shareId) return
+            await unpublishShare(shareSchedule.shareId)
+            apply((d) => ops.setScheduleShare(d, shareSchedule.id, undefined))
+            notify('O link deixou de funcionar.')
           }}
         />
       )}

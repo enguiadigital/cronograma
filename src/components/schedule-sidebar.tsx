@@ -7,6 +7,7 @@ import { cn, initials } from '../lib/misc'
 import type { Schedule } from '../types'
 import { ActionMenu } from './action-menu'
 import { Logo } from './logo'
+import { ShareBadge } from './share-badge'
 import type { MenuEntry } from './action-menu'
 import { TooltipButton, TooltipProvider } from './tooltip'
 
@@ -132,7 +133,7 @@ export function ScheduleSidebar({
                   <TooltipButton
                     render={<Menu.Trigger />}
                     content={schedule.name}
-                    aria-label={schedule.name}
+                    aria-label={schedule.shareId ? `${schedule.name} (compartilhado por link)` : schedule.name}
                     aria-current={active ? 'page' : undefined}
                     tooltipDisabled={menuOpen}
                     // Se o menu já estava aberto ao apertar: o clique fecha (o Menu pode fechá-lo sozinho antes do
@@ -155,7 +156,7 @@ export function ScheduleSidebar({
                     className={cn(
                       // Bolinhas: fundo branco, aro cinza (hover/foco na cor do ícone) e, no
                       // cronograma aberto, aro na cor do ícone.
-                      'group grid size-8 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong) transition outline-none hover:ring-(--theme-icon)/60 focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
+                      'group relative grid size-8 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong) transition outline-none hover:ring-(--theme-icon)/60 focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
                       active &&
                         'text-(--theme-text-900) ring-2 ring-(--theme-icon) ring-offset-2 ring-offset-(--theme-bg) hover:ring-(--theme-icon)',
                     )}
@@ -178,6 +179,8 @@ export function ScheduleSidebar({
                         )}
                       />
                     </span>
+                    {/* Compartilhado por link: a bolinha pequena com o ícone de link. */}
+                    {schedule.shareId && <ShareBadge />}
                   </TooltipButton>
                 </ActionMenu>
               </Reorder.Item>

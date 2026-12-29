@@ -31,6 +31,7 @@ export function parseAppData(raw: unknown): AppData {
         name: a.name,
         grid: parseGrid(a.grid),
         ...parseScenarios(a.id, a.scenarios ?? a.versions, a.mainScenarioId ?? a.mainVersionId),
+        ...(nonEmptyString(a.shareId) ? { shareId: a.shareId } : {}),
       }
     } catch (error) {
       throw new Error(`Cronograma "${a.name}": ${(error as Error).message}`)

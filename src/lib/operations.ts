@@ -341,3 +341,15 @@ export function swapPlacements(a: Placement, b: Placement): [Placement, Placemen
   }
   return first === a ? [movedFirst, movedSecond] : [movedSecond, movedFirst]
 }
+
+/** Liga (com o id da cópia pública) ou desliga (`undefined`) o compartilhamento por link de um cronograma. */
+export function setScheduleShare(data: AppData, scheduleId: string, shareId: string | undefined): AppData {
+  return {
+    ...data,
+    schedules: data.schedules.map((s) => {
+      if (s.id !== scheduleId) return s
+      const { shareId: _old, ...rest } = s
+      return shareId ? { ...rest, shareId } : rest
+    }),
+  }
+}

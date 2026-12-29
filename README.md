@@ -53,6 +53,8 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | `/schedules` | Lista de cronogramas (celular); no desktop, vai para o cronograma aberto |
 | `/schedules/new` | Tela "Novo cronograma" (fechar volta para onde estava) |
 | `/schedules/:id` | Grade do cronograma; `?scenario=<id>` abre um cenário que não é o principal (trocar de cenário não cria entrada no histórico; links antigos com `?version=` continuam abrindo) |
+| `/s/:shareId` | Cronograma compartilhado por link: os agendamentos (a agenda), só para ver e sem login (fora do app) |
+| `/s/:shareId/schedule` | A grade do cronograma compartilhado (cenário principal), só para ver |
 | `/settings` | Celular: a página Configurações; desktop: vai para `/agenda?settings=account` (o modal) |
 | `?settings=account` ou `?settings=categories` | Em qualquer tela: o modal Configurações aberto nessa seção, por cima dela. Abrir cria uma entrada no histórico (o "voltar" fecha); trocar de seção, não; fechar tira o parâmetro. Valor desconhecido é ignorado |
 
@@ -102,7 +104,7 @@ no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cro
 sombra bem sutil, sem bordas), sem linhas separando a barra
 lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
 cronograma e, à direita, o botão **Mais detalhes** (ícone de informação; liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
-No topo da barra lateral fica o logo, que abre a **agenda**; no fim dela, a **engrenagem**, que abre o modal **Configurações**: uma barra lateral com **Conta** (a primeira: a conta do Google, com **Sair**, e embaixo o **Tema**, a cor do app, aplicada na hora) e **Categorias** (a lista das categorias, com Salvar e Cancelar).
+No topo da barra lateral fica o logo, que abre a **agenda**; no fim dela, a **engrenagem**, que abre o modal **Configurações**: uma barra lateral com **Conta** (a primeira: a conta do Google, só com o botão **Sair da conta**, e embaixo o **Tema**, a cor do app, aplicada na hora) e **Categorias** (a lista das categorias, com Salvar e Cancelar).
 No celular, a página principal é a **agenda**, e uma barra de abas embaixo da tela (largura toda, ícone e nome) troca entre **Agenda**,
 **Cronogramas** (a lista; tocar num cronograma abre a página dele, sem a barra, com ‹ para voltar) e **Configurações** (uma
 página no lugar do modal do desktop: Conta (com o tema) e Categorias em abas no topo; em Categorias, Salvar e Cancelar aparecem quando
@@ -278,11 +280,13 @@ src/
 │   ├── color.ts                # contraste automático (texto preto ou branco)
 │   ├── palette.ts              # cores das categorias (tons 300) e temas do app (famílias do Tailwind)
 │   ├── sync.ts                 # AppData ↔ documentos do Firestore: o que gravar/apagar ao salvar, remontar ao ler
+│   ├── share.ts                # cópia pública de um cronograma compartilhado: montar, ler (validar) e o link
 │   └── *.test.ts
 ├── data/
 │   ├── schedule-repository.ts  # camada de acesso a dados (localStorage) e preferências de interface
 │   ├── firestore-repository.ts # repositório no Firestore (por usuário), com gravação adiada e só do que mudou
 │   ├── firebase.ts             # configuração (variáveis VITE_FIREBASE_*) e início do Firebase, carregado sob demanda
+│   ├── shares.ts               # cópias públicas no Firestore (shares/{id}): publicar, apagar e ler
 │   ├── defaults.ts             # dados iniciais (vazios) e dados de exemplo (testes)
 │   └── schedule-repository.test.ts
 ├── hooks/
@@ -291,6 +295,7 @@ src/
 │   ├── use-schedule-store.ts   # estado + histórico de desfazer/refazer + persistência
 │   ├── use-auth.ts             # login do Google: estado da conta, entrar e sair
 │   ├── use-data-repository.ts  # onde ficam os dados: Firestore com login, localStorage sem
+│   ├── use-share-publisher.ts  # mantém as cópias públicas iguais aos dados (e apaga as encerradas)
 │   ├── use-grid-drag.ts        # criar / mover / redimensionar com pointer events
 │   ├── use-keyboard-shortcuts.ts
 │   └── use-appointment-form.tsx  # o formulário de agendamento (campos, salvar), usado pelo popover e pelo painel
@@ -308,6 +313,7 @@ src/
 │   ├── schedule-edit-dialog.tsx  # modal "Editar" de um cronograma: nome e grade (menu do cronograma → Editar)
 │   ├── categories-editor.tsx   # lista de categorias do modal: editar, cor, reordenar (Motion), excluir; campo "Nova categoria"
 │   ├── settings-dialog.tsx     # modal "Configurações" (engrenagem): barra lateral com Conta (e o tema) e Categorias
+│   ├── share-dialog.tsx        # modal "Compartilhar" (menu do cronograma): criar link, copiar, parar
 │   ├── grid-settings-editor.tsx  # campos da grade: dias da semana e período
 │   ├── schedule-sidebar.tsx    # barra lateral de ícones: agenda, bolinhas dos cronogramas e + novo
 │   ├── page-header.tsx         # header das páginas (agenda; no celular, também Cronogramas e Configurações): título no meio, logo à esquerda, ação à direita
@@ -335,7 +341,9 @@ src/
 │   ├── mobile-home.tsx         # celular: aba "Cronogramas" (lista dos cronogramas)
 │   ├── mobile-settings.tsx     # celular: página Configurações (Conta e Categorias em abas)
 │   ├── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
-│   └── schedule-page.tsx       # tela do cronograma: nome, "Mais detalhes" (painel ou drawer), a grade e as abas dos cenários
+│   ├── schedule-page.tsx       # tela do cronograma: nome, "Mais detalhes" (painel ou drawer), a grade e as abas dos cenários
+│   └── shared-schedule-page.tsx  # página pública do link (/s/{id} e /s/{id}/schedule): a agenda e a grade, só para ver
+├── root.tsx                    # raiz das rotas: o link público (/s/{id}) ou o app
 ├── router.tsx                  # rotas (TanStack Router)
 └── app.tsx
 ```
@@ -376,6 +384,24 @@ navegador. O SDK do Firebase é carregado sob demanda: sem configuração, ele n
 - **Limitação atual:** não há atualização em tempo real; alterações feitas em outro dispositivo (ou aba) aparecem ao
   recarregar. Se duas abas mudarem o mesmo item, vale a última gravação.
 
+### Compartilhar por link
+
+No menu do cronograma (bolinha da barra lateral; no celular, o ⋯ da lista), **Compartilhar** abre um modal: **Criar
+link** publica uma cópia só de leitura do cronograma e mostra o link (`/s/{id}`), com **Copiar link** e **Parar de
+compartilhar**. Qualquer pessoa com o link vê, sem login, a mesma agenda e a mesma grade do app, ocupando a tela toda:
+o link abre os agendamentos do cronograma (a agenda, com os horários livres, os filtros de período e categoria e as
+abas Todos/Livres/Agendados) e `/s/{id}/schedule` mostra a grade (o cenário principal). No header, o logo e o nome do
+cronograma à esquerda e, à direita, os links **Agenda** e **Cronograma** (no celular, só os ícones); sem barra lateral
+nem abas embaixo. Ninguém edita pelo link: a grade não reage a cliques nem arrastes e os horários da agenda não abrem
+nada.
+
+- A cópia fica em `shares/{id}` (o id é aleatório, impossível de adivinhar), no mesmo formato dos dados da conta, mas
+  só com o cronograma (cenário principal), as atividades dele, as categorias que ele usa e os agendamentos dele; o
+  resto da conta continua fechado. O app do dono a atualiza um segundo depois de cada mudança.
+- **Parar de compartilhar**, excluir o cronograma ou desfazer (Ctrl+Z) a criação do link apagam a cópia: o link passa
+  a mostrar "Link indisponível". Refazer publica de novo, com o mesmo link. Duplicar não compartilha a cópia.
+- Precisa de login (a cópia é gravada no Firestore): sem o Firebase configurado, a opção não aparece.
+
 Organização no Firestore (um documento por item, com o `id` dele; cronogramas e categorias guardam a posição em
 `order`):
 
@@ -385,6 +411,7 @@ users/{uid}                        # criado no primeiro login
 ├── categories/{categoryId}
 ├── activities/{activityId}
 └── appointments/{appointmentId}
+shares/{shareId}                   # cópia pública de um cronograma compartilhado (qualquer um lê pelo id; só o dono grava)
 ```
 
 ### Configurar
@@ -394,7 +421,8 @@ users/{uid}                        # criado no primeiro login
 2. **Authentication › Sign-in method:** ative o **Google**. Em **Authentication › Settings › Authorized domains**,
    adicione o domínio do deploy (ex.: `enguiadigital.github.io`; `localhost` já vem).
 3. **Firestore Database:** crie o banco e, em **Rules**, cole o conteúdo de [`firestore.rules`](firestore.rules)
-   (cada usuário só lê e grava `users/{uid}`) e publique.
+   (cada usuário só lê e grava `users/{uid}`; as cópias públicas em `shares/` qualquer um lê pelo id e só o dono
+   grava) e publique. Ao mudar o arquivo, publique de novo.
 4. **Desenvolvimento:** copie [`.env.example`](.env.example) para `.env.local` e preencha.
 5. **Deploy:** no GitHub, em **Settings › Secrets and variables › Actions › Variables**, crie
    `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` e `VITE_FIREBASE_APP_ID`

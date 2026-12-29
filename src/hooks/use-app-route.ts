@@ -2,7 +2,8 @@ import { useParams, useRouterState, useSearch } from '@tanstack/react-router'
 import { SETTINGS_SECTIONS } from '../components/settings-sections'
 
 /** Tela pedida pela URL (ver `src/router.tsx`); `unknown`: endereço que não existe. */
-export type AppRoute = 'index' | 'agenda' | 'schedules' | 'new' | 'schedule' | 'settings' | 'unknown'
+export type AppRoute =
+  'index' | 'agenda' | 'schedules' | 'new' | 'schedule' | 'settings' | 'share' | 'share-schedule' | 'unknown'
 
 const ROUTES: Record<string, AppRoute> = {
   '/': 'index',
@@ -11,6 +12,8 @@ const ROUTES: Record<string, AppRoute> = {
   '/schedules/new': 'new',
   '/schedules/$scheduleId': 'schedule',
   '/settings': 'settings',
+  '/s/$shareId/': 'share',
+  '/s/$shareId/schedule': 'share-schedule',
 }
 
 /**

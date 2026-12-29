@@ -1,11 +1,25 @@
 rules_version = '2';
 
-// Cada usuário lê e grava só os próprios dados: users/{uid} e tudo embaixo dele
-// (schedules, categories, activities, appointments). Todo o resto é negado.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Cada usuário lê e grava só os próprios dados: users/{uid} e tudo embaixo dele
+    // (schedules, categories, activities, appointments).
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Cronogramas compartilhados por link: a cópia pública, só de leitura.
+    // Qualquer pessoa abre um link pelo id (get), mas ninguém lista os compartilhados (sem list).
+    // Só o dono (ownerUid) cria, atualiza ou apaga a cópia.
+    match /shares/{shareId} {
+      allow get: if true;
+      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null && (resource == null || resource.data.ownerUid == request.auth.uid);
+    }
+
+    // Todo o resto é negado.
   }
 }

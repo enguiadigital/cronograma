@@ -9,6 +9,7 @@ import {
   agendaDays,
   bookableUnset,
   filterSlots,
+  parseAgendaPrefs,
   isBookable,
   isFiltering,
   monthOf,
@@ -42,6 +43,13 @@ type Props = {
   onSaveBookable: (categoryIds: string[]) => void
   /** Abre Configurações › Categorias (sem nenhuma categoria, a agenda pede para criar). */
   onManageCategories: () => void
+  /**
+   * Só para ver (link compartilhado): sem o "Novo agendamento", sem as telas de configurar as categorias e sem o filtro
+   * de cronograma (é um só); os horários não são clicáveis e o período e os filtros não ficam salvos.
+   */
+  readOnly?: boolean
+  /** Sem o header "Agenda" (o link compartilhado tem o próprio, em cima da agenda e da grade). */
+  hideHeader?: boolean
 }
 
 const PERIOD_OPTIONS: { value: Exclude<AgendaPeriod, 'custom'>; label: string; range: (today: string) => DateRange }[] =
@@ -77,17 +85,19 @@ export function AgendaPage({
   headerStart,
   onSaveBookable,
   onManageCategories,
+  readOnly = false,
+  hideHeader = false,
 }: Props) {
   const today = todayISO()
   // Período, datas escolhidas e filtros ficam salvos (voltam como estavam).
-  const [saved] = useState(loadAgendaPrefs)
+  const [saved] = useState(() => (readOnly ? parseAgendaPrefs(null) : loadAgendaPrefs()))
   const [period, setPeriod] = useState<AgendaPeriod>(saved.period)
   const [customRange, setCustomRange] = useState<DateRange>(() => saved.customRange ?? weekOf(today))
   const range = period === 'custom' ? customRange : PERIOD_OPTIONS.find((o) => o.value === period)!.range(today)
   const [filter, setFilter] = useState<AgendaFilter>(saved.filter)
   useEffect(() => {
-    saveAgendaPrefs({ period, customRange: period === 'custom' ? customRange : null, filter })
-  }, [period, customRange, filter])
+    if (!readOnly) saveAgendaPrefs({ period, customRange: period === 'custom' ? customRange : null, filter })
+  }, [period, customRange, filter, readOnly])
 
   // Datas escolhidas: se forem as de hoje ou as da semana, marca essa opção.
   const pickRange = (r: DateRange) => {
@@ -113,23 +123,27 @@ export function AgendaPage({
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Header: no meio, "Agenda" (no celular, à esquerda o logo). */}
       {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão). */}
-      <PageHeader
-        title="Agenda"
-        start={headerStart}
-        end={
-          <TooltipButton
-            data-new-appointment
-            onClick={onNewAppointment}
-            content="Novo agendamento"
-            side="bottom"
-            aria-label="Novo agendamento"
-            aria-expanded={newAppointmentOpen}
-            className={cn('btn-icon -mr-1', newAppointmentOpen && 'bg-white text-(--theme-icon)')}
-          >
-            <Plus size={20} />
-          </TooltipButton>
-        }
-      />
+      {!hideHeader && (
+        <PageHeader
+          title="Agenda"
+          start={headerStart}
+          end={
+            !readOnly && (
+              <TooltipButton
+                data-new-appointment
+                onClick={onNewAppointment}
+                content="Novo agendamento"
+                side="bottom"
+                aria-label="Novo agendamento"
+                aria-expanded={newAppointmentOpen}
+                className={cn('btn-icon -mr-1', newAppointmentOpen && 'bg-white text-(--theme-icon)')}
+              >
+                <Plus size={20} />
+              </TooltipButton>
+            )
+          }
+        />
+      )}
 
       {/* A lista dos dias. */}
       <div className="flex min-h-0 flex-1 gap-3">
@@ -153,6 +167,7 @@ export function AgendaPage({
               onOpenSlot={onOpenSlot}
               onSaveBookable={onSaveBookable}
               onManageCategories={onManageCategories}
+              readOnly={readOnly}
             />
           )}
         </div>
@@ -188,6 +203,7 @@ function AgendaDays({
   onOpenSlot,
   onSaveBookable,
   onManageCategories,
+  readOnly,
 }: {
   data: AppData
   range: DateRange
@@ -198,6 +214,7 @@ function AgendaDays({
   onOpenSlot: (slot: DatedSlot) => void
   onSaveBookable: (categoryIds: string[]) => void
   onManageCategories: () => void
+  readOnly: boolean
 }) {
   const today = todayISO()
   // Só as categorias que aceitam agendamentos entram no filtro.
@@ -215,8 +232,9 @@ function AgendaDays({
 
   // Primeira vez: antes de tudo, quais categorias aceitam agendamentos (ocupa a área toda, sem filtros nem horários).
   // Sem nenhuma categoria, pede para criar (depois de criadas, vem a pergunta).
-  if (data.categories.length === 0) return <NoCategories onCreate={onManageCategories} />
-  if (bookableUnset(data.categories))
+  // (Só para ver: nada disso; a agenda aparece como está.)
+  if (!readOnly && data.categories.length === 0) return <NoCategories onCreate={onManageCategories} />
+  if (!readOnly && bookableUnset(data.categories))
     return <BookableSetup categories={data.categories} onSave={onSaveBookable} onManage={onManageCategories} />
 
   return (
@@ -224,7 +242,7 @@ function AgendaDays({
       {/* Barra (fixa): período, cronograma e categoria (nenhum marcado = todos). Livres/agendados ficam no rodapé. */}
       <AgendaFilters
         leading={dateControls}
-        schedules={data.schedules}
+        schedules={readOnly ? [] : data.schedules}
         categories={bookable}
         filter={active}
         onChange={onFilterChange}
@@ -281,90 +299,68 @@ function AgendaDays({
                       ? appointment.location?.replace(/^https?:\/\//, '') ||
                         (appointment.mode === 'online' ? 'Online' : 'Presencial')
                       : undefined
-                    return (
-                      <li key={slotKey(slot)}>
-                        {/* O horário inteiro é um botão: livre, agenda; agendado, abre o agendamento. */}
-                        <button
-                          type="button"
-                          data-slot-row={slotKey(slot)}
-                          aria-expanded={active}
-                          onClick={() => onOpenSlot(slot)}
-                          aria-label={
-                            appointment
-                              ? [time, slot.scheduleName].filter(Boolean).join(', ') + `: ${appointment.title}`
-                              : `Agendar ${time} com ${slot.scheduleName} (${slot.categoryName})`
-                          }
-                          className={cn(
-                            'group flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-inset',
-                            // Com o popover de agendamento aberto, a linha fica destacada.
-                            active ? 'bg-slate-100' : 'hover:bg-slate-50 focus-visible:bg-slate-50',
-                          )}
-                        >
-                          {/* Computador: o horário numa coluna e, ao lado, o cronograma (bolinha e nome). */}
-                          <span className="w-24 shrink-0 text-(--theme-text-700) tabular-nums max-sm:hidden">
-                            {time}
-                          </span>
-                          {/* Celular: a bolinha do cronograma e, ao lado, o horário com o nome embaixo. */}
-                          {/* (Agendamento avulso sem cronograma: sem bolinha (o espaço fica) nem nome.) */}
-                          <span className="flex w-32 shrink-0 items-center gap-2 text-(--theme-text-700) sm:w-36">
-                            {slot.scheduleName ? (
-                              <span
-                                aria-hidden
-                                className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold ring-1 ring-(--theme-border-strong)"
-                              >
-                                {initials(slot.scheduleName)}
-                              </span>
-                            ) : (
-                              <span aria-hidden className="size-7 shrink-0 sm:hidden" />
-                            )}
-                            <span className="min-w-0">
-                              <span className="block tabular-nums sm:hidden">{time}</span>
-                              {slot.scheduleName && (
-                                <span className="block truncate max-sm:text-(--theme-text-500)">
-                                  {slot.scheduleName}
-                                </span>
-                              )}
-                            </span>
-                          </span>
-                          {/* Cor da categoria (avulso sem categoria: cinza). */}
-                          <span
-                            aria-hidden
-                            className="min-h-9 w-1 shrink-0 self-stretch rounded-full bg-(--theme-border-strong)"
-                            style={slot.categoryColor ? { backgroundColor: slot.categoryColor } : undefined}
-                          />
-                          {appointment ? (
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-medium text-(--theme-text-900)">
-                                {appointment.title}
-                              </span>
-                              {appointment.description && (
-                                // A descrição inteira, com as quebras de linha que foram digitadas.
-                                <span className="block break-words whitespace-pre-line text-(--theme-text-600)">
-                                  {appointment.description}
-                                </span>
-                              )}
-                              {/* Local (ou Online, com o link). Agendado, a categoria não aparece. */}
-                              {place && (
-                                <span className="flex min-w-0 items-center gap-1.5 text-(--theme-text-500)">
-                                  {appointment.mode === 'presencial' && <MapPin size={16} className="shrink-0" />}
-                                  {appointment.mode === 'online' && <Video size={16} className="shrink-0" />}
-                                  <span className="truncate">{place}</span>
-                                </span>
-                              )}
+                    const row = (
+                      <>
+                        {/* Computador: o horário numa coluna e, ao lado, o cronograma (bolinha e nome). */}
+                        <span className="w-24 shrink-0 text-(--theme-text-700) tabular-nums max-sm:hidden">{time}</span>
+                        {/* Celular: a bolinha do cronograma e, ao lado, o horário com o nome embaixo. */}
+                        {/* (Agendamento avulso sem cronograma: sem bolinha (o espaço fica) nem nome.) */}
+                        <span className="flex w-32 shrink-0 items-center gap-2 text-(--theme-text-700) sm:w-36">
+                          {slot.scheduleName ? (
+                            <span
+                              aria-hidden
+                              className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold ring-1 ring-(--theme-border-strong)"
+                            >
+                              {initials(slot.scheduleName)}
                             </span>
                           ) : (
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-(--theme-text-500)">
-                                Livre <span className="text-(--theme-text-400)">· {slot.categoryName}</span>
-                              </span>
-                              {slot.activityDescription && (
-                                <span className="block truncate text-(--theme-text-400)">
-                                  {slot.activityDescription}
-                                </span>
-                              )}
-                            </span>
+                            <span aria-hidden className="size-7 shrink-0 sm:hidden" />
                           )}
-                          {/* Livre: "Agendar" (no celular, só o +; no computador, o texto aparece no hover). */}
+                          <span className="min-w-0">
+                            <span className="block tabular-nums sm:hidden">{time}</span>
+                            {slot.scheduleName && (
+                              <span className="block truncate max-sm:text-(--theme-text-500)">{slot.scheduleName}</span>
+                            )}
+                          </span>
+                        </span>
+                        {/* Cor da categoria (avulso sem categoria: cinza). */}
+                        <span
+                          aria-hidden
+                          className="min-h-9 w-1 shrink-0 self-stretch rounded-full bg-(--theme-border-strong)"
+                          style={slot.categoryColor ? { backgroundColor: slot.categoryColor } : undefined}
+                        />
+                        {appointment ? (
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-(--theme-text-900)">
+                              {appointment.title}
+                            </span>
+                            {appointment.description && (
+                              // A descrição inteira, com as quebras de linha que foram digitadas.
+                              <span className="block break-words whitespace-pre-line text-(--theme-text-600)">
+                                {appointment.description}
+                              </span>
+                            )}
+                            {/* Local (ou Online, com o link). Agendado, a categoria não aparece. */}
+                            {place && (
+                              <span className="flex min-w-0 items-center gap-1.5 text-(--theme-text-500)">
+                                {appointment.mode === 'presencial' && <MapPin size={16} className="shrink-0" />}
+                                {appointment.mode === 'online' && <Video size={16} className="shrink-0" />}
+                                <span className="truncate">{place}</span>
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-(--theme-text-500)">
+                              Livre <span className="text-(--theme-text-400)">· {slot.categoryName}</span>
+                            </span>
+                            {slot.activityDescription && (
+                              <span className="block truncate text-(--theme-text-400)">{slot.activityDescription}</span>
+                            )}
+                          </span>
+                        )}
+                        {/* Livre: "Agendar" (no celular, só o +; no computador, o texto aparece no hover). */}
+                        {!readOnly && (
                           <span
                             aria-hidden
                             className="flex w-7 shrink-0 items-center justify-end text-(--theme-text-400) group-hover:text-(--theme-accent) sm:w-20"
@@ -378,7 +374,36 @@ function AgendaDays({
                               </>
                             )}
                           </span>
-                        </button>
+                        )}
+                      </>
+                    )
+                    return (
+                      <li key={slotKey(slot)}>
+                        {/* O horário inteiro é um botão: livre, agenda; agendado, abre o agendamento. */}
+                        {readOnly ? (
+                          // Só para ver: a linha não é clicável.
+                          <div className={rowClass}>{row}</div>
+                        ) : (
+                          <button
+                            type="button"
+                            data-slot-row={slotKey(slot)}
+                            aria-expanded={active}
+                            onClick={() => onOpenSlot(slot)}
+                            aria-label={
+                              appointment
+                                ? [time, slot.scheduleName].filter(Boolean).join(', ') + `: ${appointment.title}`
+                                : `Agendar ${time} com ${slot.scheduleName} (${slot.categoryName})`
+                            }
+                            className={cn(
+                              rowClass,
+                              'cursor-pointer',
+                              // Com o popover de agendamento aberto, a linha fica destacada.
+                              active ? 'bg-slate-100' : 'hover:bg-slate-50 focus-visible:bg-slate-50',
+                            )}
+                          >
+                            {row}
+                          </button>
+                        )}
                       </li>
                     )
                   })}
@@ -394,6 +419,10 @@ function AgendaDays({
     </>
   )
 }
+
+/** Linha de um horário na lista (botão; só para ver, um div). */
+const rowClass =
+  'group flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-inset'
 
 const chipClass = (active: boolean) =>
   cn(
@@ -474,24 +503,26 @@ function AgendaFilters({
     >
       {leading}
       {/* Tudo à esquerda, no mesmo formato: cronograma e categoria. */}
-      <FilterButton
-        label="Cronograma"
-        pluralLabel="Cronogramas"
-        options={schedules.map((s) => ({
-          id: s.id,
-          name: s.name,
-          mark: (
-            <span
-              aria-hidden
-              className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-semibold text-(--theme-text-600)"
-            >
-              {initials(s.name)}
-            </span>
-          ),
-        }))}
-        selected={filter.scheduleIds}
-        onChange={(scheduleIds) => onChange({ ...filter, scheduleIds })}
-      />
+      {schedules.length > 0 && (
+        <FilterButton
+          label="Cronograma"
+          pluralLabel="Cronogramas"
+          options={schedules.map((s) => ({
+            id: s.id,
+            name: s.name,
+            mark: (
+              <span
+                aria-hidden
+                className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-semibold text-(--theme-text-600)"
+              >
+                {initials(s.name)}
+              </span>
+            ),
+          }))}
+          selected={filter.scheduleIds}
+          onChange={(scheduleIds) => onChange({ ...filter, scheduleIds })}
+        />
+      )}
       {categories.length > 0 && (
         <FilterButton
           label="Categoria"

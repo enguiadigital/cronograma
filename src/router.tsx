@@ -1,8 +1,8 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
-import App from './app'
+import { Root } from './root'
 
 /**
- * Rotas do app (TanStack Router). O App é o layout raiz e escolhe a tela pela rota ativa (ver `useAppRoute`); as
+ * Rotas do app (TanStack Router). O App é o layout raiz (fora o link público, ver `Root`) e escolhe a tela pela rota ativa (ver `useAppRoute`); as
  * rotas filhas só dão a URL e os parâmetros — não têm componente próprio.
  *
  * - `/`: a landing (página inicial), sempre; com cronogramas, ganha "Abrir o app" (vai para a agenda).
@@ -12,12 +12,14 @@ import App from './app'
  * - `/schedules/$scheduleId`: a grade do cronograma; `?scenario=` abre um cenário que não é o principal.
  * - `/settings`: no celular, a página Configurações; no desktop, vai para a agenda com o modal aberto.
  * - `?settings=account|categories` (em qualquer tela): o modal Configurações aberto nessa seção.
+ * - `/s/$shareId`: os agendamentos (a agenda) de um cronograma compartilhado por link, só para ver e sem login (a
+ *   página dele, fora do app); `/s/$shareId/schedule`: a grade dele.
  */
 /** Seções do modal Configurações que podem vir na URL (`?settings=`). */
 const SETTINGS_PARAM = ['account', 'categories'] as const
 
 const rootRoute = createRootRoute({
-  component: App,
+  component: Root,
   // `?settings=account|categories`, em qualquer tela: o modal Configurações aberto nessa seção, por cima dela.
   validateSearch: (search: Record<string, unknown>): { settings?: (typeof SETTINGS_PARAM)[number] } => {
     const section = SETTINGS_PARAM.find((s) => s === search.settings)
@@ -40,12 +42,16 @@ const scheduleRoute = createRoute({
 })
 const schedulesIndexRoute = createRoute({ getParentRoute: () => schedulesRoute, path: '/' })
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'settings' })
+const shareRoute = createRoute({ getParentRoute: () => rootRoute, path: 's/$shareId' })
+const shareIndexRoute = createRoute({ getParentRoute: () => shareRoute, path: '/' })
+const shareScheduleRoute = createRoute({ getParentRoute: () => shareRoute, path: 'schedule' })
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
   agendaRoute,
   schedulesRoute.addChildren([schedulesIndexRoute, newScheduleRoute, scheduleRoute]),
   settingsRoute,
+  shareRoute.addChildren([shareIndexRoute, shareScheduleRoute]),
 ])
 
 export const router = createRouter({

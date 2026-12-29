@@ -80,6 +80,8 @@ export type ScheduleGridProps = {
   roundedBottom?: boolean
   /** Embaixo da grade, dentro do card e fora da rolagem (as abas dos cenários). */
   footer?: ReactNode
+  /** Só para ver (link compartilhado): a grade não reage a cliques nem arrastes (as abas dos dias no celular sim). */
+  readOnly?: boolean
 }
 
 export type CellLocator = (clientX: number, clientY: number) => { day: DayIndex; startMinutes: number } | null
@@ -125,6 +127,7 @@ export function ScheduleGrid({
   footer,
   onSwap,
   onMarqueeSelect,
+  readOnly = false,
 }: ScheduleGridProps) {
   const { days, startMinutes } = grid
   const rows = rowCount(grid)
@@ -312,6 +315,7 @@ export function ScheduleGrid({
         >
           <div
             ref={contentRef}
+            inert={readOnly}
             // Ctrl/⌘ ou Shift + arrastar começando no cabeçalho dos dias ou na coluna dos horários também
             // faz a seleção por área (colunas e atividades tratam o próprio toque antes e não chegam aqui).
             onPointerDown={(e) => {

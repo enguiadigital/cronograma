@@ -12,6 +12,11 @@ export type Schedule = {
   scenarios: Scenario[]
   /** Cenário usado na agenda. */
   mainScenarioId: string
+  /**
+   * Compartilhado por link: id da cópia pública só de leitura (`shares/{shareId}` no Firestore, aberta em `/s/{shareId}`).
+   * Sem o campo, não está compartilhado.
+   */
+  shareId?: string
 }
 
 /** Cenário de um cronograma (as atividades dele apontam para ele por `scenarioId`). */

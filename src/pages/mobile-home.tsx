@@ -4,6 +4,7 @@ import { Reorder, useDragControls } from 'motion/react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn, initials } from '../lib/misc'
+import { ShareBadge } from '../components/share-badge'
 import { formatDuration } from '../lib/time'
 import type { Activity, Schedule } from '../types'
 import { ActionMenu } from '../components/action-menu'
@@ -111,11 +112,13 @@ export function MobileHome({
                     <span
                       aria-hidden
                       className={cn(
-                        'grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)',
+                        'relative grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)',
                         schedule.id === selectedId && 'ring-2 ring-(--theme-accent)',
                       )}
                     >
                       {initials(schedule.name)}
+                      {/* Compartilhado por link: a bolinha pequena com o ícone de link. */}
+                      {schedule.shareId && <ShareBadge ringClass="ring-white" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-(--theme-text-900)">
@@ -182,9 +185,10 @@ function OrganizeRow({ schedule }: { schedule: Schedule }) {
     >
       <span
         aria-hidden
-        className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)"
+        className="relative grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)"
       >
         {initials(schedule.name)}
+        {schedule.shareId && <ShareBadge ringClass="ring-white" />}
       </span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-(--theme-text-900)">{schedule.name}</span>
       <span
