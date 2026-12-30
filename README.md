@@ -51,7 +51,7 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | --- | --- |
 | `/` | Landing (página inicial), sempre; o header tem "Abrir o app" (vai para a agenda) e os atalhos de teclado ficam desligados |
 | `/agenda` | Agenda |
-| `/schedules` | Lista de cronogramas (celular); no desktop, vai para o cronograma aberto |
+| `/schedules` | "Profissionais": a lista (com o ⋯ de cada um, o ícone de organizar — setas; ✓ conclui — e "Novo profissional"), no celular e no desktop |
 | `/schedules/new` | Tela "Novo cronograma" (fechar volta para onde estava) |
 | `/schedules/:id` | Grade do cronograma; `?scenario=<id>` abre um cenário que não é o principal (trocar de cenário não cria entrada no histórico; links antigos com `?version=` continuam abrindo) |
 | `/s/:shareId` | Cronograma compartilhado por link: os agendamentos (a agenda), só para ver e sem login (fora do app) |
@@ -60,7 +60,7 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | `?settings=account` ou `?settings=categories` | Em qualquer tela: o modal Configurações aberto nessa seção, por cima dela. Abrir cria uma entrada no histórico (o "voltar" fecha); trocar de seção, não; fechar tira o parâmetro. Valor desconhecido é ignorado |
 
 Endereço desconhecido (inclusive o antigo `/landing`) volta para `/`; cronograma que não existe (excluído) leva a outro
-(no celular, à lista); no desktop sem nenhum cronograma, `/schedules` e `/schedules/:id` vão para a agenda. Em
+(no celular, à lista); no desktop sem nenhum, `/schedules/:id` vai para a lista. Em
 produção o app fica em `/cronograma/` (`basepath` do router = `base` do Vite). Como o GitHub Pages não tem fallback de
 SPA, o build copia o `index.html` para `404.html`: um link direto (ex.: `/cronograma/schedules/<id>`) abre o app na rota certa.
 
@@ -99,7 +99,7 @@ proporcional na grade),
 e não ficam sobrepostas no mesmo dia do mesmo cronograma (ver Conflitos acima; atividades que só se encostam, como
 08:00–09:00 e 09:00–10:00, são permitidas).
 
-**Layout:** à esquerda, uma barra lateral só com ícones: uma bolinha por cronograma (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
+**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda), os ícones **Agenda** e **Profissionais** (abre a lista dos profissionais, a mesma do celular; a seção aberta fica marcada, com fundo branco — Profissionais também na grade de um deles), um divisor e uma bolinha por profissional (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
 direito em qualquer uma, para abrir o menu de ações dele: Editar, Duplicar, Imprimir e Excluir;
 no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cronograma novo. Arrastar uma bolinha muda a ordem. A grade fica num card ao lado da barra lateral, com 12px de espaço na direita e embaixo (cantos arredondados,
 sombra bem sutil, sem bordas), sem linhas separando a barra
@@ -357,7 +357,7 @@ src/
 ├── pages/                      # as telas (as rotas ficam em router.tsx; app.tsx escolhe qual mostrar)
 │   ├── agenda-page.tsx         # tela da agenda: header com + e Filtros, o painel dos filtros e os horários (lista ou grade)
 │   ├── landing.tsx             # landing page (hero, prévia interativa do app, cenários…)
-│   ├── mobile-home.tsx         # celular: aba "Cronogramas" (lista dos cronogramas)
+│   ├── schedules-page.tsx      # "Profissionais": a lista (aba no celular, ícone da barra lateral no desktop)
 │   ├── mobile-settings.tsx     # celular: página Configurações (Conta e Categorias em abas)
 │   ├── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
 │   ├── schedule-page.tsx       # tela do cronograma: nome, "Mais detalhes" (painel ou drawer), a grade e as abas dos cenários

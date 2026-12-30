@@ -26,7 +26,7 @@ import { ActivityPopover } from './components/activity-popover'
 import { BulkEditPopover } from './components/bulk-edit-popover'
 import type { BulkEditChanges } from './components/bulk-edit-popover'
 import type { ActivityFormValues } from './components/activity-popover'
-import { MobileHome } from './pages/mobile-home'
+import { SchedulesPage } from './pages/schedules-page'
 import { MobileTabBar } from './components/mobile-tab-bar'
 import { MobileSettings } from './pages/mobile-settings'
 import { Landing } from './pages/landing'
@@ -217,6 +217,8 @@ export default function App() {
   const mobileView = screen === 'schedules' ? 'home' : screen
   /** Agenda aberta (no desktop, `/settings` abre o modal sobre a agenda). */
   const agendaShown = screen === 'agenda' || (!mobile && screen === 'settings')
+  /** Grade de um cronograma aberta (fora dela, copiar, colar, setas e Delete não fazem nada). */
+  const gridShown = screen === 'schedule'
 
   /** Modal do agendamento: o horário clicado (com o agendamento dele, se já houver). */
   // Popover de agendamento: de um horário da agenda (`slot`) ou avulso novo (`slot: null`).
@@ -766,7 +768,7 @@ export default function App() {
     void navigate({ to: '/schedules/$scheduleId', params: { scheduleId: id }, replace })
   }
   /** Volta da página do cronograma (celular) para a lista: pelo histórico, se o app veio de lá. */
-  const backToMobileHome = () => {
+  const backToSchedules = () => {
     if (canGoBack) router.history.back()
     else void navigate({ to: '/schedules', replace: true })
   }
@@ -843,7 +845,7 @@ export default function App() {
     notify('Profissional excluído.')
     // Celular: excluído o cronograma aberto, volta para a lista.
     // (no desktop, a rota do excluído leva a outro cronograma: ver o efeito das rotas)
-    if (mobile && screen === 'schedule' && schedule.id === scheduleId) backToMobileHome()
+    if (mobile && screen === 'schedule' && schedule.id === scheduleId) backToSchedules()
   }
 
   /* ---------- Cenários ---------- */
@@ -1262,7 +1264,7 @@ export default function App() {
     onUndo: undo,
     onRedo: redo,
     onDelete: () => {
-      if (agendaShown) return
+      if (!gridShown) return
       if (editor?.mode === 'create') {
         setEditor(null) // descarta a atividade que estava sendo criada
         return
@@ -1273,11 +1275,11 @@ export default function App() {
     onEscape: () => {
       if (!editor) selectOnly([])
     },
-    // Na agenda não há grade: copiar, recortar, colar e as setas não fazem nada.
-    onCopy: () => !agendaShown && copyActivities(),
-    onCut: () => !agendaShown && cutActivities(),
-    onPaste: () => !agendaShown && pasteActivities(),
-    onArrow: (direction, extend) => !agendaShown && navigateActivities(direction, extend),
+    // Sem a grade (agenda, lista dos profissionais): copiar, recortar, colar e as setas não fazem nada.
+    onCopy: () => gridShown && copyActivities(),
+    onCut: () => gridShown && cutActivities(),
+    onPaste: () => gridShown && pasteActivities(),
+    onArrow: (direction, extend) => gridShown && navigateActivities(direction, extend),
   })
 
   /* ---------- Menu de contexto da atividade ---------- */
@@ -1394,16 +1396,26 @@ export default function App() {
     // No desktop, Configurações é o modal (sobre a agenda): `/settings` vira `/agenda?settings=account`.
     else if (route === 'settings' && !mobile)
       void navigate({ to: '/agenda', search: { settings: settingsSection ?? 'account' }, replace: true })
-    // Desktop sem nenhum cronograma: a lista e a grade dão lugar à agenda (no celular, a lista tem o "Novo cronograma").
-    else if (route === 'schedules' && !mobile) {
-      if (scheduleId) toSchedule(scheduleId)
-      else void navigate({ to: '/agenda', replace: true })
-    } else if (route === 'schedule' && !routeScheduleExists) {
-      if (mobile) void navigate({ to: '/schedules', replace: true })
-      else if (scheduleId) toSchedule(scheduleId)
-      else void navigate({ to: '/agenda', replace: true })
+    // Profissional que não existe (excluído): no celular, a lista; no desktop, o aberto por último (sem nenhum, a lista).
+    else if (route === 'schedule' && !routeScheduleExists) {
+      if (!mobile && scheduleId) toSchedule(scheduleId)
+      else void navigate({ to: '/schedules', replace: true })
     }
   }, [signedOut, loaded, route, mobile, routeScheduleExists, scheduleId, settingsSection, navigate])
+
+  /** "Profissionais" (`/schedules`): a lista; no celular, uma das abas; no desktop, ao lado da barra lateral. */
+  const schedulesPage = (
+    <SchedulesPage
+      schedules={data.schedules}
+      activities={ops.mainActivities(data)}
+      selectedId={scheduleId}
+      onOpen={openSchedule}
+      onCreate={openNewSchedule}
+      scheduleActions={scheduleActions}
+      onReorder={reorderSchedules}
+      headerStart={mobile ? mobileLogo : undefined}
+    />
+  )
 
   if (loadError) {
     // Não conseguiu ler os dados da conta (ex.: primeiro acesso sem internet): tentar de novo ou sair da conta.
@@ -1452,26 +1464,15 @@ export default function App() {
               headerStart={mobileLogo}
             />
           ) : mobile && mobileView === 'home' ? (
-            <MobileHome
-              schedules={data.schedules}
-              activities={ops.mainActivities(data)}
-              selectedId={scheduleId}
-              onOpen={(id) => {
-                openSchedule(id)
-              }}
-              onCreate={openNewSchedule}
-              scheduleActions={scheduleActions}
-              onReorder={reorderSchedules}
-              headerStart={mobileLogo}
-            />
+            schedulesPage
           ) : (
             <>
-              {/* No celular a barra lateral dá lugar à página inicial (MobileHome). */}
+              {/* No celular a barra lateral dá lugar às abas embaixo. */}
               {!mobile && (
                 <ScheduleSidebar
                   schedules={data.schedules}
-                  // Na agenda nenhuma bolinha fica marcada; clicar numa volta para a grade dela.
-                  selectedId={agendaShown ? null : scheduleId}
+                  // Na agenda e na lista nenhuma bolinha fica marcada; clicar numa abre a grade dela.
+                  selectedId={gridShown ? scheduleId : null}
                   onSelect={(id) => {
                     openSchedule(id)
                   }}
@@ -1492,8 +1493,9 @@ export default function App() {
                       <Settings size={18} />
                     </TooltipButton>
                   }
-                  agendaActive={agendaShown}
+                  section={agendaShown ? 'agenda' : 'schedules'}
                   onOpenAgenda={openAgenda}
+                  onOpenSchedules={() => void navigate({ to: '/schedules' })}
                 />
               )}
               {/*
@@ -1527,6 +1529,8 @@ export default function App() {
                     headerStart={mobile ? mobileLogo : undefined}
                     onCreateSchedule={openNewSchedule}
                   />
+                ) : screen === 'schedules' ? (
+                  schedulesPage
                 ) : (
                   <SchedulePage
                     schedule={schedule}
@@ -1534,7 +1538,7 @@ export default function App() {
                     categories={data.categories}
                     detailsActivities={schedule ? data.activities.filter((a) => a.scheduleId === schedule.id) : []}
                     mobile={mobile}
-                    onBack={backToMobileHome}
+                    onBack={backToSchedules}
                     onCreateSchedule={openNewSchedule}
                     scenarioActions={{
                       onOpen: openScenario,

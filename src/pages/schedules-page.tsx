@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
-import { GripVertical, MoreHorizontal, Plus } from 'lucide-react'
+import { ArrowUpDown, Check, GripVertical, MoreHorizontal, Plus } from 'lucide-react'
 import { Reorder, useDragControls } from 'motion/react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -26,15 +26,15 @@ type Props = {
   scheduleActions: (schedule: Schedule) => MenuEntry[]
   /** Nova ordem dos cronogramas (ids), ao concluir a organização. */
   onReorder: (ids: string[]) => void
-  /** Logo do app, no canto superior esquerdo, antes do título. */
-  headerStart: ReactNode
+  /** Logo do app, no canto superior esquerdo, antes do título (celular). */
+  headerStart?: ReactNode
 }
 
 /**
- * Aba "Cronogramas" no celular (no lugar da barra lateral): a lista dos cronogramas. Tocar num cronograma abre a página
- * dele (com um botão para voltar para cá).
+ * "Profissionais" (`/schedules`): a lista dos profissionais. No celular é uma das abas; no desktop, o ícone da barra
+ * lateral. Tocar num profissional abre o cronograma dele (no celular, com um botão para voltar para cá).
  */
-export function MobileHome({
+export function SchedulesPage({
   schedules,
   activities,
   selectedId,
@@ -71,18 +71,22 @@ export function MobileHome({
         start={headerStart}
         end={
           schedules.length > 1 && (
-            <button
-              type="button"
+            // Organizar (setas) muda a ordem; enquanto organiza, o ✓ conclui (com o fundo branco, como um botão ativo).
+            <TooltipButton
               onClick={() => (organizing ? finishOrganizing() : setOrder(schedules))}
-              className="-mr-1 rounded-lg px-2 py-1.5 text-sm font-medium text-(--theme-accent) outline-none active:bg-white focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
+              content={organizing ? 'Concluir' : 'Organizar'}
+              side="bottom"
+              aria-label={organizing ? 'Concluir' : 'Organizar'}
+              className={cn('btn-icon -mr-1', organizing && 'bg-white text-(--theme-icon)')}
             >
-              {organizing ? 'Concluir' : 'Organizar'}
-            </button>
+              {organizing ? <Check size={20} /> : <ArrowUpDown size={18} />}
+            </TooltipButton>
           )
         }
       />
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <main className="flex flex-col gap-3 px-3 pb-6">
+      {/* O card branco ocupa a altura toda, como o da agenda e o da grade; só a lista rola dentro dele. */}
+      <div className={cardClass}>
+        <main>
           {organizing ? (
             // Organizando: arraste pela alça (≡) para mudar a ordem.
             <Reorder.Group
@@ -91,14 +95,14 @@ export function MobileHome({
               values={order}
               onReorder={setOrder}
               aria-label="Organizar profissionais"
-              className={listClass}
+              layoutScroll
             >
               {order.map((schedule) => (
                 <OrganizeRow key={schedule.id} schedule={schedule} />
               ))}
             </Reorder.Group>
           ) : (
-            <ul className={listClass}>
+            <ul>
               {schedules.map((schedule) => (
                 <li
                   key={schedule.id}
@@ -107,7 +111,7 @@ export function MobileHome({
                   <button
                     type="button"
                     onClick={() => onOpen(schedule.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left outline-none active:bg-slate-50 focus-visible:bg-slate-50"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3 text-left outline-none hover:bg-slate-50 active:bg-slate-50 focus-visible:bg-slate-50"
                   >
                     <span
                       aria-hidden
@@ -139,7 +143,7 @@ export function MobileHome({
                       content="Opções"
                       side="left"
                       tooltipDisabled={menuId === schedule.id}
-                      className="mx-1 grid size-10 shrink-0 place-items-center rounded-full text-(--theme-text-500) outline-none active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-(--theme-accent) data-popup-open:bg-slate-100"
+                      className="mx-1 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-(--theme-text-500) outline-none hover:bg-slate-100 active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-(--theme-accent) data-popup-open:bg-slate-100"
                       aria-label={`Opções de ${schedule.name}`}
                     >
                       <MoreHorizontal size={18} />
@@ -151,7 +155,7 @@ export function MobileHome({
                 <button
                   type="button"
                   onClick={onCreate}
-                  className="flex w-full items-center gap-3 p-3 text-left text-sm font-medium text-(--theme-accent) outline-none active:bg-slate-50 focus-visible:bg-slate-50"
+                  className="flex w-full cursor-pointer items-center gap-3 p-3 text-left text-sm font-medium text-(--theme-accent) outline-none hover:bg-slate-50 active:bg-slate-50 focus-visible:bg-slate-50"
                 >
                   <span className="grid size-9 place-items-center rounded-full border border-dashed border-current">
                     <Plus size={16} />
@@ -167,8 +171,8 @@ export function MobileHome({
   )
 }
 
-const listClass =
-  'theme-neutral overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
+const cardClass =
+  'theme-neutral min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl bg-(--theme-bg) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
 
 /** Linha no modo "Organizar": só arrasta pela alça (o resto da linha deixa a página rolar no toque). */
 function OrganizeRow({ schedule }: { schedule: Schedule }) {

@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
-import { MoreHorizontal, Plus } from 'lucide-react'
+import { CalendarDays, LayoutGrid, MoreHorizontal, Plus } from 'lucide-react'
 import { Reorder } from 'motion/react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -25,14 +25,16 @@ type Props = {
   onReorder: (ids: string[]) => void
   /** Configurações (engrenagem com o tema), no fim da barra. */
   themeMenu: ReactNode
-  /** Agenda aberta (o logo, que a abre, fica marcado e nenhuma bolinha fica marcada). */
-  agendaActive: boolean
+  /** Seção aberta, com o ícone marcado: a agenda, ou os profissionais (a lista ou o cronograma de um deles). */
+  section: 'agenda' | 'schedules'
   onOpenAgenda: () => void
+  /** Ícone dos profissionais: abre a lista. */
+  onOpenSchedules: () => void
 }
 
 /**
- * Barra lateral só com ícones: no topo, o logo (abre a agenda); depois, uma bolinha por cronograma (nome no tooltip) e
- * o botão para criar um cronograma novo; no fim, a engrenagem das configurações (tema).
+ * Barra lateral só com ícones: no topo, o logo (abre a agenda) e os ícones da agenda e dos profissionais; depois, uma
+ * bolinha por profissional (nome no tooltip) e o botão para criar um novo; no fim, a engrenagem das configurações.
  *
  * Clique numa bolinha troca de cronograma; clicar de novo na bolinha do cronograma aberto (ou clicar
  * com o botão direito em qualquer uma) abre o menu de ações daquele cronograma. Arrastar uma bolinha
@@ -47,8 +49,9 @@ export function ScheduleSidebar({
   menuFinalFocus,
   onReorder,
   themeMenu,
-  agendaActive,
+  section,
   onOpenAgenda,
+  onOpenSchedules,
 }: Props) {
   /** Cronograma cujo menu de ações está aberto. */
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -67,23 +70,45 @@ export function ScheduleSidebar({
   return (
     <TooltipProvider>
       <nav
-        aria-label="Profissionais"
+        aria-label="Seções"
         // Padding de 12px, igual ao do header (a largura acompanha: ícone de 36px + 2 × 12px).
         className="flex w-15 shrink-0 flex-col items-center gap-3 bg-(--theme-bg) p-3 print:hidden"
       >
         {/* Logo: abre a agenda. */}
-        <TooltipButton
-          content="Agenda"
-          side="right"
-          aria-label="Agenda"
-          aria-current={agendaActive ? 'page' : undefined}
+        <button
+          type="button"
+          aria-label="Ir para a agenda"
           onClick={onOpenAgenda}
           className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--theme-icon) focus-visible:ring-offset-2"
         >
           <Logo className="size-9" />
-        </TooltipButton>
+        </button>
+        {/* As seções: a agenda e os profissionais (a grade do cronograma), com a aberta marcada. */}
+        {(
+          [
+            { label: 'Agenda', active: section === 'agenda', onClick: onOpenAgenda, Icon: CalendarDays },
+            { label: 'Profissionais', active: section === 'schedules', onClick: onOpenSchedules, Icon: LayoutGrid },
+          ] as const
+        ).map(({ label, active, onClick, Icon }) => (
+          <TooltipButton
+            key={label}
+            content={label}
+            side="right"
+            aria-label={label}
+            aria-current={active ? 'page' : undefined}
+            onClick={onClick}
+            className={cn(
+              'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
+              active ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
+            )}
+          >
+            <Icon size={18} />
+          </TooltipButton>
+        ))}
+        <div aria-hidden className="h-px w-6 shrink-0 bg-(--theme-border-strong)" />
         <Reorder.Group
           as="ul"
+          aria-label="Profissionais"
           axis="y"
           values={list}
           onReorder={(next) => {
