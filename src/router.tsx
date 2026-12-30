@@ -8,10 +8,11 @@ import { Root } from './root'
  * - `/`: a landing (página inicial), sempre, com "Abrir o app" (vai para a agenda).
  * - `/agenda`: a agenda.
  * - `/schedules`: a lista de cronogramas (celular; no desktop, vai para o cronograma aberto).
- * - `/schedules/new`: a tela "Novo cronograma".
+ * - `/schedules/new`: link antigo do "Novo profissional"; vai para `/schedules?new=schedule`.
  * - `/schedules/$scheduleId`: a grade do cronograma; `?scenario=` abre um cenário que não é o principal.
  * - `/settings`: no celular, a página Configurações; no desktop, vai para a agenda com o modal aberto.
  * - `?settings=account|categories` (em qualquer tela): o modal Configurações aberto nessa seção.
+ * - `?new=schedule` (em qualquer tela): o modal "Novo profissional", na tela toda, por cima dela.
  * - `/s/$shareId`: os agendamentos (a agenda) de um cronograma compartilhado por link, só para ver e sem login (a
  *   página dele, fora do app); `/s/$shareId/schedule`: a grade dele.
  */
@@ -20,10 +21,13 @@ const SETTINGS_PARAM = ['account', 'categories'] as const
 
 const rootRoute = createRootRoute({
   component: Root,
-  // `?settings=account|categories`, em qualquer tela: o modal Configurações aberto nessa seção, por cima dela.
-  validateSearch: (search: Record<string, unknown>): { settings?: (typeof SETTINGS_PARAM)[number] } => {
+  // Em qualquer tela, por cima dela: `?settings=account|categories`, o modal Configurações aberto nessa seção;
+  // `?new=schedule`, o modal "Novo profissional".
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { settings?: (typeof SETTINGS_PARAM)[number]; new?: 'schedule' } => {
     const section = SETTINGS_PARAM.find((s) => s === search.settings)
-    return section ? { settings: section } : {}
+    return { ...(section && { settings: section }), ...(search.new === 'schedule' && { new: 'schedule' as const }) }
   },
 })
 

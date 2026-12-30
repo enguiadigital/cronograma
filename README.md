@@ -10,8 +10,8 @@ movimentação e redimensionamento de atividades por clique e arraste.
 (`src/pages/landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
 agendados; clicando numa bolinha, a grade de um dos três cronogramas de exemplo, com o painel "Mais detalhes"; o logo volta à agenda —, recursos (cronograma, agenda,
 agendamentos, filtros, categorias, cenários, resumo…), uma seção sobre os cenários (texto e uma prévia da aba Cenários em que clicar num
-cenário faz dele o principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre a tela de novo
-cronograma (Cancelar volta para onde estava). Sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app abre
+cenário faz dele o principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre, por cima da landing (`/?new=schedule`), o modal
+"Novo profissional" (Cancelar volta para onde estava). Sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app abre
 na agenda, com o aviso "Nenhum profissional ainda" e o botão **Novo profissional**.
 
 **Stack:** React 19 + TypeScript + Vite, Tailwind CSS v4, Base UI (`@base-ui/react`: Combobox, Dialog, Menu, Popover, Tooltip), Motion (animação ao reordenar as
@@ -52,12 +52,13 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | `/` | Landing (página inicial), sempre; o header tem "Abrir o app" (vai para a agenda) e os atalhos de teclado ficam desligados |
 | `/agenda` | Agenda |
 | `/schedules` | "Profissionais": a lista (com o ⋯ de cada um, o ícone de organizar — setas; ✓ conclui — e "Novo profissional"), no celular e no desktop |
-| `/schedules/new` | Tela "Novo cronograma" (fechar volta para onde estava) |
+| `/schedules/new` | Link antigo: vai para `/schedules?new=schedule` |
 | `/schedules/:id` | Grade do cronograma; `?scenario=<id>` abre um cenário que não é o principal (trocar de cenário não cria entrada no histórico; links antigos com `?version=` continuam abrindo) |
 | `/s/:shareId` | Cronograma compartilhado por link: os agendamentos (a agenda), só para ver e sem login (fora do app) |
 | `/s/:shareId/schedule` | A grade do cronograma compartilhado (cenário principal), só para ver |
 | `/settings` | Celular: a página Configurações; desktop: vai para `/agenda?settings=account` (o modal) |
 | `?settings=account` ou `?settings=categories` | Em qualquer tela: o modal Configurações aberto nessa seção, por cima dela. Abrir cria uma entrada no histórico (o "voltar" fecha); trocar de seção, não; fechar tira o parâmetro. Valor desconhecido é ignorado |
+| `?new=schedule` | Em qualquer tela: o modal "Novo profissional" (na tela toda), por cima dela. Abrir cria uma entrada no histórico (o "voltar" fecha); fechar volta para onde estava (aberto por um link, só tira o parâmetro); criar abre o cronograma do novo profissional |
 
 Endereço desconhecido (inclusive o antigo `/landing`) volta para `/`; cronograma que não existe (excluído) leva a outro
 (no celular, à lista); no desktop sem nenhum, `/schedules/:id` vai para a lista. Em
@@ -111,10 +112,9 @@ No celular, a página principal é a **agenda**, e uma barra de abas embaixo da 
 página no lugar do modal do desktop: Conta (com o tema) e Categorias em abas no topo; em Categorias, Salvar e Cancelar aparecem quando
 algo muda). O logo fica à esquerda do título de cada aba.
 
-- **Novo profissional:** o botão **+** da barra lateral (no celular, "Novo profissional" na lista) abre uma tela inteira em branco
-  com o nome e a grade (dias e período, começando na padrão). **Adicionar profissional** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
-  sem criar. Excluir o último cronograma é permitido: a tela aparece e fica aberta até um novo ser criado (o Ctrl+Z continua
-  desfazendo a exclusão). O cronograma aberto é lembrado. **Duplicar** copia também a grade.
+- **Novo profissional:** o botão **+** da barra lateral (no celular, "Novo profissional" na lista) abre o modal
+  **Novo profissional**, na tela toda e por cima da tela atual (`?new=schedule`), com o nome e a grade (dias e período, começando na padrão). **Adicionar profissional** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
+  sem criar. Excluir o último profissional é permitido (o Ctrl+Z desfaz). O cronograma aberto é lembrado. **Duplicar** copia também a grade.
 - **Editar profissional** (menu do profissional → Editar): um modal com o nome e a grade. A grade escolhe os dias da semana exibidos (de segunda a domingo) e o período
   (início e fim, de 00:00 a 24:00, de 30 em 30 minutos: digitado, arredonda para a meia hora mais próxima) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
   Se alguma atividade dele ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.

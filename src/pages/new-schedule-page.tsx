@@ -17,8 +17,8 @@ type Props = {
 }
 
 /**
- * Tela inteira (em branco) para criar um cronograma: nome e grade (dias e período).
- * Esc ou o × fecha sem criar.
+ * Modal "Novo profissional", na tela toda (aberto por `?new=schedule`, por cima da tela atual): o nome e a grade do
+ * cronograma dele (dias e período). Esc, o × ou Cancelar fecham sem criar.
  */
 export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel }: Props) {
   // Monta fechada e abre no quadro seguinte: assim o Base UI anima a entrada.

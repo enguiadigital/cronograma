@@ -113,7 +113,13 @@ export default function App() {
   // Cronogramas compartilhados por link: a cópia pública acompanha os dados.
   useSharePublisher(data, auth.status === 'signed-in' ? auth.user.uid : null, loaded)
   /** Tela pedida pela URL (TanStack Router, ver `src/router.tsx`). */
-  const { route, scheduleId: routeScheduleId, scenarioId: routeScenarioId, settingsSection } = useAppRoute()
+  const {
+    route,
+    scheduleId: routeScheduleId,
+    scenarioId: routeScenarioId,
+    settingsSection,
+    newSchedule: newScheduleParam,
+  } = useAppRoute()
   const navigate = useNavigate()
   const router = useRouter()
   const canGoBack = useCanGoBack()
@@ -158,8 +164,8 @@ export default function App() {
     initial: ActivityFormValues
     selector: string
   } | null>(null)
-  /** Tela "Novo cronograma" aberta (rota `/schedules/new`, pelo +). */
-  const newScheduleOpen = route === 'new'
+  /** Modal "Novo profissional" aberto (`?new=schedule`, por cima da tela atual; pelo +). */
+  const newScheduleOpen = newScheduleParam
   /** Cronograma sendo editado (modal "Editar": nome e grade). */
   const [editScheduleId, setEditScheduleId] = useState<string | null>(null)
   /** Modal "Compartilhar" aberto: de qual cronograma. */
@@ -210,9 +216,7 @@ export default function App() {
     route === 'agenda' || route === 'schedules' || route === 'schedule' || route === 'settings'
       ? route
       : route === 'new'
-        ? mobile
-          ? 'schedules'
-          : 'schedule'
+        ? 'schedules'
         : 'agenda'
   const mobileView = screen === 'schedules' ? 'home' : screen
   /** Agenda aberta (no desktop, `/settings` abre o modal sobre a agenda). */
@@ -772,11 +776,22 @@ export default function App() {
     if (canGoBack) router.history.back()
     else void navigate({ to: '/schedules', replace: true })
   }
-  const openNewSchedule = () => void navigate({ to: '/schedules/new' })
-  /** Fecha o "Novo cronograma" sem criar: volta para onde estava. */
+  /**
+   * Modal "Novo profissional", controlado pela URL (`?new=schedule`, em qualquer tela), como o Configurações: abrir cria
+   * uma entrada no histórico (o "voltar" fecha); fechar volta no histórico se foi aberto pelo app; aberto por um link,
+   * só tira o parâmetro. Na landing também: abre por cima dela.
+   */
+  const newScheduleOpenedInApp = useRef(false)
+  const openNewSchedule = () => {
+    if (newScheduleOpen) return
+    newScheduleOpenedInApp.current = true
+    void navigate({ to: '.', search: (prev) => ({ ...prev, new: 'schedule' as const }) })
+  }
+  /** Fecha o "Novo profissional" sem criar: volta para onde estava. */
   const closeNewSchedule = () => {
-    if (canGoBack) router.history.back()
-    else void navigate({ to: '/agenda', replace: true })
+    if (newScheduleOpenedInApp.current && canGoBack) router.history.back()
+    else void navigate({ to: '.', search: (prev) => ({ ...prev, new: undefined }), replace: true })
+    newScheduleOpenedInApp.current = false
   }
 
   /** Primeiro nome livre: `base`, depois `numbered(2)`, `numbered(3)`… */
@@ -798,7 +813,8 @@ export default function App() {
       mainScenarioId: firstScenario.id,
     }
     apply((d) => ops.upsertSchedule(d, newSchedule))
-    // (no lugar do "Novo cronograma" no histórico)
+    // (no lugar do "Novo profissional" no histórico)
+    newScheduleOpenedInApp.current = false
     openSchedule(newSchedule.id, true)
     notify(`Profissional “${newSchedule.name}” criado.`)
   }
@@ -1361,7 +1377,7 @@ export default function App() {
   const editPresence = usePresence(editSchedule)
   const shareSchedule = data.schedules.find((a) => a.id === shareScheduleId) ?? null
   const sharePresence = usePresence(shareSchedule)
-  const newSchedulePresence = usePresence(newScheduleOpen)
+  const newSchedulePresence = usePresence(newScheduleOpen && !signedOut)
   /**
    * A landing page aparece em `/` (a página inicial), com "Abrir o app" (vai para a agenda). Sem nenhum cronograma
    * (primeiro acesso, ou todos excluídos), o app abre na agenda, com o aviso para criar um.
@@ -1370,10 +1386,10 @@ export default function App() {
    */
   const showLanding = signedOut || route === 'index'
   /** Entra com o Google e, entrando, vai para `to`. */
-  const signInAndGo = (to: '/agenda' | '/schedules/new') =>
+  const signInAndGo = (to: '/' | '/agenda', search?: { new: 'schedule' }) =>
     void signInWithGoogle()
       .then((signedIn) => {
-        if (signedIn) void navigate({ to })
+        if (signedIn) void navigate({ to, search })
       })
       .catch(() => notify('Não foi possível entrar. Tente de novo.'))
 
@@ -1393,6 +1409,8 @@ export default function App() {
     const toSchedule = (id: string) =>
       void navigate({ to: '/schedules/$scheduleId', params: { scheduleId: id }, replace: true })
     if (route === 'unknown') void navigate({ to: '/', replace: true })
+    // Link antigo do "Novo profissional" (`/schedules/new`): a lista com o modal aberto.
+    else if (route === 'new') void navigate({ to: '/schedules', search: { new: 'schedule' }, replace: true })
     // No desktop, Configurações é o modal (sobre a agenda): `/settings` vira `/agenda?settings=account`.
     else if (route === 'settings' && !mobile)
       void navigate({ to: '/agenda', search: { settings: settingsSection ?? 'account' }, replace: true })
@@ -1446,7 +1464,7 @@ export default function App() {
       {showLanding ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <Landing
-            onCreate={signedOut ? () => signInAndGo('/schedules/new') : openNewSchedule}
+            onCreate={signedOut ? () => signInAndGo('/', { new: 'schedule' }) : openNewSchedule}
             themeMenu={<ThemeMenu value={theme} onChange={setTheme} />}
             onOpenApp={!signedOut ? () => void navigate({ to: '/agenda' }) : undefined}
             onSignIn={signedOut ? () => signInAndGo('/agenda') : undefined}
