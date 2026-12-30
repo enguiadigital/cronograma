@@ -1,9 +1,8 @@
-import { Popover as BasePopover } from '@base-ui/react/popover'
-import { CalendarCheck, Check, ChevronDown, MapPin, NotebookPen, Plus, Tags, Video } from 'lucide-react'
+import { CalendarCheck, Check, MapPin, NotebookPen, Plus, SlidersHorizontal, Tags, Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadAgendaPrefs, saveAgendaPrefs } from '../data/schedule-repository'
-import type { AgendaDay, AgendaFilter, AgendaPeriod, DateRange, DatedSlot } from '../lib/agenda'
+import type { AgendaDay, AgendaFilter, AgendaPeriod, AgendaView, DateRange, DatedSlot } from '../lib/agenda'
 import {
   NO_FILTER,
   agendaDays,
@@ -22,7 +21,11 @@ import { cn, initials } from '../lib/misc'
 import { lastPointerWasTouch } from '../lib/pointer'
 import { formatRange } from '../lib/time'
 import { useMediaQuery } from '../hooks/use-media-query'
-import type { AppData, Category, Schedule } from '../types'
+import type { AppData, Category } from '../types'
+import { AgendaFiltersContent } from '../components/agenda-filters-panel'
+import { AgendaGrid } from '../components/agenda-grid'
+import { SidePanel } from '../components/details-panel'
+import { useSidePanel } from '../hooks/use-details-panel'
 import { PeriodPicker } from '../components/period-picker'
 import type { PeriodPreset } from '../components/period-picker'
 import { TooltipButton } from '../components/tooltip'
@@ -51,8 +54,8 @@ type Props = {
    * de cronograma (é um só); os horários não são clicáveis e o período e os filtros não ficam salvos.
    */
   readOnly?: boolean
-  /** Sem o header "Agenda" (o link compartilhado tem o próprio, em cima da agenda e da grade). */
-  hideHeader?: boolean
+  /** Título do header (padrão: "Agenda"; no link compartilhado, o nome do cronograma). */
+  title?: string
   /** Sem nenhum cronograma: o botão "Novo cronograma" do aviso. */
   onCreateSchedule?: () => void
 }
@@ -77,9 +80,10 @@ const RANGE_PRESETS: PeriodPreset[] = [
 
 /**
  * A agenda (caderno de agendamento): uma visualização dos horários das atividades dos cronogramas, dia a dia, num
- * período — por padrão, a semana de hoje. Na barra de filtros: o período (hoje, semana ou escolher período),
- * os botões de cronograma e de categoria; no meio, os horários; no rodapé, as abas todos/livres/agendados.
- * Clicar num horário agenda (ou abre o agendamento).
+ * período — por padrão, a semana de hoje. No header, à direita, o "Novo agendamento" e o botão dos filtros, que abre
+ * o painel ao lado (como o "Mais detalhes"; no celular, um drawer) com o período, a situação (todos, livres ou
+ * agendados), a visualização (lista ou grade), os cronogramas e as categorias. No meio, os horários. Clicar num horário
+ * agenda (ou abre o agendamento).
  */
 export function AgendaPage({
   data,
@@ -92,7 +96,7 @@ export function AgendaPage({
   onSaveBookable,
   onManageCategories,
   readOnly = false,
-  hideHeader = false,
+  title = 'Agenda',
   onCreateSchedule,
 }: Props) {
   const today = todayISO()
@@ -102,9 +106,28 @@ export function AgendaPage({
   const [customRange, setCustomRange] = useState<DateRange>(() => saved.customRange ?? weekOf(today))
   const range = period === 'custom' ? customRange : PERIOD_OPTIONS.find((o) => o.value === period)!.range(today)
   const [filter, setFilter] = useState<AgendaFilter>(saved.filter)
+  const [view, setView] = useState<AgendaView>(saved.view)
+  // Painel dos filtros: ao lado da agenda (abre como da última vez) ou, em telas menores, um drawer.
+  const filtersPanel = useSidePanel(saved.filtersOpen)
+  const filtersOpen = filtersPanel.panelOpen
   useEffect(() => {
-    if (!readOnly) saveAgendaPrefs({ period, customRange: period === 'custom' ? customRange : null, filter })
-  }, [period, customRange, filter, readOnly])
+    if (!readOnly)
+      saveAgendaPrefs({ period, customRange: period === 'custom' ? customRange : null, filter, view, filtersOpen })
+  }, [period, customRange, filter, view, filtersOpen, readOnly])
+
+  // Só as categorias que aceitam agendamentos entram no filtro; cronogramas e categorias que não existem mais
+  // (excluídos) ou que não aceitam agendamentos não filtram.
+  const bookable = data.categories.filter(isBookable)
+  const active: AgendaFilter = {
+    ...filter,
+    scheduleIds: filter.scheduleIds.filter((id) => data.schedules.some((s) => s.id === id)),
+    categoryIds: filter.categoryIds.filter((id) => bookable.some((c) => c.id === id)),
+  }
+  // Sem cronograma, ou configurando as categorias (ver AgendaDays): sem filtros.
+  const setup =
+    data.schedules.length === 0 || (!readOnly && (data.categories.length === 0 || bookableUnset(data.categories)))
+  // Marcados: cada cronograma e categoria, e a situação (livres ou agendados).
+  const marked = active.scheduleIds.length + active.categoryIds.length + (active.status === 'all' ? 0 : 1)
 
   // Datas escolhidas: se forem as de hoje ou as da semana, marca essa opção.
   const pickRange = (r: DateRange) => {
@@ -114,28 +137,39 @@ export function AgendaPage({
     setPeriod('custom')
   }
 
-  // Período (no começo da barra de filtros): atalhos (hoje, amanhã, esta semana…) e o calendário. No celular, um mês só.
+  // Período (no painel dos filtros): atalhos (hoje, amanhã, esta semana…) e o calendário. No celular, um mês só.
   const oneMonth = useMediaQuery('(max-width: 767px)')
-  const dateControls = (
-    <PeriodPicker
-      range={range}
-      presets={RANGE_PRESETS}
-      onChange={pickRange}
-      months={oneMonth ? 1 : 2}
-      className={chipClass(false)}
+  const filtersContent = (sectionClassName: string) => (
+    <AgendaFiltersContent
+      period={
+        <PeriodPicker
+          range={range}
+          presets={RANGE_PRESETS}
+          onChange={pickRange}
+          months={oneMonth ? 1 : 2}
+          className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-(--theme-text-700) ring-1 ring-slate-200 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-400 [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&>span]:text-left"
+        />
+      }
+      view={view}
+      onViewChange={setView}
+      schedules={readOnly ? [] : data.schedules}
+      categories={bookable}
+      filter={active}
+      onFilterChange={setFilter}
+      sectionClassName={sectionClassName}
     />
   )
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* Header: no meio, "Agenda" (no celular, à esquerda o logo). */}
-      {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão). */}
-      {!hideHeader && (
-        <PageHeader
-          title="Agenda"
-          start={headerStart}
-          end={
-            !readOnly && (
+      {/* Header: no meio, o título (no celular, à esquerda o logo). */}
+      {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão) e os filtros. */}
+      <PageHeader
+        title={title}
+        start={headerStart}
+        end={
+          <div className="-mr-1 flex items-center gap-1">
+            {!readOnly && (
               <TooltipButton
                 data-new-appointment
                 onClick={onNewAppointment}
@@ -143,14 +177,33 @@ export function AgendaPage({
                 side="bottom"
                 aria-label="Novo agendamento"
                 aria-expanded={newAppointmentOpen}
-                className={cn('btn-icon -mr-1', newAppointmentOpen && 'bg-white text-(--theme-icon)')}
+                className={cn('btn-icon', newAppointmentOpen && 'bg-white text-(--theme-icon)')}
               >
                 <Plus size={20} />
               </TooltipButton>
-            )
-          }
-        />
-      )}
+            )}
+            {!setup && (
+              // Filtros: abre e fecha o painel (aberto, fica com o fundo branco); com algum filtro marcado, um ponto.
+              <TooltipButton
+                onClick={filtersPanel.toggle}
+                content={filtersPanel.shown ? 'Ocultar filtros' : 'Filtros'}
+                side="bottom"
+                aria-label={marked ? `Filtros (${marked} marcados)` : 'Filtros'}
+                aria-pressed={filtersPanel.shown}
+                className={cn('btn-icon relative', filtersPanel.shown && 'bg-white text-(--theme-icon)')}
+              >
+                <SlidersHorizontal size={18} />
+                {marked > 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute top-1.5 right-1.5 size-2 rounded-full bg-(--theme-accent) ring-2 ring-(--theme-bg)"
+                  />
+                )}
+              </TooltipButton>
+            )}
+          </div>
+        }
+      />
 
       {/* A lista dos dias. */}
       <div className="flex min-h-0 flex-1 gap-3">
@@ -167,9 +220,9 @@ export function AgendaPage({
             <AgendaDays
               data={data}
               range={range}
-              dateControls={dateControls}
-              filter={filter}
+              active={active}
               onFilterChange={setFilter}
+              view={view}
               activeSlotKey={activeSlotKey}
               onOpenSlot={onOpenSlot}
               onSlotContextMenu={onSlotContextMenu}
@@ -179,6 +232,24 @@ export function AgendaPage({
             />
           )}
         </div>
+        {/* Filtros: o painel ao lado da agenda (em telas menores, o drawer). */}
+        {!setup && (
+          <SidePanel
+            state={filtersPanel}
+            mobile={oneMonth}
+            label="Filtros"
+            title="Filtros"
+            side={
+              <>
+                <h2 className="sticky top-0 z-10 shrink-0 border-b border-(--theme-border-strong) bg-(--theme-bg) py-2 text-center text-sm font-semibold text-(--theme-text-900)">
+                  Filtros
+                </h2>
+                {filtersContent('border-b border-(--theme-border) p-4 last:border-b-0')}
+              </>
+            }
+            drawer={filtersContent('pb-5')}
+          />
+        )}
       </div>
     </main>
   )
@@ -209,9 +280,9 @@ function EmptyState({ onCreate }: { onCreate?: () => void }) {
 function AgendaDays({
   data,
   range,
-  dateControls,
-  filter,
+  active,
   onFilterChange,
+  view,
   activeSlotKey,
   onOpenSlot,
   onSlotContextMenu,
@@ -221,8 +292,9 @@ function AgendaDays({
 }: {
   data: AppData
   range: DateRange
-  dateControls: ReactNode
-  filter: AgendaFilter
+  /** Os filtros, só com os cronogramas e categorias que existem (e que aceitam agendamentos). */
+  active: AgendaFilter
+  view: AgendaView
   activeSlotKey: string | null
   onFilterChange: (filter: AgendaFilter) => void
   onOpenSlot: (slot: DatedSlot) => void
@@ -232,14 +304,6 @@ function AgendaDays({
   readOnly: boolean
 }) {
   const today = todayISO()
-  // Só as categorias que aceitam agendamentos entram no filtro.
-  const bookable = data.categories.filter(isBookable)
-  // Cronogramas e categorias que não existem mais (excluídos) ou que não aceitam agendamentos não filtram.
-  const active: AgendaFilter = {
-    ...filter,
-    scheduleIds: filter.scheduleIds.filter((id) => data.schedules.some((s) => s.id === id)),
-    categoryIds: filter.categoryIds.filter((id) => bookable.some((c) => c.id === id)),
-  }
   const filtering = isFiltering(active)
   const days = agendaDays(data, range).map((d) => ({ ...d, slots: filterSlots(d.slots, active) }))
   const withSlots = days.filter((d) => d.slots.length > 0)
@@ -254,189 +318,208 @@ function AgendaDays({
 
   return (
     <>
-      {/* Barra (fixa): período, cronograma e categoria (nenhum marcado = todos). Livres/agendados ficam no rodapé. */}
-      <AgendaFilters
-        leading={dateControls}
-        schedules={readOnly ? [] : data.schedules}
-        categories={bookable}
-        filter={active}
-        onChange={onFilterChange}
-      />
-
-      {/* Só a lista rola; a barra acima fica fixa. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {withSlots.length === 0 ? (
-          <div className="px-4 py-10 text-center text-sm text-(--theme-text-500)">
-            <p>
-              {filtering
-                ? 'Nenhum horário com esses filtros nessas datas.'
-                : 'Nenhum horário nessas datas. Os horários vêm das atividades dos cronogramas.'}
-            </p>
-            {filtering && (
-              <button type="button" onClick={() => onFilterChange(NO_FILTER)} className="btn btn-secondary btn-sm mt-3">
-                Limpar filtros
-              </button>
-            )}
-          </div>
-        ) : (
-          // Espaço entre os dias; embaixo do nome do dia, a linha mais clara (a da meia hora na grade).
-          <ol className="space-y-4 pt-2 pb-4">
-            {withSlots.map((day) => (
-              <li key={day.date}>
-                {/* Dia: fica no topo enquanto rola os horários dele. */}
-                <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b border-(--theme-border-soft) bg-(--theme-bg)/95 px-4 py-2 text-sm font-semibold text-(--theme-text-800) backdrop-blur">
-                  <span className="min-w-0 truncate first-letter:uppercase">{formatDateLong(day.date)}</span>
-                  {day.date === today && (
-                    <span className="shrink-0 rounded-full bg-(--theme-accent) px-2 py-0.5 text-[11px] font-semibold text-white">
-                      Hoje
+      {view === 'grid' ? (
+        // Grade: um dia por vez, os horários à esquerda e os cronogramas (os do filtro) em cima.
+        <AgendaGrid
+          days={days}
+          schedules={
+            active.scheduleIds.length ? data.schedules.filter((s) => active.scheduleIds.includes(s.id)) : data.schedules
+          }
+          today={today}
+          activeSlotKey={activeSlotKey}
+          onOpenSlot={onOpenSlot}
+          onSlotContextMenu={onSlotContextMenu}
+          readOnly={readOnly}
+        />
+      ) : (
+        /* Só a lista rola. */
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {withSlots.length === 0 ? (
+            <div className="px-4 py-10 text-center text-sm text-(--theme-text-500)">
+              <p>
+                {filtering
+                  ? 'Nenhum horário com esses filtros nessas datas.'
+                  : 'Nenhum horário nessas datas. Os horários vêm das atividades dos cronogramas.'}
+              </p>
+              {filtering && (
+                <button
+                  type="button"
+                  onClick={() => onFilterChange(NO_FILTER)}
+                  className="btn btn-secondary btn-sm mt-3"
+                >
+                  Limpar filtros
+                </button>
+              )}
+            </div>
+          ) : (
+            <ol>
+              {withSlots.map((day, i) => (
+                // Linha em cima de cada dia (menos o primeiro), como na grade.
+                <li key={day.date} className={cn(i > 0 && 'border-t border-(--theme-border-strong)')}>
+                  {/* Dia: fica no topo enquanto rola os horários dele. */}
+                  <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b border-(--theme-border-strong) bg-(--theme-bg)/95 px-4 py-2 text-sm font-semibold text-(--theme-text-800) backdrop-blur">
+                    <span className="min-w-0 truncate first-letter:uppercase">{formatDateLong(day.date)}</span>
+                    {day.date === today && (
+                      <span className="shrink-0 rounded-full bg-(--theme-accent) px-2 py-0.5 text-[11px] font-semibold text-white">
+                        Hoje
+                      </span>
+                    )}
+                    <span className="ml-auto shrink-0 text-xs font-normal whitespace-nowrap text-(--theme-text-500)">
+                      {/* No celular, curto: agendados/horários (ex.: 1/3). */}
+                      <span className="sm:hidden">
+                        {booked(day) > 0
+                          ? `${booked(day)}/${day.slots.length}`
+                          : `${day.slots.length} ${day.slots.length === 1 ? 'horário' : 'horários'}`}
+                      </span>
+                      <span className="max-sm:hidden">
+                        {day.slots.length} {day.slots.length === 1 ? 'horário' : 'horários'}
+                        {booked(day) > 0 && ` · ${booked(day)} ${booked(day) === 1 ? 'agendado' : 'agendados'}`}
+                      </span>
                     </span>
-                  )}
-                  <span className="ml-auto shrink-0 text-xs font-normal whitespace-nowrap text-(--theme-text-500)">
-                    {/* No celular, curto: agendados/horários (ex.: 1/3). */}
-                    <span className="sm:hidden">
-                      {booked(day) > 0
-                        ? `${booked(day)}/${day.slots.length}`
-                        : `${day.slots.length} ${day.slots.length === 1 ? 'horário' : 'horários'}`}
-                    </span>
-                    <span className="max-sm:hidden">
-                      {day.slots.length} {day.slots.length === 1 ? 'horário' : 'horários'}
-                      {booked(day) > 0 && ` · ${booked(day)} ${booked(day) === 1 ? 'agendado' : 'agendados'}`}
-                    </span>
-                  </span>
-                </h3>
-                <ul>
-                  {day.slots.map((slot) => {
-                    const { appointment } = slot
-                    const time = formatRange(slot.startMinutes, slot.endMinutes)
-                    const active = slotKey(slot) === activeSlotKey
-                    // Onde: o local ou o link (sem o https://); sem nenhum preenchido, "Presencial" ou "Online".
-                    const place = appointment?.mode
-                      ? appointment.location?.replace(/^https?:\/\//, '') ||
-                        (appointment.mode === 'online' ? 'Online' : 'Presencial')
-                      : undefined
-                    const row = (
-                      <>
-                        {/* Computador: o horário numa coluna e, ao lado, o cronograma (bolinha e nome). */}
-                        <span className="w-24 shrink-0 text-(--theme-text-700) tabular-nums max-sm:hidden">{time}</span>
-                        {/* Celular: a bolinha do cronograma e, ao lado, o horário com o nome embaixo. */}
-                        {/* (Agendamento avulso sem cronograma: sem bolinha (o espaço fica) nem nome.) */}
-                        <span className="flex w-32 shrink-0 items-center gap-2 text-(--theme-text-700) sm:w-36">
-                          {slot.scheduleName ? (
-                            <span
-                              aria-hidden
-                              className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold ring-1 ring-(--theme-border-strong)"
-                            >
-                              {initials(slot.scheduleName)}
-                            </span>
-                          ) : (
-                            <span aria-hidden className="size-7 shrink-0 sm:hidden" />
-                          )}
-                          <span className="min-w-0">
-                            <span className="block tabular-nums sm:hidden">{time}</span>
-                            {slot.scheduleName && (
-                              <span className="block truncate max-sm:text-(--theme-text-500)">{slot.scheduleName}</span>
-                            )}
+                  </h3>
+                  <ul>
+                    {day.slots.map((slot) => {
+                      const { appointment } = slot
+                      const time = formatRange(slot.startMinutes, slot.endMinutes)
+                      const active = slotKey(slot) === activeSlotKey
+                      // Onde: o local ou o link (sem o https://); sem nenhum preenchido, "Presencial" ou "Online".
+                      const place = appointment?.mode
+                        ? appointment.location?.replace(/^https?:\/\//, '') ||
+                          (appointment.mode === 'online' ? 'Online' : 'Presencial')
+                        : undefined
+                      const row = (
+                        <>
+                          {/* Computador: o horário numa coluna e, ao lado, o cronograma (bolinha e nome). */}
+                          <span className="w-24 shrink-0 text-(--theme-text-700) tabular-nums max-sm:hidden">
+                            {time}
                           </span>
-                        </span>
-                        {/* Cor da categoria (avulso sem categoria: cinza). */}
-                        <span
-                          aria-hidden
-                          className="min-h-9 w-1 shrink-0 self-stretch rounded-full bg-(--theme-border-strong)"
-                          style={slot.categoryColor ? { backgroundColor: slot.categoryColor } : undefined}
-                        />
-                        {appointment ? (
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-(--theme-text-900)">
-                              {appointment.title}
-                            </span>
-                            {appointment.description && (
-                              // A descrição inteira, com as quebras de linha que foram digitadas.
-                              <span className="block break-words whitespace-pre-line text-(--theme-text-600)">
-                                {appointment.description}
+                          {/* Celular: a bolinha do cronograma e, ao lado, o horário com o nome embaixo. */}
+                          {/* (Agendamento avulso sem cronograma: sem bolinha (o espaço fica) nem nome.) */}
+                          {/* (Link compartilhado: sem bolinha nem nome, que já estão no header; no celular, só o horário.) */}
+                          <span
+                            className={cn(
+                              'flex shrink-0 items-center gap-2 text-(--theme-text-700)',
+                              readOnly ? 'w-24 sm:hidden' : 'w-32 sm:w-36',
+                            )}
+                          >
+                            {readOnly ? null : slot.scheduleName ? (
+                              <span
+                                aria-hidden
+                                className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold ring-1 ring-(--theme-border-strong)"
+                              >
+                                {initials(slot.scheduleName)}
                               </span>
+                            ) : (
+                              <span aria-hidden className="size-7 shrink-0 sm:hidden" />
                             )}
-                            {/* Local (ou Online, com o link). Agendado, a categoria não aparece. */}
-                            {place && (
-                              <span className="flex min-w-0 items-center gap-1.5 text-(--theme-text-500)">
-                                {appointment.mode === 'presencial' && <MapPin size={16} className="shrink-0" />}
-                                {appointment.mode === 'online' && <Video size={16} className="shrink-0" />}
-                                <span className="truncate">{place}</span>
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-(--theme-text-500)">
-                              Livre <span className="text-(--theme-text-400)">· {slot.categoryName}</span>
+                            <span className="min-w-0">
+                              <span className="block tabular-nums sm:hidden">{time}</span>
+                              {slot.scheduleName && !readOnly && (
+                                <span className="block truncate max-sm:text-(--theme-text-500)">
+                                  {slot.scheduleName}
+                                </span>
+                              )}
                             </span>
-                            {slot.activityDescription && (
-                              <span className="block truncate text-(--theme-text-400)">{slot.activityDescription}</span>
-                            )}
                           </span>
-                        )}
-                        {/* Livre: "Agendar" (no celular, só o +; no computador, o texto aparece no hover). */}
-                        {!readOnly && (
+                          {/* Cor da categoria (avulso sem categoria: cinza). */}
                           <span
                             aria-hidden
-                            className="flex w-7 shrink-0 items-center justify-end text-(--theme-text-400) group-hover:text-(--theme-accent) sm:w-20"
-                          >
-                            {!appointment && (
-                              <>
-                                <span className="font-medium max-sm:hidden sm:invisible sm:group-hover:visible sm:group-focus-visible:visible">
-                                  Agendar
+                            className="min-h-9 w-1 shrink-0 self-stretch rounded-full bg-(--theme-border-strong)"
+                            style={slot.categoryColor ? { backgroundColor: slot.categoryColor } : undefined}
+                          />
+                          {appointment ? (
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium text-(--theme-text-900)">
+                                {appointment.title}
+                              </span>
+                              {appointment.description && (
+                                // A descrição inteira, com as quebras de linha que foram digitadas.
+                                <span className="block break-words whitespace-pre-line text-(--theme-text-600)">
+                                  {appointment.description}
                                 </span>
-                                <Plus size={16} className="ml-1 shrink-0 sm:hidden" />
-                              </>
-                            )}
-                          </span>
-                        )}
-                      </>
-                    )
-                    return (
-                      <li key={slotKey(slot)}>
-                        {/*
+                              )}
+                              {/* Local (ou Online, com o link). Agendado, a categoria não aparece. */}
+                              {place && (
+                                <span className="flex min-w-0 items-center gap-1.5 text-(--theme-text-500)">
+                                  {appointment.mode === 'presencial' && <MapPin size={16} className="shrink-0" />}
+                                  {appointment.mode === 'online' && <Video size={16} className="shrink-0" />}
+                                  <span className="truncate">{place}</span>
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-(--theme-text-500)">
+                                Livre <span className="text-(--theme-text-400)">· {slot.categoryName}</span>
+                              </span>
+                              {slot.activityDescription && (
+                                <span className="block truncate text-(--theme-text-400)">
+                                  {slot.activityDescription}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          {/* Livre: "Agendar" (no celular, só o +; no computador, o texto aparece no hover). */}
+                          {!readOnly && (
+                            <span
+                              aria-hidden
+                              className="flex w-7 shrink-0 items-center justify-end text-(--theme-text-400) group-hover:text-(--theme-accent) sm:w-20"
+                            >
+                              {!appointment && (
+                                <>
+                                  <span className="font-medium max-sm:hidden sm:invisible sm:group-hover:visible sm:group-focus-visible:visible">
+                                    Agendar
+                                  </span>
+                                  <Plus size={16} className="ml-1 shrink-0 sm:hidden" />
+                                </>
+                              )}
+                            </span>
+                          )}
+                        </>
+                      )
+                      return (
+                        <li key={slotKey(slot)}>
+                          {/*
                           O horário inteiro é um botão: livre, agenda; agendado, abre o agendamento. Só para ver (link
                           compartilhado): abre o horário num popover só para ver.
                         */}
-                        <button
-                          type="button"
-                          data-slot-row={slotKey(slot)}
-                          aria-expanded={active}
-                          onClick={() => onOpenSlot(slot)}
-                          // Botão direito: o menu de opções do horário (no celular, segurar o dedo não abre).
-                          onContextMenu={(e) => {
-                            if (readOnly || !onSlotContextMenu || lastPointerWasTouch()) return
-                            e.preventDefault()
-                            onSlotContextMenu(slot, e.clientX, e.clientY)
-                          }}
-                          aria-label={
-                            appointment
-                              ? [time, slot.scheduleName].filter(Boolean).join(', ') + `: ${appointment.title}`
-                              : readOnly
-                                ? `${time}: livre (${slot.categoryName})`
-                                : `Agendar ${time} com ${slot.scheduleName} (${slot.categoryName})`
-                          }
-                          className={cn(
-                            rowClass,
-                            'cursor-pointer',
-                            // Com o popover de agendamento aberto, a linha fica destacada.
-                            active ? 'bg-slate-100' : 'hover:bg-slate-50 focus-visible:bg-slate-50',
-                          )}
-                        >
-                          {row}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-
-      {/* Rodapé (fixo), como as abas dos cenários na grade: todos, livres ou agendados. */}
-      <StatusTabs value={active.status} onChange={(status) => onFilterChange({ ...active, status })} />
+                          <button
+                            type="button"
+                            data-slot-row={slotKey(slot)}
+                            aria-expanded={active}
+                            onClick={() => onOpenSlot(slot)}
+                            // Botão direito: o menu de opções do horário (no celular, segurar o dedo não abre).
+                            onContextMenu={(e) => {
+                              if (readOnly || !onSlotContextMenu || lastPointerWasTouch()) return
+                              e.preventDefault()
+                              onSlotContextMenu(slot, e.clientX, e.clientY)
+                            }}
+                            aria-label={
+                              appointment
+                                ? [time, slot.scheduleName].filter(Boolean).join(', ') + `: ${appointment.title}`
+                                : readOnly
+                                  ? `${time}: livre (${slot.categoryName})`
+                                  : `Agendar ${time} com ${slot.scheduleName} (${slot.categoryName})`
+                            }
+                            className={cn(
+                              rowClass,
+                              'cursor-pointer',
+                              // Com o popover de agendamento aberto, a linha fica destacada.
+                              active ? 'bg-slate-100' : 'hover:bg-slate-50 focus-visible:bg-slate-50',
+                            )}
+                          >
+                            {row}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
     </>
   )
 }
@@ -444,220 +527,6 @@ function AgendaDays({
 /** Linha de um horário na lista (um botão). */
 const rowClass =
   'group flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-inset'
-
-const chipClass = (active: boolean) =>
-  cn(
-    'flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap ring-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-1',
-    active
-      ? 'bg-(--theme-accent) text-white ring-(--theme-accent) focus-visible:ring-(--theme-accent)'
-      : 'text-(--theme-text-700) ring-slate-200 hover:bg-slate-50 focus-visible:ring-slate-400',
-  )
-
-const STATUS_OPTIONS: { value: AgendaFilter['status']; label: string }[] = [
-  { value: 'all', label: 'Todos' },
-  { value: 'free', label: 'Livres' },
-  { value: 'booked', label: 'Agendados' },
-]
-
-/**
- * Rodapé da agenda: a situação (todos, livres ou agendados) em abas, no mesmo visual das abas dos cenários embaixo da
- * grade (fundo branco; a escolhida com a linha de destaque em cima e o texto em negrito).
- */
-function StatusTabs({
-  value,
-  onChange,
-}: {
-  value: AgendaFilter['status']
-  onChange: (status: AgendaFilter['status']) => void
-}) {
-  return (
-    <div className="flex h-[38px] shrink-0 items-stretch border-t border-(--theme-border-strong) bg-white select-none print:hidden">
-      <div role="tablist" aria-label="Situação" className="flex min-w-0 items-stretch overflow-x-auto">
-        {STATUS_OPTIONS.map((o) => {
-          const selected = o.value === value
-          return (
-            <button
-              key={o.value}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => onChange(o.value)}
-              className={cn(
-                '-mt-px flex shrink-0 cursor-pointer items-center border-t-2 border-r border-r-(--theme-border) px-3.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-inset',
-                selected
-                  ? 'border-t-(--theme-accent) font-medium text-(--theme-text-900)'
-                  : 'border-t-transparent text-(--theme-text-500) hover:bg-slate-50 hover:text-(--theme-text-900)',
-              )}
-            >
-              {o.label}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-/**
- * Barra de filtros da agenda, tudo à esquerda e no mesmo formato de botão: o período e os de cronograma e de categoria
- * (nenhum marcado = todos). No celular, rola na horizontal. A situação (todos, livres ou agendados) fica no rodapé.
- */
-function AgendaFilters({
-  leading,
-  schedules,
-  categories,
-  filter,
-  onChange,
-}: {
-  /** No começo da barra (as datas). */
-  leading: ReactNode
-  schedules: Schedule[]
-  categories: Category[]
-  filter: AgendaFilter
-  onChange: (filter: AgendaFilter) => void
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Filtros"
-      className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-(--theme-border) px-3 py-2.5 [scrollbar-width:none]"
-    >
-      {leading}
-      {/* Tudo à esquerda, no mesmo formato: cronograma e categoria. */}
-      {schedules.length > 0 && (
-        <FilterButton
-          label="Cronograma"
-          pluralLabel="Cronogramas"
-          options={schedules.map((s) => ({
-            id: s.id,
-            name: s.name,
-            mark: (
-              <span
-                aria-hidden
-                className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-semibold text-(--theme-text-600)"
-              >
-                {initials(s.name)}
-              </span>
-            ),
-          }))}
-          selected={filter.scheduleIds}
-          onChange={(scheduleIds) => onChange({ ...filter, scheduleIds })}
-        />
-      )}
-      {categories.length > 0 && (
-        <FilterButton
-          label="Categoria"
-          pluralLabel="Categorias"
-          options={categories.map((c) => ({
-            id: c.id,
-            name: c.name,
-            mark: <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />,
-          }))}
-          selected={filter.categoryIds}
-          onChange={(categoryIds) => onChange({ ...filter, categoryIds })}
-        />
-      )}
-    </div>
-  )
-}
-
-/** Um item marcável da lista do botão de filtros. */
-function CheckRow({ checked, onClick, children }: { checked: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={onClick}
-      className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-sm text-(--theme-text-800) outline-none hover:bg-slate-100 focus-visible:bg-slate-100"
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'grid size-4 shrink-0 place-items-center rounded border transition-colors',
-          checked ? 'border-(--theme-accent) bg-(--theme-accent) text-white' : 'border-slate-300 bg-white',
-        )}
-      >
-        {checked && <Check size={12} strokeWidth={3} />}
-      </span>
-      {children}
-    </button>
-  )
-}
-
-/**
- * Botão de filtro (cronograma ou categoria): abre a lista para marcar (nenhum marcado = todos). Com um marcado, o botão
- * mostra o nome; com vários, quantos — e fica destacado.
- */
-function FilterButton({
-  label,
-  pluralLabel,
-  options,
-  selected,
-  onChange,
-}: {
-  label: string
-  pluralLabel: string
-  options: { id: string; name: string; mark: ReactNode }[]
-  selected: string[]
-  onChange: (ids: string[]) => void
-}) {
-  const count = selected.length
-  const text =
-    count === 0
-      ? label
-      : count === 1
-        ? (options.find((o) => o.id === selected[0])?.name ?? label)
-        : `${pluralLabel} · ${count}`
-  return (
-    <BasePopover.Root>
-      <BasePopover.Trigger
-        aria-label={count ? `${pluralLabel}: ${count} marcados` : `Filtrar por ${label.toLowerCase()}`}
-        className={cn(chipClass(count > 0), 'pr-2 data-popup-open:ring-2')}
-      >
-        <span className="max-w-40 truncate">{text}</span>
-        <ChevronDown size={14} className="shrink-0 opacity-70" />
-      </BasePopover.Trigger>
-      <BasePopover.Portal>
-        <BasePopover.Positioner
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          collisionPadding={8}
-          className="z-60 outline-none"
-        >
-          <BasePopover.Popup className="theme-neutral max-h-(--available-height) w-60 origin-(--transform-origin) overflow-y-auto rounded-xl border border-(--theme-border) bg-white p-1.5 shadow-lg outline-none transition-[scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-            <div role="group" aria-label={pluralLabel}>
-              {options.map((o) => (
-                <CheckRow
-                  key={o.id}
-                  checked={selected.includes(o.id)}
-                  onClick={() =>
-                    onChange(selected.includes(o.id) ? selected.filter((x) => x !== o.id) : [...selected, o.id])
-                  }
-                >
-                  {o.mark}
-                  <span className="truncate">{o.name}</span>
-                </CheckRow>
-              ))}
-            </div>
-            {count > 0 && (
-              <div className="mt-1.5 border-t border-(--theme-border) pt-1.5">
-                <button
-                  type="button"
-                  onClick={() => onChange([])}
-                  className="flex h-9 w-full cursor-pointer items-center rounded-lg px-2 text-sm text-(--theme-text-600) outline-none hover:bg-slate-100 hover:text-(--theme-text-900) focus-visible:bg-slate-100"
-                >
-                  Desmarcar todos
-                </button>
-              </div>
-            )}
-          </BasePopover.Popup>
-        </BasePopover.Positioner>
-      </BasePopover.Portal>
-    </BasePopover.Root>
-  )
-}
 
 /**
  * Configuração da agenda sem nenhuma categoria: ocupa a área toda, centralizada (como a pergunta das categorias que

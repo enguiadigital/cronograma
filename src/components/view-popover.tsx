@@ -6,6 +6,7 @@ import { formatDateLong } from '../lib/dates'
 import { DAYS, formatRange } from '../lib/time'
 import type { Activity, Category } from '../types'
 import { AnchoredPopover } from './anchored-popover'
+import { slotPopoverPlacement } from './slot-popover-placement'
 import { TooltipButton } from './tooltip'
 
 type Shell = {
@@ -41,6 +42,7 @@ export function ActivityViewPopover({
 
 export function SlotViewPopover({ slot, ...shell }: Shell & { slot: DatedSlot }) {
   const { appointment } = slot
+  const [placement] = useState(() => slotPopoverPlacement(shell.getAnchor))
   const time = (
     <Row icon={<Clock size={16} />}>
       <span className="first-letter:uppercase">{formatDateLong(slot.date)}</span>
@@ -52,16 +54,8 @@ export function SlotViewPopover({ slot, ...shell }: Shell & { slot: DatedSlot })
     <AnchoredPopover
       {...shell}
       label={appointment ? 'Agendamento' : 'Horário livre'}
-      placement={{
-        side: 'bottom',
-        align: 'center',
-        // Topo do popover no topo da linha e, na horizontal, no centro da tela (como o popover de agendar).
-        sideOffset: ({ anchor }) => -anchor.height,
-        alignOffset: () => {
-          const r = shell.getAnchor()?.getBoundingClientRect()
-          return r ? window.innerWidth / 2 - (r.left + r.width / 2) : 0
-        },
-      }}
+      // Como o popover de agendar: na lista, no centro da tela com o topo no topo da linha; na grade, ao lado do bloco.
+      placement={placement}
     >
       {appointment ? (
         <Rows>

@@ -10,6 +10,7 @@ import {
   DEFAULT_AGENDA_PREFS,
   isFiltering,
   parseAgendaPrefs,
+  layoutLanes,
   monthOf,
   weekOf,
 } from './agenda'
@@ -270,13 +271,33 @@ describe('opções salvas da agenda', () => {
       period: 'custom',
       customRange: { start: '2026-12-28', end: '2026-12-30' },
       filter: { scheduleIds: ['b'], categoryIds: ['reuniao'], status: 'free' },
+      view: 'grid',
+      filtersOpen: true,
     }
     expect(parseAgendaPrefs(JSON.parse(JSON.stringify(prefs)))).toEqual(prefs)
     expect(parseAgendaPrefs({ period: 'today' }).period).toBe('today')
+    expect(parseAgendaPrefs({ view: 'grid' }).view).toBe('grid')
+    expect(parseAgendaPrefs({ view: 'tabela' }).view).toBe('list')
   })
   it('datas escolhidas inválidas voltam para a semana', () => {
     expect(
       parseAgendaPrefs({ period: 'custom', customRange: { start: '2026-12-30', end: '2026-12-28' } }),
     ).toMatchObject({ period: 'week', customRange: null })
+  })
+})
+
+describe('grade da agenda', () => {
+  it('põe lado a lado só os horários que se sobrepõem', () => {
+    const slot = (startMinutes: number, endMinutes: number) => ({ startMinutes, endMinutes })
+    expect(layoutLanes([slot(480, 540), slot(540, 600)])).toEqual([
+      { lane: 0, lanes: 1 },
+      { lane: 0, lanes: 1 },
+    ])
+    expect(layoutLanes([slot(480, 600), slot(510, 540), slot(540, 570), slot(600, 660)])).toEqual([
+      { lane: 0, lanes: 2 },
+      { lane: 1, lanes: 2 },
+      { lane: 1, lanes: 2 },
+      { lane: 0, lanes: 1 },
+    ])
   })
 })

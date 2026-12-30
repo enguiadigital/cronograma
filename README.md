@@ -145,17 +145,21 @@ algo muda). O logo fica à esquerda do título de cada aba.
 - **Excluir** (menu do cronograma): exclui o cronograma e as atividades dele, após confirmação (um Ctrl+Z desfaz).
 - **Agenda** (caderno de agendamento; o logo no topo da barra lateral; no celular, a aba **Agenda**,
   a página principal): uma visualização dos horários das atividades de todos os cronogramas, dia a dia, num
-  intervalo de datas — por padrão, sempre a **semana de hoje** (segunda a domingo). No começo da barra de filtros, o **período**: um botão
-  como os outros da barra, com o nome do atalho escolhido (ex.: "Esta semana") ou as datas ("22 de dez. a 24 de dez."),
+  intervalo de datas — por padrão, sempre a **semana de hoje** (segunda a domingo). No header, à direita do **+** (novo
+  agendamento), o botão **Filtros** (com um ponto quando há cronograma ou categoria marcados) abre um painel ao lado da
+  agenda, igual ao "Mais detalhes" (em telas menores, um drawer que sobe de baixo; aberto ou fechado como da última
+  vez), com as seções **Período**, **Situação** (Todos, Livres ou Agendados), **Visualização** (Lista ou Grade), **Cronogramas** e **Categorias** (caixas de
+  marcar; nenhuma marcada = todos; "Todos" desmarca a seção e **Limpar filtros**, tudo). O **período** é um botão
+  com o nome do atalho escolhido (ex.: "Esta semana") ou as datas ("22 de dez. a 24 de dez."),
   que abre um painel no estilo do app: à esquerda, os atalhos — **Hoje**, **Amanhã**, **Ontem**, **Esta semana**,
   **Próxima semana**, **Semana passada**, **Este mês**, **Próximo mês** (tocar num já aplica e fecha; o escolhido fica
   com ✓) —; ao lado, o calendário do [baseui-cn](https://www.baseui-cn.com/docs/components/date-picker) (dois meses; no
   celular, um, com os atalhos numa faixa em cima; semanas de segunda a domingo) para marcar início e fim, que só vale ao
   tocar em **Aplicar** (embaixo, as datas marcadas e **Cancelar**).
-  No rodapé, como as abas dos cenários embaixo da grade, a **situação** em abas: **Todos**, **Livres** e **Agendados**.
+  No painel dos filtros, também a **situação**: **Todos**, **Livres** e **Agendados** (livres ou agendados contam no ponto do botão).
   Em cada dia, os horários ficam em ordem de início e, no mesmo horário, na ordem dos cronogramas. O dia de hoje aparece com a etiqueta "Hoje"; dias
-  sem horário não aparecem. Clicar numa bolinha da barra lateral volta para a grade daquele cronograma. As opções da agenda — período, datas escolhidas, situação, cronogramas e
-  categorias — também (`cronograma:agenda`), e voltam como estavam ("Hoje" e "Esta semana" acompanham o dia).
+  sem horário não aparecem. Clicar numa bolinha da barra lateral volta para a grade daquele cronograma. As opções da agenda — período, datas escolhidas, situação, cronogramas,
+  categorias, visualização e o painel dos filtros — também (`cronograma:agenda`), e voltam como estavam ("Hoje" e "Esta semana" acompanham o dia).
 - **Categorias que aceitam agendamentos:** só as atividades das categorias que aceitam aparecem como horários livres
   (e só elas entram no filtro de Categoria). Enquanto nenhuma categoria tem essa escolha guardada, a agenda mostra só a
   pergunta **"Quais categorias podem receber agendamentos?"**, centralizada na área toda (sem filtros nem horários),
@@ -176,6 +180,14 @@ algo muda). O logo fica à esquerda do título de cada aba.
   agendado para editar ou excluir (lixeira no cabeçalho do popover). No computador, o botão direito num horário abre as
   opções dele: livre, **Agendar**; agendado, **Editar**, **Abrir link** (online, com o link preenchido) e **Excluir**.
   Tudo entra no desfazer.
+- **Visualização** (Lista ou Grade, no painel dos filtros; a escolha fica salva): **Lista**, os horários dia
+  a dia (como acima); **Grade**, os dias do período um embaixo do outro (os sem horário não aparecem), cada um com a
+  linha do dia (nome, "Hoje" e a contagem, fixa no topo enquanto rola os horários dele) e os horários à esquerda, como
+  na grade do cronograma; uma coluna por cronograma (os do filtro), com a bolinha e o nome no cabeçalho fixo
+  (agendamentos avulsos, sem cronograma, numa coluna "Sem cronograma"). Abre rolada até hoje; com um dia só, as
+  linhas esticam para ocupar a altura toda. Livre fica claro, com a cor da categoria na
+  borda; agendado, na cor da categoria, com o título, o horário e o local. Clique e botão direito funcionam como na
+  lista; os filtros de categoria e Todos/Livres/Agendados valem nas duas.
   **Mudanças no cronograma não afetam o que já foi agendado:** o agendamento guarda uma cópia do horário (data, início,
   fim, cronograma e categoria, com nome e cor). Mover, esticar ou excluir a atividade, trocar a categoria dela ou excluir
   a categoria ou o cronograma não muda nem apaga o agendamento (se o cronograma ou a categoria ainda existem, aparecem os
@@ -305,6 +317,8 @@ src/
 │   ├── date-field.tsx          # campo de data padrão (agendamento): digitável (DD/MM/AAAA, hoje, amanhã…) + calendário
 │   ├── time-field.tsx          # campo de hora padrão (agendamento, atividade, período da grade): texto livre + sugestões
 │   ├── period-picker.tsx       # período da agenda: atalhos + calendário (o DateRangePicker do baseui-cn)
+│   ├── agenda-filters-panel.tsx  # filtros da agenda (painel lateral/drawer): período, situação, visualização, cronogramas, categorias
+│   ├── agenda-grid.tsx         # agenda em grade: os dias em linhas, os horários à esquerda e os cronogramas em colunas
 │   ├── ui/                     # copiados do baseui-cn (date-picker e o que ele usa: button, field, input, popover, spinner);
 │   │                           # o date-picker foi traduzido (pt-BR); cores ligadas às do app em index.css; `@/` = src/
 │   ├── schedule-grid.tsx       # grade com cabeçalho e coluna de horários fixos
@@ -340,7 +354,7 @@ src/
 │   ├── select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
 ├── pages/                      # as telas (as rotas ficam em router.tsx; app.tsx escolhe qual mostrar)
-│   ├── agenda-page.tsx         # tela da agenda: período (hoje, semana, escolher período), botões Cronograma e Categoria, situação e horários dia a dia (clique para agendar)
+│   ├── agenda-page.tsx         # tela da agenda: header com + e Filtros, o painel dos filtros e os horários (lista ou grade)
 │   ├── landing.tsx             # landing page (hero, prévia interativa do app, cenários…)
 │   ├── mobile-home.tsx         # celular: aba "Cronogramas" (lista dos cronogramas)
 │   ├── mobile-settings.tsx     # celular: página Configurações (Conta e Categorias em abas)
@@ -394,7 +408,7 @@ No menu do cronograma (bolinha da barra lateral; no celular, o ⋯ da lista), **
 link** publica uma cópia só de leitura do cronograma e mostra o link (`/s/{id}`), com **Copiar link** e **Parar de
 compartilhar**. Qualquer pessoa com o link vê, sem login, a mesma agenda e a mesma grade do app, ocupando a tela toda:
 o link abre os agendamentos do cronograma (a agenda, com os horários livres, os filtros de período e categoria e as
-abas Todos/Livres/Agendados) e `/s/{id}/schedule` mostra a grade (o cenário principal) com o **Mais detalhes** (o
+Todos/Livres/Agendados, no painel dos filtros) e `/s/{id}/schedule` mostra a grade (o cenário principal) com o **Mais detalhes** (o
 botão à direita do header abre o painel ao lado da grade, ou o drawer em telas menores, com as horas e atividades por
 categoria e por dia; a página só lê, neste aparelho, a preferência de deixar o painel aberto). No computador, uma barra
 lateral como a do app, com o logo e os ícones **Agenda** e **Cronograma** (nome no tooltip); no celular, os dois numa

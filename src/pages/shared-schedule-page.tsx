@@ -122,27 +122,13 @@ export function SharedSchedulePage({ agenda }: { agenda: boolean }) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Desktop: 12px de espaço à direita e embaixo, cantos arredondados (no celular, o card vai até as bordas). */}
         <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col print:p-0', !mobile && 'pr-3 pb-3')}>
-          {/*
-            Header: o nome do cronograma sempre no meio; à esquerda, no celular, o logo; à direita, no cronograma, o
-            "Mais detalhes". (No desktop, -mr-3 desfaz o espaço da direita, como na tela do cronograma do app.)
-          */}
-          <header
-            className={cn(
-              'grid min-h-15 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:mr-0 print:px-0',
-              !mobile && '-mr-3',
-            )}
-          >
-            <div className="flex justify-self-start">{mobile && <Logo className="size-9 shrink-0" />}</div>
-            <h1 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
-              {schedule.name}
-            </h1>
-            <div className="flex justify-self-end">{!agenda && <DetailsToggle state={details} />}</div>
-          </header>
           {agenda ? (
+            // A agenda tem o próprio header (o nome do cronograma no meio e, à direita, os filtros).
             <AgendaPage
               data={data}
               readOnly
-              hideHeader
+              title={schedule.name}
+              headerStart={mobile ? <Logo className="size-9 shrink-0" /> : undefined}
               activeSlotKey={openSlot ? slotKey(openSlot) : null}
               onOpenSlot={(slot) => setOpenSlot((open) => (open && slotKey(open) === slotKey(slot) ? null : slot))}
               onNewAppointment={noop}
@@ -151,7 +137,27 @@ export function SharedSchedulePage({ agenda }: { agenda: boolean }) {
               onManageCategories={noop}
             />
           ) : (
-            <SharedGrid data={data} schedule={schedule} mobile={mobile} details={details} />
+            <>
+              {/*
+                Header do cronograma: o nome sempre no meio; à esquerda, no celular, o logo; à direita, o "Mais
+                detalhes". (No desktop, -mr-3 desfaz o espaço da direita, como na tela do cronograma do app.)
+              */}
+              <header
+                className={cn(
+                  'grid min-h-15 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 print:mr-0 print:px-0',
+                  !mobile && '-mr-3',
+                )}
+              >
+                <div className="flex justify-self-start">{mobile && <Logo className="size-9 shrink-0" />}</div>
+                <h1 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
+                  {schedule.name}
+                </h1>
+                <div className="flex justify-self-end">
+                  <DetailsToggle state={details} />
+                </div>
+              </header>
+              <SharedGrid data={data} schedule={schedule} mobile={mobile} details={details} />
+            </>
           )}
         </div>
         {/* Celular: os links da agenda e do cronograma numa barra embaixo, como as abas do app. */}

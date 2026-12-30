@@ -44,10 +44,26 @@ export const NO_FILTER: AgendaFilter = { scheduleIds: [], categoryIds: [], statu
 /** Período da agenda: hoje, a semana de hoje ou datas escolhidas. */
 export type AgendaPeriod = 'today' | 'week' | 'custom'
 
-/** O que fica salvo da agenda: o período (e as datas escolhidas) e os filtros. */
-export type AgendaPrefs = { period: AgendaPeriod; customRange: DateRange | null; filter: AgendaFilter }
+/** Visualização da agenda: em lista (dia a dia) ou em grade (um dia, os horários à esquerda e os cronogramas em cima). */
+export type AgendaView = 'list' | 'grid'
 
-export const DEFAULT_AGENDA_PREFS: AgendaPrefs = { period: 'week', customRange: null, filter: NO_FILTER }
+/** O que fica salvo da agenda: o período (e as datas escolhidas), os filtros, a visualização e o painel de filtros. */
+export type AgendaPrefs = {
+  period: AgendaPeriod
+  customRange: DateRange | null
+  filter: AgendaFilter
+  view: AgendaView
+  /** Painel dos filtros aberto (telas grandes). */
+  filtersOpen: boolean
+}
+
+export const DEFAULT_AGENDA_PREFS: AgendaPrefs = {
+  period: 'week',
+  customRange: null,
+  filter: NO_FILTER,
+  view: 'list',
+  filtersOpen: false,
+}
 
 const isIdList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
 
@@ -66,7 +82,38 @@ export function parseAgendaPrefs(value: unknown): AgendaPrefs {
     categoryIds: isIdList(f.categoryIds) ? f.categoryIds : [],
     status: f.status === 'free' || f.status === 'booked' ? f.status : 'all',
   }
-  return { period, customRange, filter }
+  return { period, customRange, filter, view: v.view === 'grid' ? 'grid' : 'list', filtersOpen: v.filtersOpen === true }
+}
+
+/**
+ * Lado a lado, na grade da agenda, os horários de uma coluna que se sobrepõem: para cada um (na ordem recebida), a
+ * faixa (`lane`, a partir de 0) e quantas faixas tem o grupo de sobrepostos dele (`lanes`). Sem sobreposição: 0 de 1.
+ */
+export function layoutLanes(
+  slots: Pick<DatedSlot, 'startMinutes' | 'endMinutes'>[],
+): { lane: number; lanes: number }[] {
+  const order = slots.map((_, i) => i).sort((a, b) => slots[a].startMinutes - slots[b].startMinutes)
+  const result: { lane: number; lanes: number }[] = slots.map(() => ({ lane: 0, lanes: 1 }))
+  let group: number[] = []
+  let laneEnds: number[] = []
+  let groupEnd = -1
+  const close = () => group.forEach((i) => (result[i].lanes = laneEnds.length))
+  for (const i of order) {
+    const { startMinutes, endMinutes } = slots[i]
+    if (startMinutes >= groupEnd) {
+      close()
+      group = []
+      laneEnds = []
+    }
+    let lane = laneEnds.findIndex((end) => end <= startMinutes)
+    if (lane === -1) lane = laneEnds.push(endMinutes) - 1
+    else laneEnds[lane] = endMinutes
+    result[i].lane = lane
+    group.push(i)
+    groupEnd = Math.max(groupEnd, endMinutes)
+  }
+  close()
+  return result
 }
 
 export const isFiltering = (f: AgendaFilter) =>

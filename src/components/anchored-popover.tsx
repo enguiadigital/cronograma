@@ -40,6 +40,9 @@ type Props = {
   initialFocus?: RefObject<HTMLElement | null>
 }
 
+/** Posição do popover em relação ao elemento (padrão: à direita, alinhado em cima; à esquerda, se não couber). */
+export type PopoverPlacement = NonNullable<Props['placement']>
+
 /**
  * Popover não modal (Popover do Base UI) ancorado a um elemento, aberto enquanto estiver montado:
  * aparece à direita dele (ou à esquerda, se não couber) e acompanha a rolagem. Fecha com Esc ou com um
