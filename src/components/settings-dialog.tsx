@@ -36,7 +36,7 @@ type Props = {
  * celular, a aba "Configurações" do rodapé é uma página, ver MobileSettings), com uma barra lateral para trocar de seção (no celular, abas no topo):
  * - **Categorias:** "Nova categoria" e a lista para renomear, trocar a cor, reordenar e excluir, num rascunho:
  *   "Salvar" aplica tudo de uma vez (um passo de desfazer); "Cancelar", Esc ou fechar descartam.
- * - **Conta** (a primeira): a conta do Google (com o Firebase configurado: "Sair da conta") e o tema
+ * - **Conta** (a primeira): a conta do Google (com o Firebase configurado: foto, nome, e-mail e "Sair da conta") e o tema
  *   do app, aplicado na hora.
  */
 export function SettingsDialog({
@@ -238,7 +238,7 @@ export function CategoriesSection({
 
 /**
  * Conta, a primeira seção: a conta do Google (com o Firebase configurado) e, embaixo, o tema do app.
- * - Conta: com login, o botão "Sair da conta"; sem login, o que muda ao entrar e "Entrar com o Google".
+ * - Conta: com login, o usuário (foto, nome e e-mail, sem card) e "Sair da conta"; sem login, o que muda ao entrar e "Entrar com o Google".
  * - Tema: "Padrão" e as cores do Tailwind, aplicado na hora.
  * `page`: na página do celular (sem rolagem própria; quem rola é a página).
  */
@@ -274,14 +274,38 @@ export function AccountSection({
       />
       <div className={page ? 'px-4 pb-4' : 'min-h-0 flex-1 overflow-y-auto px-6 pb-6'}>
         {!firebaseEnabled ? null : auth.status === 'signed-in' ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => run(signOutOfGoogle, 'Não foi possível sair da conta.')}
-            className="btn btn-secondary btn-sm"
-          >
-            <LogOut size={14} /> Sair da conta
-          </button>
+          // O usuário (foto, nome e e-mail), sem card, e "Sair da conta" à direita.
+          <div className="flex items-center gap-3">
+            {auth.user.photoURL ? (
+              <img
+                src={auth.user.photoURL}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="size-10 shrink-0 rounded-full bg-slate-100"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-semibold text-(--theme-text-600)"
+              >
+                {(auth.user.name ?? auth.user.email ?? '?').slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-(--theme-text-900)">
+                {auth.user.name ?? 'Conta do Google'}
+              </p>
+              {auth.user.email && <p className="truncate text-sm text-(--theme-text-500)">{auth.user.email}</p>}
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(signOutOfGoogle, 'Não foi possível sair da conta.')}
+              className="btn btn-secondary btn-sm shrink-0"
+            >
+              <LogOut size={14} /> Sair da conta
+            </button>
+          </div>
         ) : (
           <div>
             <ul className="space-y-1.5 text-sm text-(--theme-text-600)">
