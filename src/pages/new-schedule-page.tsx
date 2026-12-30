@@ -69,7 +69,7 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel }: P
                 if (valid) onCreate({ name: trimmed, grid })
               }}
             >
-              <Dialog.Title className="text-2xl font-semibold text-(--theme-text-900)">Novo cronograma</Dialog.Title>
+              <Dialog.Title className="text-2xl font-semibold text-(--theme-text-900)">Novo profissional</Dialog.Title>
 
               <div>
                 <label htmlFor="new-schedule-name" className="label">
@@ -95,7 +95,7 @@ export function NewSchedulePage({ open = true, onClosed, onCreate, onCancel }: P
                   </button>
                 )}
                 <button type="submit" disabled={!valid} className="btn btn-primary">
-                  Criar cronograma
+                  Adicionar profissional
                 </button>
               </div>
             </form>

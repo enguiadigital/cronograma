@@ -51,9 +51,9 @@ export function SchedulePage({
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="grid flex-1 place-items-center border-t border-(--theme-border) p-10 text-center">
           <div>
-            <p className="font-medium text-(--theme-text-800)">Nenhum cronograma criado</p>
+            <p className="font-medium text-(--theme-text-800)">Nenhum profissional ainda</p>
             <button type="button" onClick={onCreateSchedule} className="btn btn-primary mt-3">
-              <Plus size={16} /> Novo cronograma
+              <Plus size={16} /> Novo profissional
             </button>
           </div>
         </div>
@@ -78,10 +78,10 @@ export function SchedulePage({
           // Celular: volta para a lista de cronogramas.
           <TooltipButton
             onClick={onBack}
-            content="Voltar para os cronogramas"
+            content="Voltar para os profissionais"
             side="bottom"
             className="btn-icon -ml-1 justify-self-start print:hidden"
-            aria-label="Voltar para os cronogramas"
+            aria-label="Voltar para os profissionais"
           >
             <ChevronLeft size={20} />
           </TooltipButton>

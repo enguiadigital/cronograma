@@ -798,7 +798,7 @@ export default function App() {
     apply((d) => ops.upsertSchedule(d, newSchedule))
     // (no lugar do "Novo cronograma" no histórico)
     openSchedule(newSchedule.id, true)
-    notify(`Cronograma “${newSchedule.name}” criado.`)
+    notify(`Profissional “${newSchedule.name}” criado.`)
   }
 
   /** Nova ordem dos cronogramas (arrastando as bolinhas na barra lateral); um passo de desfazer. */
@@ -827,20 +827,20 @@ export default function App() {
     // Na grade, abre a cópia; na agenda ou na lista, ela só fica marcada.
     if (screen === 'schedule') openSchedule(copy.id)
     else selectSchedule(copy.id)
-    notify(`Cronograma duplicado como “${copy.name}”.`)
+    notify(`Profissional duplicado como “${copy.name}”.`)
   }
 
   const removeSchedule = async (schedule: Schedule) => {
     const count = activityCounts.get(schedule.id) ?? 0
     const ok = await confirm({
-      title: 'Excluir cronograma?',
-      message: `O cronograma “${schedule.name}”${count ? ` e suas ${count} atividade(s) serão excluídas` : ' será excluído'}.`,
+      title: 'Excluir profissional?',
+      message: `O profissional “${schedule.name}”${count ? ` e as ${count} atividade(s) do cronograma dele serão excluídos` : ' será excluído'}.`,
       confirmLabel: 'Excluir',
       danger: true,
     })
     if (!ok) return
     apply((d) => ops.removeSchedule(d, schedule.id))
-    notify('Cronograma excluído.')
+    notify('Profissional excluído.')
     // Celular: excluído o cronograma aberto, volta para a lista.
     // (no desktop, a rota do excluído leva a outro cronograma: ver o efeito das rotas)
     if (mobile && screen === 'schedule' && schedule.id === scheduleId) backToMobileHome()
@@ -1742,7 +1742,7 @@ export default function App() {
                 ),
               )
             setEditScheduleId(null)
-            notify('Cronograma salvo.')
+            notify('Profissional salvo.')
           }}
         />
       )}

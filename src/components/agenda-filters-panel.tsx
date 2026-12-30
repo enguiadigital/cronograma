@@ -68,7 +68,7 @@ export function AgendaFiltersContent({
 
       {schedules.length > 0 && (
         <Section
-          title="Cronogramas"
+          title="Profissionais"
           className={sectionClassName}
           action={
             filter.scheduleIds.length > 0 && (
@@ -76,7 +76,7 @@ export function AgendaFiltersContent({
             )
           }
         >
-          <div role="group" aria-label="Cronogramas" className="-mx-2">
+          <div role="group" aria-label="Profissionais" className="-mx-2">
             {schedules.map((s) => (
               <CheckRow
                 key={s.id}

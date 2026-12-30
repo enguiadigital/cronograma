@@ -309,7 +309,10 @@ export function AccountSection({
         ) : (
           <div>
             <ul className="space-y-1.5 text-sm text-(--theme-text-600)">
-              <li>Cronogramas, categorias e agendamentos ficam salvos na sua conta e abrem em qualquer dispositivo.</li>
+              <li>
+                Profissionais, cronogramas, categorias e agendamentos ficam salvos na sua conta e abrem em qualquer
+                dispositivo.
+              </li>
               <li>Na primeira vez, o que já está neste navegador vai para a conta.</li>
             </ul>
             <button

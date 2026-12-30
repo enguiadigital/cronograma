@@ -262,13 +262,14 @@ function EmptyState({ onCreate }: { onCreate?: () => void }) {
         <span className="mx-auto grid size-12 place-items-center rounded-full bg-slate-100 text-(--theme-icon)">
           <NotebookPen size={22} />
         </span>
-        <p className="mt-4 font-medium text-(--theme-text-900)">Nenhum cronograma ainda</p>
+        <p className="mt-4 font-medium text-(--theme-text-900)">Nenhum profissional ainda</p>
         <p className="mt-1 text-sm text-(--theme-text-500)">
-          A agenda mostra, dia a dia, os horários das atividades dos cronogramas. Crie um cronograma para começar.
+          A agenda mostra, dia a dia, os horários dos cronogramas dos profissionais. Adicione um profissional para
+          começar.
         </p>
         {onCreate && (
           <button type="button" onClick={onCreate} className="btn btn-primary mt-5">
-            <Plus size={16} /> Novo cronograma
+            <Plus size={16} /> Novo profissional
           </button>
         )}
       </div>
@@ -339,7 +340,7 @@ function AgendaDays({
               <p>
                 {filtering
                   ? 'Nenhum horário com esses filtros nessas datas.'
-                  : 'Nenhum horário nessas datas. Os horários vêm das atividades dos cronogramas.'}
+                  : 'Nenhum horário nessas datas. Os horários vêm dos cronogramas dos profissionais.'}
               </p>
               {filtering && (
                 <button
@@ -545,8 +546,8 @@ function NoCategories({ onCreate }: { onCreate: () => void }) {
         Crie as categorias primeiro
       </h3>
       <p className="mt-1.5 max-w-md text-sm text-pretty text-(--theme-text-600)">
-        Os horários da agenda vêm das atividades dos cronogramas, e cada atividade tem uma categoria (ex.: Atendimento,
-        Reunião). Depois de criar, escolha quais podem receber agendamentos.
+        Os horários da agenda vêm dos cronogramas dos profissionais, e cada atividade tem uma categoria (ex.:
+        Atendimento, Reunião). Depois de criar, escolha quais podem receber agendamentos.
       </p>
       <button type="button" onClick={onCreate} className="btn btn-primary mt-6">
         Criar categorias

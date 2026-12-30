@@ -39,7 +39,7 @@ export function createDefaultData(): AppData {
     schedules: [
       {
         id: scheduleId,
-        name: 'Cronograma de exemplo',
+        name: 'Profissional de exemplo',
         grid: defaultGrid(),
         scenarios: [{ id: scenarioId, name: 'Cenário 1' }],
         mainScenarioId: scenarioId,

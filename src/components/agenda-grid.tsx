@@ -40,7 +40,7 @@ export function AgendaGrid({ days, schedules, today, activeSlotKey, onOpenSlot, 
 
   const columns: { id: string; name: string; avulso?: boolean }[] = [
     ...schedules.map((s) => ({ id: s.id, name: s.name })),
-    ...(allSlots.some((s) => !s.scheduleId) ? [{ id: NO_SCHEDULE, name: 'Sem cronograma', avulso: true }] : []),
+    ...(allSlots.some((s) => !s.scheduleId) ? [{ id: NO_SCHEDULE, name: 'Sem profissional', avulso: true }] : []),
   ]
   const columnOf = (s: DatedSlot) => s.scheduleId ?? NO_SCHEDULE
 

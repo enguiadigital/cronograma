@@ -254,7 +254,7 @@ describe('agendamento avulso (fora dos horários do cronograma)', () => {
   it('carrega dos dados sem cronograma nem categoria; o de um horário precisa deles', () => {
     expect(parseAppData({ ...data(), appointments: [loose, bianca] }).appointments).toEqual([loose, bianca])
     const { scheduleId: _, ...noSchedule } = book('b3', '2026-12-23')
-    expect(() => parseAppData({ ...data(), appointments: [noSchedule] })).toThrow(/cronograma ou a categoria/)
+    expect(() => parseAppData({ ...data(), appointments: [noSchedule] })).toThrow(/profissional ou a categoria/)
   })
 })
 

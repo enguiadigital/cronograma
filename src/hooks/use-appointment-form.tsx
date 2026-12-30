@@ -76,9 +76,7 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
   const [scheduleId, setScheduleId] = useState(
     () => slot?.scheduleId ?? (schedules.length === 1 ? schedules[0].id : ''),
   )
-  const [categoryId, setCategoryId] = useState(
-    () => slot?.categoryId ?? (bookable.length === 1 ? bookable[0].id : ''),
-  )
+  const [categoryId, setCategoryId] = useState(() => slot?.categoryId ?? (bookable.length === 1 ? bookable[0].id : ''))
   // Num horário, data/horário e cronograma/categoria aparecem como uma linha de texto cada; clicar nela mostra os campos
   // (e foca o primeiro). No avulso novo, os campos já aparecem.
   const [editWhen, setEditWhen] = useState(!slot)
@@ -230,7 +228,7 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
       {!editWho ? (
         <SummaryLine
           icon={<User size={16} />}
-          label="Editar cronograma e categoria"
+          label="Editar profissional e categoria"
           onClick={() => {
             setEditWho(true)
             setFocusId('appointment-schedule')
@@ -251,10 +249,10 @@ export function useAppointmentForm({ slot, schedules, categories, onSave, onDele
         <>
           <Select
             id="appointment-schedule"
-            label="Cronograma"
+            label="Profissional"
             labelClassName="sr-only"
             icon={<User size={16} />}
-            placeholder="Cronograma"
+            placeholder="Profissional"
             value={schedules.some((s) => s.id === scheduleId) ? scheduleId : ''}
             options={schedules.map((s) => ({ value: s.id, label: s.name }))}
             onChange={setScheduleId}

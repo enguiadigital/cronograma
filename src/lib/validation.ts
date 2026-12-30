@@ -23,7 +23,7 @@ export function parseAppData(raw: unknown): AppData {
 
   const schedules: Schedule[] = asArray(input.schedules, 'schedules').map((a, i) => {
     if (!isObject(a) || !nonEmptyString(a.id) || !nonEmptyString(a.name)) {
-      throw new Error(`Cronograma #${i + 1} inválido (precisa de "id", "name" e "grid").`)
+      throw new Error(`Profissional #${i + 1} inválido (precisa de "id", "name" e "grid").`)
     }
     try {
       return {
@@ -34,7 +34,7 @@ export function parseAppData(raw: unknown): AppData {
         ...(nonEmptyString(a.shareId) ? { shareId: a.shareId } : {}),
       }
     } catch (error) {
-      throw new Error(`Cronograma "${a.name}": ${(error as Error).message}`)
+      throw new Error(`Profissional "${a.name}": ${(error as Error).message}`)
     }
   })
 
@@ -46,7 +46,7 @@ export function parseAppData(raw: unknown): AppData {
     return { id: c.id, name: c.name, color, ...(typeof c.bookable === 'boolean' ? { bookable: c.bookable } : {}) }
   })
 
-  assertUniqueIds(schedules, 'cronogramas')
+  assertUniqueIds(schedules, 'profissionais')
   assertUniqueIds(categories, 'categorias')
   const scheduleById = new Map(schedules.map((a) => [a.id, a]))
   const categoryIds = new Set(categories.map((c) => c.id))
@@ -56,7 +56,7 @@ export function parseAppData(raw: unknown): AppData {
     const label = `Atividade #${i + 1}`
     if (!isObject(a) || !nonEmptyString(a.id)) throw new Error(`${label} inválida.`)
     const schedule = typeof a.scheduleId === 'string' ? scheduleById.get(a.scheduleId) : undefined
-    if (typeof a.scheduleId !== 'string' || !schedule) throw new Error(`${label}: cronograma inexistente.`)
+    if (typeof a.scheduleId !== 'string' || !schedule) throw new Error(`${label}: profissional inexistente.`)
     const grid = schedule.grid
     // `versionId`: nome do campo antes de "versão" virar "cenário". Sem nenhum (dados de antes dos cenários): fica no
     // principal.
@@ -141,7 +141,7 @@ function parseAppointments(
       const scheduleId = nonEmptyString(a.scheduleId) ? a.scheduleId : undefined
       const categoryId = nonEmptyString(a.categoryId) ? a.categoryId : undefined
       if (nonEmptyString(a.activityId) && (!scheduleId || !categoryId)) {
-        throw new Error(`${label}: falta o cronograma ou a categoria do horário.`)
+        throw new Error(`${label}: falta o profissional ou a categoria do horário.`)
       }
       const color = typeof a.categoryColor === 'string' ? normalizeHex(a.categoryColor) : null
       slot = {

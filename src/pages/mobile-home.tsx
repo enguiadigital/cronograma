@@ -67,7 +67,7 @@ export function MobileHome({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-(--theme-bg) print:hidden">
       <PageHeader
-        title="Cronogramas"
+        title="Profissionais"
         start={headerStart}
         end={
           schedules.length > 1 && (
@@ -90,7 +90,7 @@ export function MobileHome({
               axis="y"
               values={order}
               onReorder={setOrder}
-              aria-label="Organizar cronogramas"
+              aria-label="Organizar profissionais"
               className={listClass}
             >
               {order.map((schedule) => (
@@ -156,7 +156,7 @@ export function MobileHome({
                   <span className="grid size-9 place-items-center rounded-full border border-dashed border-current">
                     <Plus size={16} />
                   </span>
-                  Novo cronograma
+                  Novo profissional
                 </button>
               </li>
             </ul>

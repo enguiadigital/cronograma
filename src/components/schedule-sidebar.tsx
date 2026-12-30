@@ -67,7 +67,7 @@ export function ScheduleSidebar({
   return (
     <TooltipProvider>
       <nav
-        aria-label="Cronogramas"
+        aria-label="Profissionais"
         // Padding de 12px, igual ao do header (a largura acompanha: ícone de 36px + 2 × 12px).
         className="flex w-15 shrink-0 flex-col items-center gap-3 bg-(--theme-bg) p-3 print:hidden"
       >
@@ -188,8 +188,8 @@ export function ScheduleSidebar({
           })}
         </Reorder.Group>
         <TooltipButton
-          content="Novo cronograma"
-          aria-label="Novo cronograma"
+          content="Novo profissional"
+          aria-label="Novo profissional"
           onClick={onCreate}
           className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-dashed border-(--theme-border-strong) text-(--theme-text-500) outline-none hover:border-(--theme-icon)/60 hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
         >

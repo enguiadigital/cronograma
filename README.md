@@ -1,7 +1,8 @@
 # Cronograma
 
-Aplicação web para montar cronogramas semanais: vários **cronogramas** (por exemplo, um por pessoa, equipe ou sala), cada um
-com a própria grade (dias e período), e **categorias** compartilhadas por todos. O tema de cores é um só para o app todo. A grade é semanal, em blocos de
+Aplicação web para montar cronogramas semanais: vários **profissionais**, cada um com o seu **cronograma** (a grade
+semanal dele, com os próprios dias e período; na interface, a pessoa é "profissional" e a grade, "cronograma"; no código e nas
+rotas continua `schedule`), e **categorias** compartilhadas por todos. O tema de cores é um só para o app todo. A grade é semanal, em blocos de
 30 minutos (por padrão de segunda a sábado, das 08:00 às 21:00; configurável por cronograma), com criação,
 movimentação e redimensionamento de atividades por clique e arraste.
 
@@ -11,7 +12,7 @@ agendados; clicando numa bolinha, a grade de um dos três cronogramas de exemplo
 agendamentos, filtros, categorias, cenários, resumo…), uma seção sobre os cenários (texto e uma prévia da aba Cenários em que clicar num
 cenário faz dele o principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre a tela de novo
 cronograma (Cancelar volta para onde estava). Sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app abre
-na agenda, com o aviso "Nenhum cronograma ainda" e o botão **Novo cronograma**.
+na agenda, com o aviso "Nenhum profissional ainda" e o botão **Novo profissional**.
 
 **Stack:** React 19 + TypeScript + Vite, Tailwind CSS v4, Base UI (`@base-ui/react`: Combobox, Dialog, Menu, Popover, Tooltip), Motion (animação ao reordenar as
 categorias), TanStack Router (rotas), Vitest. O arraste usa pointer events
@@ -36,7 +37,7 @@ npm run preview    # serve o build de produção
 npm run lint       # oxlint
 ```
 
-No primeiro acesso não há nenhum cronograma nem categoria: o app abre na agenda, com o botão **Novo cronograma** (nome
+No primeiro acesso não há nenhum cronograma nem categoria: o app abre na agenda, com o botão **Novo profissional** (nome
 e grade); as categorias são criadas depois, no campo Categoria da atividade.
 Para recomeçar do zero, limpe o localStorage do site.
 Os dados ficam na chave `cronograma:data`.
@@ -106,15 +107,15 @@ lateral. O painel de horas fica num card igual, ao lado da grade (no celular, ab
 cronograma e, à direita, o botão **Mais detalhes** (ícone de informação; liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
 No topo da barra lateral fica o logo, que abre a **agenda**; no fim dela, a **engrenagem**, que abre o modal **Configurações**: uma barra lateral com **Conta** (a primeira: a conta do Google, só com o botão **Sair da conta**, e embaixo o **Tema**, a cor do app, aplicada na hora) e **Categorias** (a lista das categorias, com Salvar e Cancelar).
 No celular, a página principal é a **agenda**, e uma barra de abas embaixo da tela (largura toda, ícone e nome) troca entre **Agenda**,
-**Cronogramas** (a lista; tocar num cronograma abre a página dele, sem a barra, com ‹ para voltar) e **Configurações** (uma
+**Profissionais** (a lista; tocar num profissional abre a página dele, sem a barra, com ‹ para voltar) e **Configurações** (uma
 página no lugar do modal do desktop: Conta (com o tema) e Categorias em abas no topo; em Categorias, Salvar e Cancelar aparecem quando
 algo muda). O logo fica à esquerda do título de cada aba.
 
-- **Novo cronograma:** o botão **+** da barra lateral (no celular, "Novo cronograma" na lista) abre uma tela inteira em branco
-  com o nome e a grade (dias e período, começando na padrão). **Criar cronograma** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
+- **Novo profissional:** o botão **+** da barra lateral (no celular, "Novo profissional" na lista) abre uma tela inteira em branco
+  com o nome e a grade (dias e período, começando na padrão). **Adicionar profissional** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
   sem criar. Excluir o último cronograma é permitido: a tela aparece e fica aberta até um novo ser criado (o Ctrl+Z continua
   desfazendo a exclusão). O cronograma aberto é lembrado. **Duplicar** copia também a grade.
-- **Editar cronograma** (menu do cronograma → Editar): um modal com o nome e a grade. A grade escolhe os dias da semana exibidos (de segunda a domingo) e o período
+- **Editar profissional** (menu do profissional → Editar): um modal com o nome e a grade. A grade escolhe os dias da semana exibidos (de segunda a domingo) e o período
   (início e fim, de 00:00 a 24:00, de 30 em 30 minutos: digitado, arredonda para a meia hora mais próxima) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
   Se alguma atividade dele ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.
   Ao colar atividades em outro cronograma, vale a grade do cronograma de destino.
@@ -148,7 +149,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   intervalo de datas — por padrão, sempre a **semana de hoje** (segunda a domingo). No header, à direita do **+** (novo
   agendamento), o botão **Filtros** (com um ponto quando há cronograma ou categoria marcados) abre um painel ao lado da
   agenda, igual ao "Mais detalhes" (em telas menores, um drawer que sobe de baixo; aberto ou fechado como da última
-  vez), com as seções **Período**, **Situação** (Todos, Livres ou Agendados), **Visualização** (Lista ou Grade), **Cronogramas** e **Categorias** (caixas de
+  vez), com as seções **Período**, **Situação** (Todos, Livres ou Agendados), **Visualização** (Lista ou Grade), **Profissionais** e **Categorias** (caixas de
   marcar; nenhuma marcada = todos; "Todos" desmarca a seção e **Limpar filtros**, tudo). O **período** é um botão
   com o nome do atalho escolhido (ex.: "Esta semana") ou as datas ("22 de dez. a 24 de dez."),
   que abre um painel no estilo do app: à esquerda, os atalhos — **Hoje**, **Amanhã**, **Ontem**, **Esta semana**,
@@ -184,7 +185,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   a dia (como acima); **Grade**, os dias do período um embaixo do outro (os sem horário não aparecem), cada um com a
   linha do dia (nome, "Hoje" e a contagem, fixa no topo enquanto rola os horários dele) e os horários à esquerda, como
   na grade do cronograma; uma coluna por cronograma (os do filtro), com a bolinha e o nome no cabeçalho fixo
-  (agendamentos avulsos, sem cronograma, numa coluna "Sem cronograma"). Abre rolada até hoje; com um dia só, as
+  (agendamentos avulsos, sem cronograma, numa coluna "Sem profissional"). Abre rolada até hoje; com um dia só, as
   linhas esticam para ocupar a altura toda. Livre fica claro, com a cor da categoria na
   borda; agendado, na cor da categoria, com o título, o horário e o local. Clique e botão direito funcionam como na
   lista; os filtros de categoria e Todos/Livres/Agendados valem nas duas.
@@ -200,7 +201,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   mesmo formulário e mais campos: **data** (padrão: hoje; `DateField`, no visual dos outros campos: dá para digitar —
   "24/12/2026", "24/12", "2412", "hoje", "amanhã"… — ou escolher no calendário, o mesmo do período da agenda, que abre
   ao clicar e acompanha o que é digitado), **início**
-  e **fim** (padrão: a próxima meia hora, por 1 hora), **cronograma** e **categoria** (obrigatórios; na categoria, só as que aceitam agendamentos; já escolhidos se só houver
+  e **fim** (padrão: a próxima meia hora, por 1 hora), **profissional** e **categoria** (obrigatórios; na categoria, só as que aceitam agendamentos; já escolhidos se só houver
   um). **Início** e **fim** são campos de hora livres (`TimeField`, o mesmo campo de hora usado em todo o app, com o
   Autocomplete do Base UI): aceitam qualquer
   horário digitado ("9", "930", "9:30", "9h30", "10:07"…) e o texto filtra a lista de sugestões, de 15 em 15 minutos

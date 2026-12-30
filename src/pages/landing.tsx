@@ -139,7 +139,7 @@ function Hero({ onCreate }: Props) {
       </div>
       <GridPreview />
       <p className="mt-4 text-sm text-(--theme-text-500)">
-        Clique numa bolinha para ver o cronograma de cada pessoa, ou no logo para voltar à agenda.
+        Clique numa bolinha para ver o cronograma de cada profissional, ou no logo para voltar à agenda.
       </p>
     </section>
   )
@@ -366,7 +366,7 @@ function GridPreview() {
               key={s.name}
               type="button"
               title={s.name}
-              aria-label={`Ver o cronograma ${s.name}`}
+              aria-label={`Ver o cronograma de ${s.name}`}
               aria-pressed={view === 'grid' && i === selected}
               onClick={() => {
                 setSelected(i)
@@ -668,7 +668,7 @@ function AgendaPreview() {
         <div className="flex shrink-0 items-center gap-2 overflow-hidden border-b border-(--theme-border) px-3 py-2.5">
           <PreviewChip icon={<CalendarDays size={14} className="text-(--theme-icon)" />}>Esta semana</PreviewChip>
           <PreviewChip>Todos</PreviewChip>
-          <PreviewChip>Cronograma</PreviewChip>
+          <PreviewChip>Profissional</PreviewChip>
           <PreviewChip>Categoria</PreviewChip>
         </div>
         {/* Dias */}
@@ -778,8 +778,8 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   },
   {
     icon: <Users size={20} />,
-    title: 'Um cronograma para cada pessoa',
-    text: 'Cada pessoa ou equipe com os seus dias e horários, e todos reunidos na mesma agenda.',
+    title: 'Um cronograma para cada profissional',
+    text: 'Cada profissional com os seus dias e horários, e todos reunidos na mesma agenda.',
   },
   {
     icon: <Tags size={20} />,

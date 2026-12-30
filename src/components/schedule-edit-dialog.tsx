@@ -58,7 +58,7 @@ export function ScheduleEditDialog({
     <Modal
       open={open}
       onClosed={onClosed}
-      title="Editar cronograma"
+      title="Editar profissional"
       onClose={onClose}
       footer={
         <>

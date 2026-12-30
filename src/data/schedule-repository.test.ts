@@ -24,7 +24,7 @@ describe('scheduleRepository (localStorage)', () => {
     const data = createDefaultData()
     await repo.save(data)
     const saved = JSON.parse(storage.getItem('cronograma:data')!)
-    expect(saved.schedules.map((a: { name: string }) => a.name)).toEqual(['Cronograma de exemplo'])
+    expect(saved.schedules.map((a: { name: string }) => a.name)).toEqual(['Profissional de exemplo'])
     expect(await repo.load()).toEqual(data)
   })
 

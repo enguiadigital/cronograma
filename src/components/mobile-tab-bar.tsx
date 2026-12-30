@@ -6,7 +6,7 @@ export type MobileTab = 'agenda' | 'home' | 'settings'
 
 const TABS: { value: MobileTab; label: string; icon: ReactNode }[] = [
   { value: 'agenda', label: 'Agenda', icon: <CalendarDays size={22} /> },
-  { value: 'home', label: 'Cronogramas', icon: <LayoutGrid size={22} /> },
+  { value: 'home', label: 'Profissionais', icon: <LayoutGrid size={22} /> },
   { value: 'settings', label: 'Configurações', icon: <Settings size={22} /> },
 ]
 
