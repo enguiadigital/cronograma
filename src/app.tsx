@@ -29,6 +29,7 @@ import { LoginPage } from './pages/login-page'
 import { MobileTabBar } from './components/mobile-tab-bar'
 import { SettingsPage } from './pages/settings-page'
 import { Landing } from './pages/landing'
+import { NewAppointmentPage } from './pages/new-appointment-page'
 import { NewSchedulePage } from './pages/new-schedule-page'
 import { SMALL_SCREEN } from './components/drawer-styles'
 import { ScheduleEditDialog } from './components/schedule-edit-dialog'
@@ -99,6 +100,9 @@ function slotElement(slot: DatedSlot): Element | null {
   return document.querySelector(`[data-slot-row="${CSS.escape(slotKey(slot))}"]`)
 }
 
+/** O modal do agendamento avulso novo (`?new=appointment`): sem horário. */
+const NEW_APPOINTMENT = { key: 'new-appointment', slot: null }
+
 export default function App() {
   /** Confirmações com o diálogo do app (no lugar do `confirm()` nativo). */
   const confirm = useConfirm()
@@ -119,6 +123,7 @@ export default function App() {
     scenarioId: routeScenarioId,
     settingsSection,
     newSchedule: newScheduleParam,
+    newAppointment: newAppointmentParam,
     loginOpen,
     loginRedirect,
   } = useAppRoute()
@@ -232,7 +237,30 @@ export default function App() {
   /** Menu de opções de um horário da agenda (botão direito), no ponto do clique. Fica guardado ao fechar (animação). */
   const [slotMenu, setSlotMenu] = useState<{ slot: DatedSlot; x: number; y: number; open: boolean } | null>(null)
   // O popover só cuida dos horários da lista e, em telas menores, do avulso novo (no computador, ele abre no painel).
+  /**
+   * Popover "Novo agendamento" (o agendamento avulso), controlado pela URL (`?new=appointment`, em qualquer tela do
+   * app, por cima dela), como o "Novo profissional": abre pelo + da barra lateral (no celular, o do header da agenda),
+   * ao lado dele. Abrir cria uma entrada no histórico (o "voltar" fecha); fechar ou agendar volta no histórico se foi
+   * aberto pelo app; aberto por um link, só tira o parâmetro. Um horário aberto na agenda tem a vez sobre ele.
+   */
+  const newAppointmentOpen = newAppointmentParam && !signedOut && route !== 'index'
+  const newAppointmentOpenedInApp = useRef(false)
+  const openNewAppointment = () => {
+    // De novo com ele aberto: fecha.
+    if (newAppointmentOpen) return closeNewAppointment()
+    setSlotDialog(null)
+    newAppointmentOpenedInApp.current = true
+    void navigate({ to: '.', search: (prev) => ({ ...prev, new: 'appointment' as const }) })
+  }
+  const closeNewAppointment = () => {
+    if (newAppointmentOpenedInApp.current && canGoBack) router.history.back()
+    else void navigate({ to: '.', search: (prev) => ({ ...prev, new: undefined }), replace: true })
+    newAppointmentOpenedInApp.current = false
+  }
+  /** O agendamento aberto: o de um horário da agenda (popover) ou, sem ele, o avulso novo (modal, pela URL). */
+  const appointmentDialog = slotDialog ?? (newAppointmentOpen ? NEW_APPOINTMENT : null)
   const slotPresence = usePresence(slotDialog)
+  const newAppointmentPresence = usePresence(!slotDialog && newAppointmentOpen)
 
   // Se o cronograma preferido não existe mais (excluído ou desfeito), cai no primeiro.
   const schedule =
@@ -953,8 +981,8 @@ export default function App() {
    * Título, descrição e local: os do popover (opcionais vazios ficam de fora).
    */
   const saveAppointment = ({ placement, ...fields }: AppointmentValues) => {
-    if (!slotDialog) return
-    const { slot } = slotDialog
+    if (!appointmentDialog) return
+    const { slot } = appointmentDialog
     const previous = slot?.appointment
     const base = previous ?? (slot ? slotSnapshot(slot) : undefined)
     const schedule = data.schedules.find((s) => s.id === placement.scheduleId)
@@ -984,7 +1012,8 @@ export default function App() {
       ...fields,
     }
     apply((d) => ops.upsertAppointment(d, appointment))
-    setSlotDialog(null)
+    if (slot) setSlotDialog(null)
+    else closeNewAppointment()
     notify(previous ? 'Agendamento salvo.' : 'Agendado.')
   }
 
@@ -1277,7 +1306,7 @@ export default function App() {
       editScheduleId === null &&
       shareScheduleId === null &&
       !newScheduleOpen &&
-      !slotDialog &&
+      !appointmentDialog &&
       !(route === 'index' && data.schedules.length > 0),
     onUndo: undo,
     onRedo: redo,
@@ -1534,7 +1563,6 @@ export default function App() {
                   onSelect={(id) => {
                     openSchedule(id)
                   }}
-                  onCreate={openNewSchedule}
                   scheduleActions={scheduleActions}
                   menuFinalFocus={scheduleMenuFinalFocus}
                   onReorder={reorderSchedules}
@@ -1542,6 +1570,9 @@ export default function App() {
                   onOpenAgenda={openAgenda}
                   onOpenSchedules={() => void navigate({ to: '/schedules' })}
                   onOpenSettings={() => openSettings('account')}
+                  onNewAppointment={openNewAppointment}
+                  onNewSchedule={openNewSchedule}
+                  newAppointmentOpen={newAppointmentOpen}
                 />
               )}
               {/*
@@ -1559,15 +1590,14 @@ export default function App() {
                       setSlotDialog(null)
                       setSlotMenu({ slot, x, y, open: true })
                     }}
-                    onNewAppointment={() =>
-                      // De novo no botão com o popover do avulso aberto: fecha.
-                      setSlotDialog((open) => (open && !open.slot ? null : { key: createId(), slot: null }))
-                    }
-                    newAppointmentOpen={!!slotDialog && !slotDialog.slot}
+                    // No celular, o + do header (no desktop, o da barra lateral).
+                    onNewAppointment={mobile ? openNewAppointment : undefined}
+                    newAppointmentOpen={newAppointmentOpen}
                     onSaveBookable={saveBookable}
                     onManageCategories={() => openSettings('categories', true)}
                     onOpenSlot={(slot) =>
-                      // Clicar de novo no horário aberto fecha o popover.
+                      // Clicar de novo no horário aberto fecha o popover. (O avulso novo, se aberto, fecha com o clique
+                      // fora dele.)
                       setSlotDialog((open) =>
                         open?.slot && slotKey(open.slot) === slotKey(slot) ? null : { key: createId(), slot },
                       )
@@ -1737,10 +1767,7 @@ export default function App() {
           key={slotPresence.shown.key}
           open={slotPresence.open}
           onClosed={slotPresence.onClosed}
-          getAnchor={() => {
-            const shownSlot = slotPresence.shown!.slot
-            return shownSlot ? slotElement(shownSlot) : document.querySelector('[data-new-appointment]')
-          }}
+          getAnchor={() => slotElement(slotPresence.shown!.slot!)}
           schedules={data.schedules}
           categories={data.categories}
           slot={slotPresence.shown.slot}
@@ -1751,6 +1778,18 @@ export default function App() {
               : undefined
           }
           onClose={() => setSlotDialog(null)}
+        />
+      )}
+
+      {/* Modal "Novo agendamento" (o avulso), na tela toda, como o "Novo profissional". */}
+      {newAppointmentPresence.shown && (
+        <NewAppointmentPage
+          open={newAppointmentPresence.open}
+          onClosed={newAppointmentPresence.onClosed}
+          schedules={data.schedules}
+          categories={data.categories}
+          onSave={saveAppointment}
+          onClose={closeNewAppointment}
         />
       )}
 

@@ -131,8 +131,6 @@ export function SharedSchedulePage({ agenda }: { agenda: boolean }) {
               headerStart={mobile ? <Logo className="size-9 shrink-0" /> : undefined}
               activeSlotKey={openSlot ? slotKey(openSlot) : null}
               onOpenSlot={(slot) => setOpenSlot((open) => (open && slotKey(open) === slotKey(slot) ? null : slot))}
-              onNewAppointment={noop}
-              newAppointmentOpen={false}
               onSaveBookable={noop}
               onManageCategories={noop}
             />

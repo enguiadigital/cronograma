@@ -1,5 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
-import { CalendarDays, LayoutGrid, MoreHorizontal, Plus, Settings } from 'lucide-react'
+import { CalendarDays, CalendarPlus, MoreHorizontal, Plus, Settings, UserPlus, Users } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Reorder } from 'motion/react'
 import { useRef, useState } from 'react'
 import { cn, initials } from '../lib/misc'
@@ -14,8 +15,6 @@ type Props = {
   schedules: Schedule[]
   selectedId: string | null
   onSelect: (id: string) => void
-  /** Cria um cronograma novo (vazio) e abre a página dele. */
-  onCreate: () => void
   /** Ações de um cronograma (renomear, duplicar, imprimir, excluir), abertas pela bolinha dele. */
   scheduleActions: (schedule: Schedule) => MenuEntry[]
   /** Para onde vai o foco ao fechar o menu (ver ActionMenu): ex., não devolver à bolinha ao renomear. */
@@ -29,11 +28,17 @@ type Props = {
   onOpenSchedules: () => void
   /** Engrenagem: abre a página Configurações. */
   onOpenSettings: () => void
+  /** Menu do +: "Novo agendamento" (o popover do agendamento avulso, ao lado do +). */
+  onNewAppointment: () => void
+  /** Menu do +: "Novo profissional" (o modal). */
+  onNewSchedule: () => void
+  /** O popover do agendamento avulso novo está aberto (o + fica marcado). */
+  newAppointmentOpen: boolean
 }
 
 /**
- * Barra lateral só com ícones: no topo, o logo (abre a agenda) e os ícones da agenda, dos profissionais e das
- * configurações; depois, uma bolinha por profissional (nome no tooltip) e o botão para criar um novo.
+ * Barra lateral só com ícones: no topo, o logo (abre a agenda) e os ícones da agenda, dos profissionais e do + (menu:
+ * novo agendamento ou novo profissional); depois, uma bolinha por profissional (nome no tooltip); no fim, a engrenagem das configurações.
  *
  * Clique numa bolinha troca de cronograma; clicar de novo na bolinha do cronograma aberto (ou clicar
  * com o botão direito em qualquer uma) abre o menu de ações daquele cronograma. Arrastar uma bolinha
@@ -43,7 +48,6 @@ export function ScheduleSidebar({
   schedules,
   selectedId,
   onSelect,
-  onCreate,
   scheduleActions,
   menuFinalFocus,
   onReorder,
@@ -51,6 +55,9 @@ export function ScheduleSidebar({
   onOpenAgenda,
   onOpenSchedules,
   onOpenSettings,
+  onNewAppointment,
+  onNewSchedule,
+  newAppointmentOpen,
 }: Props) {
   /** Cronograma cujo menu de ações está aberto. */
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -65,6 +72,40 @@ export function ScheduleSidebar({
   /** Menu da bolinha aberto no momento em que ela foi apertada (null = clique pelo teclado). */
   const wasOpenRef = useRef<boolean | null>(null)
   const list = dragOrder ?? schedules
+  /** Menu do + aberto. */
+  const [createOpen, setCreateOpen] = useState(false)
+
+  /** Um ícone da barra (seção ou o +), todos no mesmo estilo; `popup`: o + (gatilho do menu), em vez de uma seção. */
+  const iconButton = ({
+    label,
+    active,
+    onClick,
+    Icon,
+    popup = false,
+  }: {
+    label: string
+    active: boolean
+    onClick?: () => void
+    Icon: LucideIcon
+    popup?: boolean
+  }) => (
+    <TooltipButton
+      key={label}
+      content={label}
+      side="right"
+      aria-label={label}
+      {...(popup
+        ? { render: <Menu.Trigger />, tooltipDisabled: active }
+        : { 'aria-current': active ? ('page' as const) : undefined })}
+      onClick={onClick}
+      className={cn(
+        'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
+        active ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
+      )}
+    >
+      <Icon size={popup ? 20 : 18} />
+    </TooltipButton>
+  )
 
   return (
     <TooltipProvider>
@@ -82,29 +123,28 @@ export function ScheduleSidebar({
         >
           <Logo className="size-9" />
         </button>
-        {/* As seções: a agenda, os profissionais (a lista e a grade do cronograma) e as configurações, com a aberta marcada. */}
-        {(
-          [
-            { label: 'Agenda', active: section === 'agenda', onClick: onOpenAgenda, Icon: CalendarDays },
-            { label: 'Profissionais', active: section === 'schedules', onClick: onOpenSchedules, Icon: LayoutGrid },
-            { label: 'Configurações', active: section === 'settings', onClick: onOpenSettings, Icon: Settings },
-          ] as const
-        ).map(({ label, active, onClick, Icon }) => (
-          <TooltipButton
-            key={label}
-            content={label}
-            side="right"
-            aria-label={label}
-            aria-current={active ? 'page' : undefined}
-            onClick={onClick}
-            className={cn(
-              'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
-              active ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
-            )}
-          >
-            <Icon size={18} />
-          </TooltipButton>
-        ))}
+        {/*
+          Os ícones, todos no mesmo estilo (o aberto, com fundo branco): a agenda, os profissionais (a lista e a grade do
+          cronograma) e o + (menu: novo agendamento — o popover do agendamento avulso, ao lado do + — ou novo
+          profissional — o modal). As configurações ficam no fim da barra.
+        */}
+        {iconButton({ label: 'Agenda', active: section === 'agenda', onClick: onOpenAgenda, Icon: CalendarDays })}
+        {iconButton({
+          label: 'Profissionais',
+          active: section === 'schedules',
+          onClick: onOpenSchedules,
+          Icon: Users,
+        })}
+        <ActionMenu
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          items={[
+            { label: 'Novo agendamento', icon: <CalendarPlus size={15} />, onSelect: onNewAppointment },
+            { label: 'Novo profissional', icon: <UserPlus size={15} />, onSelect: onNewSchedule },
+          ]}
+        >
+          {iconButton({ label: 'Criar', active: createOpen || newAppointmentOpen, Icon: Plus, popup: true })}
+        </ActionMenu>
         <div aria-hidden className="h-px w-6 shrink-0 bg-(--theme-border-strong)" />
         <Reorder.Group
           as="ul"
@@ -212,14 +252,15 @@ export function ScheduleSidebar({
             )
           })}
         </Reorder.Group>
-        <TooltipButton
-          content="Novo profissional"
-          aria-label="Novo profissional"
-          onClick={onCreate}
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-dashed border-(--theme-border-strong) text-(--theme-text-500) outline-none hover:border-(--theme-icon)/60 hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
-        >
-          <Plus size={16} />
-        </TooltipButton>
+        {/* No fim da barra: as configurações. */}
+        <div className="mt-auto">
+          {iconButton({
+            label: 'Configurações',
+            active: section === 'settings',
+            onClick: onOpenSettings,
+            Icon: Settings,
+          })}
+        </div>
       </nav>
     </TooltipProvider>
   )

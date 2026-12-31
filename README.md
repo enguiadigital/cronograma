@@ -59,6 +59,7 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | `/s/:shareId/schedule` | A grade do cronograma compartilhado (cenário principal), só para ver |
 | `/settings` | A página Configurações, na seção Conta; `?section=categories`, na seção Categorias (trocar de seção não cria entrada no histórico; valor desconhecido abre Conta) |
 | `?new=schedule` | Em qualquer tela: o modal "Novo profissional" (na tela toda), por cima dela. Abrir cria uma entrada no histórico (o "voltar" fecha); fechar volta para onde estava (aberto por um link, só tira o parâmetro); criar abre o cronograma do novo profissional |
+| `?new=appointment` | Em qualquer tela (com login): o popover do agendamento avulso, ao lado do + da barra lateral (no celular, o drawer). Abre e fecha como o `?new=schedule` (o "voltar" fecha; aberto por um link, fechar só tira o parâmetro); agendar fecha |
 
 Endereço desconhecido (inclusive o antigo `/landing`) volta para `/`; cronograma que não existe (excluído) leva a outro
 (no celular, à lista); no desktop sem nenhum, `/schedules/:id` vai para a lista. Em
@@ -100,19 +101,19 @@ proporcional na grade),
 e não ficam sobrepostas no mesmo dia do mesmo cronograma (ver Conflitos acima; atividades que só se encostam, como
 08:00–09:00 e 09:00–10:00, são permitidas).
 
-**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda), os ícones **Agenda**, **Profissionais** (abre a lista dos profissionais, a mesma do celular) e **Configurações** (a engrenagem), com a seção aberta marcada (fundo branco; Profissionais também na grade de um deles), um divisor e uma bolinha por profissional (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
+**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda) e os ícones **Agenda**, **Profissionais** (abre a lista dos profissionais, a mesma do celular) e **+** (um menu com **Novo agendamento** — abre, por cima da tela em que estiver, o modal do agendamento avulso (`?new=appointment`) — e **Novo profissional** — o modal; fica marcado enquanto um deles está aberto), no mesmo estilo da engrenagem de **Configurações**, que fica no fim da barra, com a seção aberta marcada (fundo branco; Profissionais também na grade de um deles), um divisor e uma bolinha por profissional (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
 direito em qualquer uma, para abrir o menu de ações dele: Editar, Duplicar, Imprimir e Excluir;
-no hover, a bolinha do cronograma aberto mostra ⋯) e o **+** para criar um cronograma novo. Arrastar uma bolinha muda a ordem. A grade fica num card ao lado da barra lateral, com 12px de espaço na direita e embaixo (cantos arredondados,
+no hover, a bolinha do cronograma aberto mostra ⋯). Arrastar uma bolinha muda a ordem. A grade fica num card ao lado da barra lateral, com 12px de espaço na direita e embaixo (cantos arredondados,
 sombra bem sutil, sem bordas), sem linhas separando a barra
 lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
 cronograma e, à direita, o botão **Mais detalhes** (ícone de informação; liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
-No topo da barra lateral fica o logo, que abre a **agenda**; logo abaixo do ícone dos profissionais, a **engrenagem**, que abre a página **Configurações** (`/settings`; a engrenagem fica marcada): um card na altura toda com uma barra à esquerda com **Conta** (a primeira: a conta do Google, só com o botão **Sair da conta**, e embaixo o **Tema**, a cor do app, aplicada na hora) e **Categorias** (a lista das categorias; Salvar e Cancelar aparecem quando algo muda).
+No topo da barra lateral fica o logo, que abre a **agenda**; no fim dela, a **engrenagem**, que abre a página **Configurações** (`/settings`; a engrenagem fica marcada): um card na altura toda com uma barra à esquerda com **Conta** (a primeira: a conta do Google, só com o botão **Sair da conta**, e embaixo o **Tema**, a cor do app, aplicada na hora) e **Categorias** (a lista das categorias; Salvar e Cancelar aparecem quando algo muda).
 No celular, a página principal é a **agenda**, e uma barra de abas embaixo da tela (largura toda, ícone e nome) troca entre **Agenda**,
 **Profissionais** (a lista; tocar num profissional abre a página dele, sem a barra, com ‹ para voltar) e **Configurações** (a
 mesma página do desktop, com Conta (com o tema) e Categorias em abas no topo; em Categorias, Salvar e Cancelar aparecem quando
 algo muda). O logo fica à esquerda do título de cada aba.
 
-- **Novo profissional:** o botão **+** da barra lateral (no celular, "Novo profissional" na lista) abre o modal
+- **Novo profissional:** o **+** da barra lateral (menu → Novo profissional) ou "Novo profissional" na lista dos profissionais (e no aviso da agenda e da grade sem nenhum) abre o modal
   **Novo profissional**, na tela toda e por cima da tela atual (`?new=schedule`), com o nome e a grade (dias e período, começando na padrão). **Adicionar profissional** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
   sem criar. Excluir o último profissional é permitido (o Ctrl+Z desfaz). O cronograma aberto é lembrado. **Duplicar** copia também a grade.
 - **Editar profissional** (menu do profissional → Editar): um modal com o nome e a grade. A grade escolhe os dias da semana exibidos (de segunda a domingo) e o período
@@ -195,10 +196,10 @@ algo muda). O logo fica à esquerda do título de cada aba.
   nomes e a cor atuais; se foram excluídos, os de quando foi agendado). Um horário de atividade só aparece livre se não
   bater com um agendamento do mesmo cronograma naquela data (ex.: a reunião foi de 10:00 para 14:00 — o agendamento fica
   às 10:00 e 14:00 aparece livre).
-- **Agendamento avulso** (fora dos horários do cronograma): o botão **Novo agendamento** (ícone de +, à
-  direita do header da agenda) abre o mesmo popover de quando se clica num horário (no centro da tela, logo abaixo do
-  header; o botão fica marcado e clicar nele de novo, Cancelar ou Esc fecham; no celular, um drawer), com o
-  mesmo formulário e mais campos: **data** (padrão: hoje; `DateField`, no visual dos outros campos: dá para digitar —
+- **Agendamento avulso** (fora dos horários do cronograma): o **+** da barra lateral (menu → **Novo agendamento**;
+  no celular, o + à direita do header da agenda) abre, em qualquer tela (`?new=appointment`), o modal **Novo agendamento** na tela toda, no mesmo visual do **Novo
+  profissional** (título grande, os campos numa coluna no meio e, embaixo, Cancelar e Agendar; o ×, Cancelar ou Esc
+  fecham), com o mesmo formulário do popover de um horário e mais campos: **data** (padrão: hoje; `DateField`, no visual dos outros campos: dá para digitar —
   "24/12/2026", "24/12", "2412", "hoje", "amanhã"… — ou escolher no calendário, o mesmo do período da agenda, que abre
   ao clicar e acompanha o que é digitado), **início**
   e **fim** (padrão: a próxima meia hora, por 1 hora), **profissional** e **categoria** (obrigatórios; na categoria, só as que aceitam agendamentos; já escolhidos se só houver
@@ -355,11 +356,12 @@ src/
 │   ├── select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
 ├── pages/                      # as telas (as rotas ficam em router.tsx; app.tsx escolhe qual mostrar)
-│   ├── agenda-page.tsx         # tela da agenda: header com + e Filtros, o painel dos filtros e os horários (lista ou grade)
+│   ├── agenda-page.tsx         # tela da agenda: header com Filtros (e, no celular, o +), o painel dos filtros e os horários (lista ou grade)
 │   ├── landing.tsx             # landing page (hero, prévia interativa do app, cenários…)
 │   ├── login-page.tsx          # modal Entrar (?login=true), no visual do "Novo profissional"
 │   ├── schedules-page.tsx      # "Profissionais": a lista (aba no celular, ícone da barra lateral no desktop)
 │   ├── settings-page.tsx       # página Configurações (desktop: barra à esquerda; celular: abas no topo)
+│   ├── new-appointment-page.tsx  # modal "Novo agendamento" (avulso), na tela toda, como o "Novo profissional"
 │   ├── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
 │   ├── schedule-page.tsx       # tela do cronograma: nome, "Mais detalhes" (painel ou drawer), a grade e as abas dos cenários
 │   └── shared-schedule-page.tsx  # página pública do link (/s/{id} e /s/{id}/schedule): a agenda e a grade, só para ver

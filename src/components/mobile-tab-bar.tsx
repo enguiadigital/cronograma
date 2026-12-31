@@ -1,4 +1,4 @@
-import { CalendarDays, LayoutGrid, Settings } from 'lucide-react'
+import { CalendarDays, Settings, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/misc'
 
@@ -6,7 +6,7 @@ export type MobileTab = 'agenda' | 'home' | 'settings'
 
 const TABS: { value: MobileTab; label: string; icon: ReactNode }[] = [
   { value: 'agenda', label: 'Agenda', icon: <CalendarDays size={22} /> },
-  { value: 'home', label: 'Profissionais', icon: <LayoutGrid size={22} /> },
+  { value: 'home', label: 'Profissionais', icon: <Users size={22} /> },
   { value: 'settings', label: 'Configurações', icon: <Settings size={22} /> },
 ]
 

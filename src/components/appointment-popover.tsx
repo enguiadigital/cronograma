@@ -9,36 +9,20 @@ type Props = {
   /** Aberto (false = animando a saída; ao terminar, `onClosed`). */
   open?: boolean
   onClosed?: () => void
-  /**
-   * Horário na lista: o popover fica com o topo no topo da linha. Agendamento avulso novo: o botão "Novo agendamento"
-   * (o popover abre embaixo dele). Nos dois, no centro da tela (na horizontal).
-   */
+  /** O horário: a linha na lista ou o bloco na grade. */
   getAnchor: () => Element | null
 } & AppointmentFormProps
 
 /**
  * Agendar (ou editar um agendamento) num popover: de um horário da lista, no centro da tela (na horizontal), com o topo
- * no topo da linha; da grade, ao lado do bloco; avulso novo, embaixo do botão "Novo agendamento", no centro. No celular,
- * um drawer.
+ * no topo da linha; da grade, ao lado do bloco. No celular, um drawer. (O avulso novo abre num modal: NewAppointmentPage.)
  */
 export function AppointmentPopover({ open = true, onClosed, getAnchor, ...form }: Props) {
   const { label, titleRef, fields, actions, footer } = useAppointmentForm(form)
   const { slot, onDelete, onClose } = form
-  // Horário: na lista, no centro da tela com o topo no topo da linha; na grade, ao lado do bloco (como o da atividade
-  // no cronograma). Avulso novo: embaixo do botão "Novo agendamento", no centro da tela. (Decide ao abrir.)
-  const [placement] = useState<PopoverPlacement>(() =>
-    slot
-      ? slotPopoverPlacement(getAnchor)
-      : {
-          side: 'bottom',
-          align: 'center',
-          sideOffset: 8,
-          alignOffset: () => {
-            const r = getAnchor()?.getBoundingClientRect()
-            return r ? window.innerWidth / 2 - (r.left + r.width / 2) : 0
-          },
-        },
-  )
+  // Na lista, no centro da tela com o topo no topo da linha; na grade, ao lado do bloco (como o da atividade no
+  // cronograma). (Decide ao abrir.)
+  const [placement] = useState<PopoverPlacement>(() => (slot ? slotPopoverPlacement(getAnchor) : {}))
   return (
     <AnchoredPopover
       open={open}

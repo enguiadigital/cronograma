@@ -39,10 +39,13 @@ type Props = {
   onOpenSlot: (slot: DatedSlot) => void
   /** Botão direito num horário: o menu de opções dele, no ponto (x, y) da tela. */
   onSlotContextMenu?: (slot: DatedSlot, x: number, y: number) => void
-  /** Botão "Novo agendamento" (à direita do header): agendamento avulso, fora dos horários do cronograma. */
-  onNewAppointment: () => void
+  /**
+   * Botão "Novo agendamento" à direita do header (agendamento avulso, fora dos horários do cronograma). Só no celular:
+   * no desktop ele fica na barra lateral (o +).
+   */
+  onNewAppointment?: () => void
   /** O formulário do agendamento avulso novo está aberto (o botão fica marcado). */
-  newAppointmentOpen: boolean
+  newAppointmentOpen?: boolean
   /** À esquerda do título (no celular, o logo). */
   headerStart?: ReactNode
   /** Guarda quais categorias aceitam agendamentos (as outras não). */
@@ -163,15 +166,14 @@ export function AgendaPage({
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Header: no meio, o título (no celular, à esquerda o logo). */}
-      {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão) e os filtros. */}
+      {/* À direita: os filtros e, no celular, agendar algo fora dos horários do cronograma (no desktop, o + da barra lateral). */}
       <PageHeader
         title={title}
         start={headerStart}
         end={
           <div className="-mr-1 flex items-center gap-1">
-            {!readOnly && (
+            {onNewAppointment && (
               <TooltipButton
-                data-new-appointment
                 onClick={onNewAppointment}
                 content="Novo agendamento"
                 side="bottom"
