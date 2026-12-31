@@ -2,7 +2,6 @@ import {
   ClipboardPaste,
   Copy,
   ExternalLink,
-  Settings,
   Pencil,
   Plus,
   Printer,
@@ -12,7 +11,6 @@ import {
   Trash2,
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { TooltipButton } from './components/tooltip'
 import { ActionMenu } from './components/action-menu'
 import { ShareDialog } from './components/share-dialog'
 import { publishShare, unpublishShare } from './data/shares'
@@ -28,13 +26,12 @@ import type { BulkEditChanges } from './components/bulk-edit-popover'
 import type { ActivityFormValues } from './components/activity-popover'
 import { SchedulesPage } from './pages/schedules-page'
 import { MobileTabBar } from './components/mobile-tab-bar'
-import { MobileSettings } from './pages/mobile-settings'
+import { SettingsPage } from './pages/settings-page'
 import { Landing } from './pages/landing'
 import { NewSchedulePage } from './pages/new-schedule-page'
 import { SMALL_SCREEN } from './components/drawer-styles'
 import { ScheduleEditDialog } from './components/schedule-edit-dialog'
-import { SettingsDialog } from './components/settings-dialog'
-import type { SettingsSection } from './components/settings-dialog'
+import type { SettingsSection } from './components/settings-sections'
 import { AppointmentPopover } from './components/appointment-popover'
 import type { AppointmentValues } from './hooks/use-appointment-form'
 import { AgendaPage } from './pages/agenda-page'
@@ -206,9 +203,9 @@ export default function App() {
 
   /**
    * Celular: no lugar da barra lateral, três abas numa barra embaixo — a agenda (`/agenda`, a página principal), a
-   * lista de cronogramas (`/schedules`) e as configurações (`/settings`, no lugar do modal do desktop); tocar
-   * num cronograma abre a página dele (`/schedules/$id`, sem a barra). O "voltar" do aparelho é o do navegador.
-   * Desktop: a agenda ou a grade do cronograma aberto. `/` é a landing (página inicial), sempre.
+   * lista dos profissionais (`/schedules`) e as configurações (`/settings`); tocar num profissional abre o
+   * cronograma dele (`/schedules/$id`, sem a barra). O "voltar" do aparelho é o do navegador.
+   * Desktop: a barra lateral e, ao lado, a agenda, a lista, a grade de um cronograma ou as configurações. `/` é a landing (página inicial), sempre.
    */
   const mobile = useMediaQuery(SMALL_SCREEN)
   /** A tela do app pela rota; no "Novo cronograma", a que fica atrás dele (a landing, em `/`, fica por cima). */
@@ -219,8 +216,8 @@ export default function App() {
         ? 'schedules'
         : 'agenda'
   const mobileView = screen === 'schedules' ? 'home' : screen
-  /** Agenda aberta (no desktop, `/settings` abre o modal sobre a agenda). */
-  const agendaShown = screen === 'agenda' || (!mobile && screen === 'settings')
+  /** Agenda aberta. */
+  const agendaShown = screen === 'agenda'
   /** Grade de um cronograma aberta (fora dela, copiar, colar, setas e Delete não fazem nada). */
   const gridShown = screen === 'schedule'
 
@@ -268,24 +265,24 @@ export default function App() {
     saveTheme(theme)
   }, [theme])
   /**
-   * Modal "Configurações", controlado pela URL (`?settings=account|categories`, em qualquer tela): abre pela engrenagem
-   * (Conta), pelo botão de etiquetas do popover da atividade e pelo "Gerenciar categorias" da agenda (Categorias).
-   * Abrir cria uma entrada no histórico (o "voltar" fecha); trocar de seção, não. Fechar volta no histórico se o
-   * modal foi aberto pelo app; aberto por um link, só tira o parâmetro.
+   * Página "Configurações" (`/settings`, a seção em `?section=`): abre pela engrenagem (Conta) e, nas Categorias, pelo
+   * "Gerenciar categorias" dos popovers da atividade e da agenda. Trocar de seção não cria entrada no histórico.
+   * Aberta por um "Gerenciar categorias", salvar ou cancelar as categorias volta para a tela de antes.
    */
-  const settingsPresence = usePresence(signedOut ? null : settingsSection)
-  const settingsOpenedInApp = useRef(false)
-  const setSettingsParam = (section: SettingsSection | null, replace: boolean) =>
-    void navigate({ to: '.', search: (prev) => ({ ...prev, settings: section ?? undefined }), replace })
-  const openSettings = (section: SettingsSection) => {
-    if (settingsSection) return setSettingsParam(section, true)
-    settingsOpenedInApp.current = true
-    setSettingsParam(section, false)
+  const settingsReturn = useRef(false)
+  const settingsSearch = (section: SettingsSection) => (section === 'categories' ? { section } : {})
+  const openSettings = (section: SettingsSection, returnAfter = false) => {
+    // Os popovers da grade fecham (a grade sai da tela).
+    setEditor(null)
+    setBulkEdit(null)
+    settingsReturn.current = returnAfter
+    void navigate({ to: '/settings', search: settingsSearch(section) })
   }
-  const closeSettings = () => {
-    if (settingsOpenedInApp.current && canGoBack) router.history.back()
-    else setSettingsParam(null, true)
-    settingsOpenedInApp.current = false
+  const changeSettingsSection = (section: SettingsSection) =>
+    void navigate({ to: '/settings', search: settingsSearch(section), replace: true })
+  const categoriesDone = () => {
+    if (settingsReturn.current && canGoBack) router.history.back()
+    settingsReturn.current = false
   }
   /** Celular: o logo (só a marca, como no desktop) no topo da lista, da agenda e das configurações. */
   const mobileLogo = <Logo className="size-9 shrink-0" />
@@ -739,7 +736,7 @@ export default function App() {
     setEditor(null)
   }
 
-  /** Categorias salvas no modal "Configurações" (seção Categorias): um passo de desfazer. */
+  /** Categorias salvas na página "Configurações" (seção Categorias): um passo de desfazer. */
   const saveCategories = (categories: Category[]) => {
     // (atividades de categorias excluídas saem junto; o popover avisou antes de excluir uma categoria em uso)
     apply((d) => ops.replaceCategories(d, categories))
@@ -1108,7 +1105,7 @@ export default function App() {
             editor.mode === 'edit' ? `[data-activity-id="${editor.activityId}"]` : '[data-activity-draft]',
           )
         }
-        onManageCategories={() => openSettings('categories')}
+        onManageCategories={() => openSettings('categories', true)}
         onCreateCategory={createCategory}
         selectCategoryId={categoryToSelect}
         pickedRange={editor.mode === 'create' ? editor.picked : undefined}
@@ -1411,16 +1408,28 @@ export default function App() {
     if (route === 'unknown') void navigate({ to: '/', replace: true })
     // Link antigo do "Novo profissional" (`/schedules/new`): a lista com o modal aberto.
     else if (route === 'new') void navigate({ to: '/schedules', search: { new: 'schedule' }, replace: true })
-    // No desktop, Configurações é o modal (sobre a agenda): `/settings` vira `/agenda?settings=account`.
-    else if (route === 'settings' && !mobile)
-      void navigate({ to: '/agenda', search: { settings: settingsSection ?? 'account' }, replace: true })
     // Profissional que não existe (excluído): no celular, a lista; no desktop, o aberto por último (sem nenhum, a lista).
     else if (route === 'schedule' && !routeScheduleExists) {
       if (!mobile && scheduleId) toSchedule(scheduleId)
       else void navigate({ to: '/schedules', replace: true })
     }
-  }, [signedOut, loaded, route, mobile, routeScheduleExists, scheduleId, settingsSection, navigate])
+  }, [signedOut, loaded, route, mobile, routeScheduleExists, scheduleId, navigate])
 
+  /** "Configurações" (`/settings`): no celular, uma das abas; no desktop, ao lado da barra lateral. */
+  const settingsPage = (
+    <SettingsPage
+      section={settingsSection}
+      onSectionChange={changeSettingsSection}
+      theme={theme}
+      onThemeChange={setTheme}
+      categories={data.categories}
+      activities={data.activities}
+      onSaveCategories={saveCategories}
+      onCategoriesDone={categoriesDone}
+      mobile={mobile}
+      headerStart={mobile ? mobileLogo : undefined}
+    />
+  )
   /** "Profissionais" (`/schedules`): a lista; no celular, uma das abas; no desktop, ao lado da barra lateral. */
   const schedulesPage = (
     <SchedulesPage
@@ -1473,14 +1482,7 @@ export default function App() {
       ) : (
         <div className="flex min-h-0 flex-1">
           {mobile && mobileView === 'settings' ? (
-            <MobileSettings
-              theme={theme}
-              onThemeChange={setTheme}
-              categories={data.categories}
-              activities={data.activities}
-              onSaveCategories={saveCategories}
-              headerStart={mobileLogo}
-            />
+            settingsPage
           ) : mobile && mobileView === 'home' ? (
             schedulesPage
           ) : (
@@ -1498,22 +1500,10 @@ export default function App() {
                   scheduleActions={scheduleActions}
                   menuFinalFocus={scheduleMenuFinalFocus}
                   onReorder={reorderSchedules}
-                  themeMenu={
-                    // Engrenagem no fim da barra lateral: abre o modal "Configurações".
-                    <TooltipButton
-                      onClick={() => openSettings('account')}
-                      content="Configurações"
-                      side="right"
-                      aria-label="Configurações"
-                      aria-pressed={!!settingsSection}
-                      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-(--theme-text-500) outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) aria-pressed:bg-white aria-pressed:text-(--theme-icon) print:hidden"
-                    >
-                      <Settings size={18} />
-                    </TooltipButton>
-                  }
-                  section={agendaShown ? 'agenda' : 'schedules'}
+                  section={agendaShown ? 'agenda' : screen === 'settings' ? 'settings' : 'schedules'}
                   onOpenAgenda={openAgenda}
                   onOpenSchedules={() => void navigate({ to: '/schedules' })}
+                  onOpenSettings={() => openSettings('account')}
                 />
               )}
               {/*
@@ -1537,7 +1527,7 @@ export default function App() {
                     }
                     newAppointmentOpen={!!slotDialog && !slotDialog.slot}
                     onSaveBookable={saveBookable}
-                    onManageCategories={() => openSettings('categories')}
+                    onManageCategories={() => openSettings('categories', true)}
                     onOpenSlot={(slot) =>
                       // Clicar de novo no horário aberto fecha o popover.
                       setSlotDialog((open) =>
@@ -1547,6 +1537,8 @@ export default function App() {
                     headerStart={mobile ? mobileLogo : undefined}
                     onCreateSchedule={openNewSchedule}
                   />
+                ) : screen === 'settings' ? (
+                  settingsPage
                 ) : screen === 'schedules' ? (
                   schedulesPage
                 ) : (
@@ -1695,7 +1687,7 @@ export default function App() {
           onSave={saveBulkEdit}
           onClose={() => setBulkEdit(null)}
           getAnchor={() => document.querySelector(`[data-activity-id="${bulkPresence.shown!.anchorId}"]`)}
-          onManageCategories={() => openSettings('categories')}
+          onManageCategories={() => openSettings('categories', true)}
           onCreateCategory={createCategory}
           selectCategoryId={categoryToSelect}
         />
@@ -1725,25 +1717,6 @@ export default function App() {
       )}
 
       {/* Modais */}
-      {settingsPresence.shown && (
-        <SettingsDialog
-          open={settingsPresence.open}
-          onClosed={settingsPresence.onClosed}
-          section={settingsPresence.shown}
-          onSectionChange={(section) => setSettingsParam(section, true)}
-          theme={theme}
-          onThemeChange={setTheme}
-          categories={data.categories}
-          activities={data.activities}
-          onSaveCategories={(next) => {
-            saveCategories(next)
-            // Aberto pelo popover da atividade: a última categoria criada passa a ser a escolhida nele.
-            const created = next.filter((c) => !data.categories.some((old) => old.id === c.id)).at(-1)
-            if (created && (editor || bulkEdit)) setCategoryToSelect(created.id)
-          }}
-          onClose={closeSettings}
-        />
-      )}
       {editPresence.shown && (
         <ScheduleEditDialog
           key={editPresence.shown.id}

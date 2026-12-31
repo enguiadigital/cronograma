@@ -7,110 +7,11 @@ import { THEME_COLORS, nextCategoryColor, tailwindShade } from '../lib/palette'
 import { addBlankCategory, categoriesToSave } from '../lib/settings-draft'
 import type { Activity, Category } from '../types'
 import { CategoriesEditor, NewCategoryField } from './categories-editor'
-import { Modal } from './modal'
-import { SETTINGS_SECTIONS } from './settings-sections'
-import type { SettingsSection } from './settings-sections'
 
-export type { SettingsSection }
-
-type Props = {
-  /** Aberto (false = animando a saída; ao terminar, `onClosed`). */
-  open?: boolean
-  onClosed?: () => void
-  /** Seção aberta (vem da URL, `?settings=`). */
-  section: SettingsSection
-  /** Trocar de seção (atualiza a URL). */
-  onSectionChange: (section: SettingsSection) => void
-  theme: string | undefined
-  onThemeChange: (theme: string | undefined) => void
-  categories: Category[]
-  /** Todas as atividades (para avisar ao excluir uma categoria em uso). */
-  activities: Activity[]
-  /** Salva as categorias (só é chamado se algo mudou). */
-  onSaveCategories: (categories: Category[]) => void
-  onClose: () => void
-}
-
-/**
- * Modal "Configurações" (engrenagem da barra lateral; também pelo botão de etiquetas do popover da atividade — no
- * celular, a aba "Configurações" do rodapé é uma página, ver MobileSettings), com uma barra lateral para trocar de seção (no celular, abas no topo):
- * - **Categorias:** "Nova categoria" e a lista para renomear, trocar a cor, reordenar e excluir, num rascunho:
- *   "Salvar" aplica tudo de uma vez (um passo de desfazer); "Cancelar", Esc ou fechar descartam.
- * - **Conta** (a primeira): a conta do Google (com o Firebase configurado: foto, nome, e-mail e "Sair da conta") e o tema
- *   do app, aplicado na hora.
- */
-export function SettingsDialog({
-  open = true,
-  onClosed,
-  section,
-  onSectionChange,
-  theme,
-  onThemeChange,
-  categories,
-  activities,
-  onSaveCategories,
-  onClose,
-}: Props) {
-  return (
-    <Modal
-      open={open}
-      onClosed={onClosed}
-      title="Configurações"
-      onClose={onClose}
-      size="lg"
-      fixedHeight
-      hideHeader
-      bodyClassName="flex min-h-0 flex-1 flex-col sm:flex-row"
-    >
-      {/* Barra lateral (no celular, abas no topo). */}
-      <nav
-        aria-label="Seções das configurações"
-        className="flex shrink-0 gap-1 border-b border-(--theme-border) px-4 pb-3 sm:w-52 sm:flex-col sm:border-r sm:border-b-0 sm:bg-slate-50 sm:px-3 sm:py-4"
-      >
-        <p className="hidden px-2.5 pb-3 text-base font-semibold text-(--theme-text-900) sm:block">Configurações</p>
-        {SETTINGS_SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => onSectionChange(s.id)}
-            aria-current={section === s.id ? 'page' : undefined}
-            className={cn(
-              'flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
-              section === s.id
-                ? 'bg-slate-900/5 text-(--theme-text-900) sm:bg-white sm:shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
-                : 'text-(--theme-text-600) hover:bg-slate-900/5 hover:text-(--theme-text-900)',
-            )}
-          >
-            <span className={section === s.id ? 'text-(--theme-icon)' : undefined}>{s.icon}</span>
-            {s.label}
-          </button>
-        ))}
-      </nav>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* As seções ficam montadas (só a ativa aparece): trocar de seção não perde o rascunho das categorias. */}
-        <div className={section === 'account' ? 'contents' : 'hidden'}>
-          <AccountSection theme={theme} onThemeChange={onThemeChange} />
-        </div>
-        <div className={section === 'categories' ? 'contents' : 'hidden'}>
-          <CategoriesSection
-            categories={categories}
-            activities={activities}
-            onSave={(next) => {
-              onSaveCategories(next)
-              onClose()
-            }}
-            onCancel={onClose}
-          />
-        </div>
-      </div>
-    </Modal>
-  )
-}
-
-/** Título da seção, à esquerda do × do modal (que flutua no canto). Na página (celular), sem o espaço do ×. */
+/** Título da seção (no celular, com menos espaço nos lados). */
 function SectionHeader({ title, description, page }: { title: string; description?: string; page?: boolean }) {
   return (
-    <div className={cn('shrink-0', page ? 'px-4 pt-4 pb-3' : 'px-6 pt-5 pr-14 pb-4')}>
+    <div className={cn('shrink-0', page ? 'px-4 pt-4 pb-3' : 'px-6 pt-5 pb-4')}>
       <h3 className="text-base font-semibold text-(--theme-text-900)">{title}</h3>
       {description && <p className="mt-0.5 text-sm text-(--theme-text-500)">{description}</p>}
     </div>
@@ -160,7 +61,8 @@ function ThemeOptions({
 
 /**
  * Categorias num rascunho, com "Salvar" e "Cancelar" no rodapé da seção.
- * `page`: na página do celular — sem rolagem própria, e o rodapé (fixo embaixo da tela) só aparece com alguma mudança.
+ * O rodapé só aparece com alguma mudança. `page`: no celular — sem rolagem própria (quem rola é a página), com o rodapé
+ * preso embaixo da tela; no desktop, a lista rola por dentro e o rodapé fica embaixo dela.
  */
 export function CategoriesSection({
   categories,
@@ -215,13 +117,13 @@ export function CategoriesSection({
         />
         <CategoriesEditor draft={draft} setDraft={setDraft} isNew={isNew} activities={activities} />
       </div>
-      {(!page || changed) && (
+      {changed && (
         <div
           className={cn(
             'flex shrink-0 items-center justify-end gap-2',
             page
               ? 'sticky bottom-0 rounded-b-xl border-t border-(--theme-border-soft) bg-white px-4 py-3'
-              : 'px-6 py-3',
+              : 'border-t border-(--theme-border-soft) px-6 py-3',
           )}
         >
           <button type="button" onClick={onCancel} className="btn btn-secondary">
@@ -240,7 +142,7 @@ export function CategoriesSection({
  * Conta, a primeira seção: a conta do Google (com o Firebase configurado) e, embaixo, o tema do app.
  * - Conta: com login, o usuário (foto, nome e e-mail, sem card) e "Sair da conta"; sem login, o que muda ao entrar e "Entrar com o Google".
  * - Tema: "Padrão" e as cores do Tailwind, aplicado na hora.
- * `page`: na página do celular (sem rolagem própria; quem rola é a página).
+ * `page`: no celular (sem rolagem própria; quem rola é a página).
  */
 export function AccountSection({
   theme,

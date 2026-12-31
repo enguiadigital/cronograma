@@ -7,8 +7,8 @@ import type { MenuEntry } from './action-menu'
 
 /**
  * Botão "Tema" com ícone (no header da landing page): abre, abaixo, o menu com os temas — "Padrão" e as famílias
- * de cor do Tailwind (bolinha no tom 700, ✓ no atual). O tema vale para o app todo. Dentro do app, o tema fica no
- * modal "Configurações" (engrenagem).
+ * de cor do Tailwind (bolinha no tom 700, ✓ no atual). O tema vale para o app todo. Dentro do app, o tema fica na
+ * página "Configurações" (engrenagem).
  */
 export function ThemeMenu({
   value,

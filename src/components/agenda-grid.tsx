@@ -157,7 +157,16 @@ export function AgendaGrid({ days, schedules, today, activeSlotKey, onOpenSlot, 
                     Hoje
                   </span>
                 )}
-                <span className="shrink-0 text-xs font-normal whitespace-nowrap text-(--theme-text-500)">
+              </span>
+              {/* As contagens no lado oposto, como na lista (paradas à direita ao rolar na horizontal). */}
+              <span className="sticky right-0 ml-auto shrink-0 px-4 text-xs font-normal whitespace-nowrap text-(--theme-text-500)">
+                {/* No celular, curto: agendados/horários (ex.: 1/3). */}
+                <span className="sm:hidden">
+                  {booked(day) > 0
+                    ? `${booked(day)}/${day.slots.length}`
+                    : `${day.slots.length} ${day.slots.length === 1 ? 'horário' : 'horários'}`}
+                </span>
+                <span className="max-sm:hidden">
                   {day.slots.length} {day.slots.length === 1 ? 'horário' : 'horários'}
                   {booked(day) > 0 && ` · ${booked(day)} ${booked(day) === 1 ? 'agendado' : 'agendados'}`}
                 </span>

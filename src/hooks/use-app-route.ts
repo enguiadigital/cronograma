@@ -17,19 +17,19 @@ const ROUTES: Record<string, AppRoute> = {
 }
 
 /**
- * A rota ativa, com o cronograma (`/schedules/$scheduleId`), o cenário (`?scenario=`) e a seção do modal Configurações
- * (`?settings=`) e o modal "Novo profissional" (`?new=schedule`) pedidos na URL.
+ * A rota ativa, com o cronograma (`/schedules/$scheduleId`), o cenário (`?scenario=`) e a seção das Configurações
+ * (`/settings?section=`) e o modal "Novo profissional" (`?new=schedule`) pedidos na URL.
  */
 export function useAppRoute() {
   const routeId = useRouterState({ select: (s) => s.matches.at(-1)?.routeId })
   const params: { scheduleId?: string } = useParams({ strict: false })
-  const search: { scenario?: unknown; settings?: unknown; new?: unknown } = useSearch({ strict: false })
+  const search: { scenario?: unknown; section?: unknown; new?: unknown } = useSearch({ strict: false })
   return {
     route: (routeId && ROUTES[routeId]) || 'unknown',
     scheduleId: params.scheduleId ?? null,
     scenarioId: typeof search.scenario === 'string' && search.scenario ? search.scenario : null,
-    /** Seção do modal Configurações aberto pela URL (`?settings=`), ou null (inclusive com um valor que não existe). */
-    settingsSection: SETTINGS_SECTIONS.find((s) => s.id === search.settings)?.id ?? null,
+    /** Seção da página Configurações (`/settings?section=`; sem ele, ou com um valor que não existe, a primeira). */
+    settingsSection: SETTINGS_SECTIONS.find((s) => s.id === search.section)?.id ?? SETTINGS_SECTIONS[0].id,
     /** Modal "Novo profissional" aberto pela URL (`?new=schedule`). */
     newSchedule: search.new === 'schedule',
   }

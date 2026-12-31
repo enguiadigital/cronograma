@@ -1,8 +1,7 @@
 import { Menu } from '@base-ui/react/menu'
-import { CalendarDays, LayoutGrid, MoreHorizontal, Plus } from 'lucide-react'
+import { CalendarDays, LayoutGrid, MoreHorizontal, Plus, Settings } from 'lucide-react'
 import { Reorder } from 'motion/react'
 import { useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { cn, initials } from '../lib/misc'
 import type { Schedule } from '../types'
 import { ActionMenu } from './action-menu'
@@ -23,18 +22,18 @@ type Props = {
   menuFinalFocus?: () => boolean
   /** Nova ordem dos cronogramas (ids), ao soltar uma bolinha arrastada. */
   onReorder: (ids: string[]) => void
-  /** Configurações (engrenagem com o tema), no fim da barra. */
-  themeMenu: ReactNode
-  /** Seção aberta, com o ícone marcado: a agenda, ou os profissionais (a lista ou o cronograma de um deles). */
-  section: 'agenda' | 'schedules'
+  /** Seção aberta, com o ícone marcado: a agenda, os profissionais (a lista ou o cronograma de um deles) ou as configurações. */
+  section: 'agenda' | 'schedules' | 'settings'
   onOpenAgenda: () => void
   /** Ícone dos profissionais: abre a lista. */
   onOpenSchedules: () => void
+  /** Engrenagem: abre a página Configurações. */
+  onOpenSettings: () => void
 }
 
 /**
- * Barra lateral só com ícones: no topo, o logo (abre a agenda) e os ícones da agenda e dos profissionais; depois, uma
- * bolinha por profissional (nome no tooltip) e o botão para criar um novo; no fim, a engrenagem das configurações.
+ * Barra lateral só com ícones: no topo, o logo (abre a agenda) e os ícones da agenda, dos profissionais e das
+ * configurações; depois, uma bolinha por profissional (nome no tooltip) e o botão para criar um novo.
  *
  * Clique numa bolinha troca de cronograma; clicar de novo na bolinha do cronograma aberto (ou clicar
  * com o botão direito em qualquer uma) abre o menu de ações daquele cronograma. Arrastar uma bolinha
@@ -48,10 +47,10 @@ export function ScheduleSidebar({
   scheduleActions,
   menuFinalFocus,
   onReorder,
-  themeMenu,
   section,
   onOpenAgenda,
   onOpenSchedules,
+  onOpenSettings,
 }: Props) {
   /** Cronograma cujo menu de ações está aberto. */
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -83,11 +82,12 @@ export function ScheduleSidebar({
         >
           <Logo className="size-9" />
         </button>
-        {/* As seções: a agenda e os profissionais (a grade do cronograma), com a aberta marcada. */}
+        {/* As seções: a agenda, os profissionais (a lista e a grade do cronograma) e as configurações, com a aberta marcada. */}
         {(
           [
             { label: 'Agenda', active: section === 'agenda', onClick: onOpenAgenda, Icon: CalendarDays },
             { label: 'Profissionais', active: section === 'schedules', onClick: onOpenSchedules, Icon: LayoutGrid },
+            { label: 'Configurações', active: section === 'settings', onClick: onOpenSettings, Icon: Settings },
           ] as const
         ).map(({ label, active, onClick, Icon }) => (
           <TooltipButton
@@ -220,8 +220,6 @@ export function ScheduleSidebar({
         >
           <Plus size={16} />
         </TooltipButton>
-        {/* No fim da barra: configurações (tema). */}
-        <div className="mt-auto">{themeMenu}</div>
       </nav>
     </TooltipProvider>
   )
