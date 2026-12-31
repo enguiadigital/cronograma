@@ -259,30 +259,21 @@ describe('agendamento avulso (fora dos horários do cronograma)', () => {
 })
 
 describe('opções salvas da agenda', () => {
-  it('sem nada salvo ou inválido: semana de hoje, sem filtros', () => {
+  it('sem nada salvo ou inválido: sem filtros, em lista', () => {
     expect(parseAgendaPrefs(null)).toEqual(DEFAULT_AGENDA_PREFS)
     expect(parseAgendaPrefs('x')).toEqual(DEFAULT_AGENDA_PREFS)
-    expect(parseAgendaPrefs({ period: 'mês', filter: { scheduleIds: [1], status: 'nada' } })).toEqual(
-      DEFAULT_AGENDA_PREFS,
-    )
+    expect(parseAgendaPrefs({ filter: { scheduleIds: [1], status: 'nada' } })).toEqual(DEFAULT_AGENDA_PREFS)
   })
-  it('guarda período, datas escolhidas e filtros', () => {
+  it('guarda filtros, visualização e painel (o período não: a agenda abre sempre em hoje)', () => {
     const prefs = {
-      period: 'custom',
-      customRange: { start: '2026-12-28', end: '2026-12-30' },
       filter: { scheduleIds: ['b'], categoryIds: ['reuniao'], status: 'free' },
       view: 'grid',
       filtersOpen: true,
     }
     expect(parseAgendaPrefs(JSON.parse(JSON.stringify(prefs)))).toEqual(prefs)
-    expect(parseAgendaPrefs({ period: 'today' }).period).toBe('today')
+    expect(parseAgendaPrefs({ ...prefs, period: 'week', customRange: null })).toEqual(prefs)
     expect(parseAgendaPrefs({ view: 'grid' }).view).toBe('grid')
     expect(parseAgendaPrefs({ view: 'tabela' }).view).toBe('list')
-  })
-  it('datas escolhidas inválidas voltam para a semana', () => {
-    expect(
-      parseAgendaPrefs({ period: 'custom', customRange: { start: '2026-12-30', end: '2026-12-28' } }),
-    ).toMatchObject({ period: 'week', customRange: null })
   })
 })
 

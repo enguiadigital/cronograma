@@ -40,11 +40,11 @@ type Props = {
   /** Botão direito num horário: o menu de opções dele, no ponto (x, y) da tela. */
   onSlotContextMenu?: (slot: DatedSlot, x: number, y: number) => void
   /**
-   * Botão "Novo agendamento" à direita do header (agendamento avulso, fora dos horários do cronograma). Só no celular:
-   * no desktop ele fica na barra lateral (o +).
+   * Botão "Novo agendamento" à direita do header, à esquerda dos filtros (agendamento avulso, fora dos horários do
+   * cronograma; o popover abre embaixo dele).
    */
   onNewAppointment?: () => void
-  /** O formulário do agendamento avulso novo está aberto (o botão fica marcado). */
+  /** O popover do agendamento avulso novo está aberto (o botão fica marcado). */
   newAppointmentOpen?: boolean
   /** À esquerda do título (no celular, o logo). */
   headerStart?: ReactNode
@@ -105,8 +105,9 @@ export function AgendaPage({
   const today = todayISO()
   // Período, datas escolhidas e filtros ficam salvos (voltam como estavam).
   const [saved] = useState(() => (readOnly ? parseAgendaPrefs(null) : loadAgendaPrefs()))
-  const [period, setPeriod] = useState<AgendaPeriod>(saved.period)
-  const [customRange, setCustomRange] = useState<DateRange>(() => saved.customRange ?? weekOf(today))
+  // O período abre sempre em hoje (não fica salvo).
+  const [period, setPeriod] = useState<AgendaPeriod>('today')
+  const [customRange, setCustomRange] = useState<DateRange>(() => ({ start: today, end: today }))
   const range = period === 'custom' ? customRange : PERIOD_OPTIONS.find((o) => o.value === period)!.range(today)
   const [filter, setFilter] = useState<AgendaFilter>(saved.filter)
   const [view, setView] = useState<AgendaView>(saved.view)
@@ -114,9 +115,8 @@ export function AgendaPage({
   const filtersPanel = useSidePanel(saved.filtersOpen)
   const filtersOpen = filtersPanel.panelOpen
   useEffect(() => {
-    if (!readOnly)
-      saveAgendaPrefs({ period, customRange: period === 'custom' ? customRange : null, filter, view, filtersOpen })
-  }, [period, customRange, filter, view, filtersOpen, readOnly])
+    if (!readOnly) saveAgendaPrefs({ filter, view, filtersOpen })
+  }, [filter, view, filtersOpen, readOnly])
 
   // Só as categorias que aceitam agendamentos entram no filtro; cronogramas e categorias que não existem mais
   // (excluídos) ou que não aceitam agendamentos não filtram.
@@ -166,14 +166,15 @@ export function AgendaPage({
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Header: no meio, o título (no celular, à esquerda o logo). */}
-      {/* À direita: os filtros e, no celular, agendar algo fora dos horários do cronograma (no desktop, o + da barra lateral). */}
+      {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão) e os filtros. */}
       <PageHeader
         title={title}
         start={headerStart}
         end={
           <div className="-mr-1 flex items-center gap-1">
-            {onNewAppointment && (
+            {!readOnly && onNewAppointment && (
               <TooltipButton
+                data-new-appointment
                 onClick={onNewAppointment}
                 content="Novo agendamento"
                 side="bottom"

@@ -75,8 +75,10 @@ export function SchedulesPage({
       />
       {/* O card branco ocupa a altura toda, como o da agenda e o da grade; só a lista rola dentro dele. */}
       <div className={cardClass}>
-        <main>
-          {organizing ? (
+        <main className={cn(schedules.length === 0 && 'flex min-h-full')}>
+          {schedules.length === 0 ? (
+            <EmptyState onCreate={onCreate} />
+          ) : organizing ? (
             // Organizando: arraste pela alça (≡) para mudar a ordem.
             <Reorder.Group
               as="ul"
@@ -153,6 +155,37 @@ export function SchedulesPage({
           )}
         </main>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Nenhum profissional ainda: no meio do card, umas bolinhas de exemplo (como as da lista) e o convite para criar o
+ * primeiro.
+ */
+function EmptyState({ onCreate }: { onCreate: () => void }) {
+  return (
+    <div className="m-auto flex max-w-md flex-col items-center px-6 py-12 text-center">
+      {/* Bolinhas de exemplo, sobrepostas: duas com iniciais e a tracejada do + (a do "Novo profissional"). */}
+      <div aria-hidden className="flex items-center">
+        <span className="grid size-12 place-items-center rounded-full bg-white text-sm font-semibold text-(--theme-text-500) ring-1 ring-(--theme-border-strong)">
+          AN
+        </span>
+        <span className="-ml-3 grid size-14 place-items-center rounded-full bg-white text-base font-semibold text-(--theme-text-700) shadow-sm ring-2 ring-(--theme-icon) ring-offset-2 ring-offset-white">
+          BL
+        </span>
+        <span className="-ml-3 grid size-12 place-items-center rounded-full border border-dashed border-(--theme-border-strong) bg-white text-(--theme-text-500)">
+          <Plus size={18} />
+        </span>
+      </div>
+      <h3 className="mt-6 text-lg font-semibold text-(--theme-text-900)">Nenhum profissional ainda</h3>
+      <p className="mt-1.5 text-sm text-pretty text-(--theme-text-500)">
+        Cadastre cada profissional com o cronograma da semana dele. Os horários livres aparecem na agenda, prontos para
+        agendar.
+      </p>
+      <button type="button" onClick={onCreate} className="btn btn-primary mt-6">
+        <Plus size={16} /> Novo profissional
+      </button>
     </div>
   )
 }

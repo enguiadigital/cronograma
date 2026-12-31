@@ -1,5 +1,5 @@
 import type { Activity, AppData, Appointment, Category, Schedule } from '../types'
-import { addDays, formatDateShort, fromISODate, isISODate, weekdayOf } from './dates'
+import { addDays, formatDateShort, fromISODate, weekdayOf } from './dates'
 
 /**
  * A agenda é uma visualização: num intervalo de datas (por padrão, a semana de hoje), os horários das atividades dos
@@ -47,42 +47,32 @@ export type AgendaPeriod = 'today' | 'week' | 'custom'
 /** Visualização da agenda: em lista (dia a dia) ou em grade (um dia, os horários à esquerda e os cronogramas em cima). */
 export type AgendaView = 'list' | 'grid'
 
-/** O que fica salvo da agenda: o período (e as datas escolhidas), os filtros, a visualização e o painel de filtros. */
+/**
+ * O que fica salvo da agenda: os filtros, a visualização e o painel de filtros. O período não fica: a agenda abre
+ * sempre em hoje.
+ */
 export type AgendaPrefs = {
-  period: AgendaPeriod
-  customRange: DateRange | null
   filter: AgendaFilter
   view: AgendaView
   /** Painel dos filtros aberto (telas grandes). */
   filtersOpen: boolean
 }
 
-export const DEFAULT_AGENDA_PREFS: AgendaPrefs = {
-  period: 'week',
-  customRange: null,
-  filter: NO_FILTER,
-  view: 'list',
-  filtersOpen: false,
-}
+export const DEFAULT_AGENDA_PREFS: AgendaPrefs = { filter: NO_FILTER, view: 'list', filtersOpen: false }
 
 const isIdList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
 
-/** Lê as opções salvas da agenda; o que estiver inválido volta ao padrão (semana de hoje, sem filtros). */
+/** Lê as opções salvas da agenda; o que estiver inválido volta ao padrão (sem filtros, em lista). */
 export function parseAgendaPrefs(value: unknown): AgendaPrefs {
   if (!value || typeof value !== 'object') return DEFAULT_AGENDA_PREFS
   const v = value as Record<string, unknown>
-  const r = v.customRange as Record<string, unknown> | null | undefined
-  const customRange =
-    r && isISODate(r.start) && isISODate(r.end) && r.start <= r.end ? { start: r.start, end: r.end } : null
-  const period: AgendaPeriod =
-    v.period === 'today' || v.period === 'week' ? v.period : v.period === 'custom' && customRange ? 'custom' : 'week'
   const f = (v.filter ?? {}) as Record<string, unknown>
   const filter: AgendaFilter = {
     scheduleIds: isIdList(f.scheduleIds) ? f.scheduleIds : [],
     categoryIds: isIdList(f.categoryIds) ? f.categoryIds : [],
     status: f.status === 'free' || f.status === 'booked' ? f.status : 'all',
   }
-  return { period, customRange, filter, view: v.view === 'grid' ? 'grid' : 'list', filtersOpen: v.filtersOpen === true }
+  return { filter, view: v.view === 'grid' ? 'grid' : 'list', filtersOpen: v.filtersOpen === true }
 }
 
 /**

@@ -66,7 +66,6 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | `/s/:shareId/schedule` | A grade do cronograma compartilhado (cenário principal), só para ver |
 | `/settings` | A página Configurações, na seção Conta; `?section=categories`, na seção Categorias (trocar de seção não cria entrada no histórico; valor desconhecido abre Conta) |
 | `?new=schedule` | Em qualquer tela: o modal "Novo profissional" (na tela toda), por cima dela. Abrir cria uma entrada no histórico (o "voltar" fecha); fechar volta para onde estava (aberto por um link, só tira o parâmetro); criar abre o cronograma do novo profissional |
-| `?new=appointment` | Em qualquer tela (com login): o popover do agendamento avulso, ao lado do + da barra lateral (no celular, o drawer). Abre e fecha como o `?new=schedule` (o "voltar" fecha; aberto por um link, fechar só tira o parâmetro); agendar fecha |
 
 Endereço desconhecido (inclusive o antigo `/landing`) volta para `/`; cronograma que não existe (excluído) leva a outro
 (no celular, à lista); no desktop sem nenhum, `/schedules/:id` vai para a lista. Em
@@ -108,8 +107,8 @@ proporcional na grade),
 e não ficam sobrepostas no mesmo dia do mesmo cronograma (ver Conflitos acima; atividades que só se encostam, como
 08:00–09:00 e 09:00–10:00, são permitidas).
 
-**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda) e os ícones **Agenda**, **Profissionais** (abre a lista dos profissionais, a mesma do celular) e **+** (um menu com **Novo agendamento** — abre, por cima da tela em que estiver, o modal do agendamento avulso (`?new=appointment`) — e **Novo profissional** — o modal; fica marcado enquanto um deles está aberto), no mesmo estilo da engrenagem de **Configurações**, que vem logo depois do +, com a seção aberta marcada (fundo branco; Profissionais também na grade de um deles). Os profissionais se abrem
-pela lista (**Profissionais**); aberto um deles, a tela do cronograma mostra, dentro do card da grade e à esquerda dela (separada por uma linha, sem rolar junto, na altura toda do card; as abas dos cenários ficam embaixo só da grade), uma coluna de
+**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda) e os ícones **Agenda**, **Profissionais** (abre sempre o cronograma do primeiro profissional; sem nenhum, a lista vazia) e, logo depois, no mesmo estilo, a engrenagem de **Configurações**, com a seção aberta marcada (fundo branco; Profissionais também na grade de um deles). Os profissionais se abrem
+pelo ícone **Profissionais** (o primeiro) ou pela lista (no celular); aberto um deles, a tela do cronograma mostra, dentro do card da grade e à esquerda dela (separada por uma linha, sem rolar junto, na altura toda do card; as abas dos cenários ficam embaixo só da grade), uma coluna de
 bolinhas, uma por profissional, como acesso rápido para trocar (com as iniciais; o nome aparece no tooltip; a do aberto
 fica marcada; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
 direito em qualquer uma, para abrir o menu de ações dele: Editar, Duplicar, Imprimir e Excluir;
@@ -123,7 +122,7 @@ No celular, a página principal é a **agenda**, e uma barra de abas embaixo da 
 mesma página do desktop, com Conta (com o tema) e Categorias em abas no topo; em Categorias, Salvar e Cancelar aparecem quando
 algo muda). O logo fica à esquerda do título de cada aba.
 
-- **Novo profissional:** o **+** da barra lateral (menu → Novo profissional) ou "Novo profissional" na lista dos profissionais (e no aviso da agenda e da grade sem nenhum) abre o modal
+- **Novo profissional:** a bolinha tracejada com + embaixo das bolinhas da tela do cronograma ou "Novo profissional" na lista dos profissionais (e no aviso da agenda e da grade sem nenhum) abre o modal
   **Novo profissional**, na tela toda e por cima da tela atual (`?new=schedule`), com o nome e a grade (dias e período, começando na padrão). **Adicionar profissional** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
   sem criar. Excluir o último profissional é permitido (o Ctrl+Z desfaz). O cronograma aberto é lembrado. **Duplicar** copia também a grade.
 - **Editar profissional** (menu do profissional → Editar): um modal com o nome e a grade. A grade escolhe os dias da semana exibidos (de segunda a domingo) e o período
@@ -162,7 +161,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   agenda, igual ao "Mais detalhes" (em telas menores, um drawer que sobe de baixo; aberto ou fechado como da última
   vez), com as seções **Período**, **Situação** (Todos, Livres ou Agendados), **Visualização** (Lista ou Grade), **Profissionais** e **Categorias** (caixas de
   marcar; nenhuma marcada = todos; "Todos" desmarca a seção e **Limpar filtros**, tudo). O **período** é um botão
-  com o nome do atalho escolhido (ex.: "Esta semana") ou as datas ("22 de dez. a 24 de dez."),
+  com o nome do atalho escolhido (ex.: "Hoje", o padrão) ou as datas ("22 de dez. a 24 de dez."),
   que abre um painel no estilo do app: à esquerda, os atalhos — **Hoje**, **Amanhã**, **Ontem**, **Esta semana**,
   **Próxima semana**, **Semana passada**, **Este mês**, **Próximo mês** (tocar num já aplica e fecha; o escolhido fica
   com ✓) —; ao lado, o calendário do [baseui-cn](https://www.baseui-cn.com/docs/components/date-picker) (dois meses; no
@@ -170,8 +169,8 @@ algo muda). O logo fica à esquerda do título de cada aba.
   tocar em **Aplicar** (embaixo, as datas marcadas e **Cancelar**).
   No painel dos filtros, também a **situação**: **Todos**, **Livres** e **Agendados** (livres ou agendados contam no ponto do botão).
   Em cada dia, os horários ficam em ordem de início e, no mesmo horário, na ordem dos cronogramas. O dia de hoje aparece com a etiqueta "Hoje"; dias
-  sem horário não aparecem. Para voltar à grade de um cronograma, abra-o pela lista de **Profissionais**. As opções da agenda — período, datas escolhidas, situação, cronogramas,
-  categorias, visualização e o painel dos filtros — também (`cronograma:agenda`), e voltam como estavam ("Hoje" e "Esta semana" acompanham o dia).
+  sem horário não aparecem. Para voltar à grade de um cronograma, abra-o pela lista de **Profissionais**. As opções da agenda — situação, cronogramas,
+  categorias, visualização e o painel dos filtros — também (`cronograma:agenda`), e voltam como estavam. O período não fica guardado: a agenda abre sempre em **Hoje**.
 - **Categorias que aceitam agendamentos:** só as atividades das categorias que aceitam aparecem como horários livres
   (e só elas entram no filtro de Categoria). Enquanto nenhuma categoria tem essa escolha guardada, a agenda mostra só a
   pergunta **"Quais categorias podem receber agendamentos?"**, centralizada na área toda (sem filtros nem horários),
@@ -206,10 +205,10 @@ algo muda). O logo fica à esquerda do título de cada aba.
   nomes e a cor atuais; se foram excluídos, os de quando foi agendado). Um horário de atividade só aparece livre se não
   bater com um agendamento do mesmo cronograma naquela data (ex.: a reunião foi de 10:00 para 14:00 — o agendamento fica
   às 10:00 e 14:00 aparece livre).
-- **Agendamento avulso** (fora dos horários do cronograma): o **+** da barra lateral (menu → **Novo agendamento**;
-  no celular, o + à direita do header da agenda) abre, em qualquer tela (`?new=appointment`), o modal **Novo agendamento** na tela toda, no mesmo visual do **Novo
-  profissional** (título grande, os campos numa coluna no meio e, embaixo, Cancelar e Agendar; o ×, Cancelar ou Esc
-  fecham), com o mesmo formulário do popover de um horário e mais campos: **data** (padrão: hoje; `DateField`, no visual dos outros campos: dá para digitar —
+- **Agendamento avulso** (fora dos horários do cronograma): o botão **Novo agendamento** (ícone de +, à
+  direita do header da agenda, à esquerda dos filtros) abre o mesmo popover de quando se clica num horário (no centro
+  da tela, logo abaixo do header; o botão fica marcado e clicar nele de novo, Cancelar ou Esc fecham; no celular, um
+  drawer), com o mesmo formulário e mais campos: **data** (padrão: hoje; `DateField`, no visual dos outros campos: dá para digitar —
   "24/12/2026", "24/12", "2412", "hoje", "amanhã"… — ou escolher no calendário, o mesmo do período da agenda, que abre
   ao clicar e acompanha o que é digitado), **início**
   e **fim** (padrão: a próxima meia hora, por 1 hora), **profissional** e **categoria** (obrigatórios; na categoria, só as que aceitam agendamentos; já escolhidos se só houver
@@ -366,12 +365,11 @@ src/
 │   ├── select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
 ├── pages/                      # as telas (as rotas ficam em router.tsx; app.tsx escolhe qual mostrar)
-│   ├── agenda-page.tsx         # tela da agenda: header com Filtros (e, no celular, o +), o painel dos filtros e os horários (lista ou grade)
+│   ├── agenda-page.tsx         # tela da agenda: header com + e Filtros, o painel dos filtros e os horários (lista ou grade)
 │   ├── landing.tsx             # landing page (hero, prévia interativa do app, cenários…)
 │   ├── login-page.tsx          # modal Entrar (?login=true), no visual do "Novo profissional"
 │   ├── schedules-page.tsx      # "Profissionais": a lista (aba no celular, ícone da barra lateral no desktop)
 │   ├── settings-page.tsx       # página Configurações (desktop: barra à esquerda; celular: abas no topo)
-│   ├── new-appointment-page.tsx  # modal "Novo agendamento" (avulso), na tela toda, como o "Novo profissional"
 │   ├── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
 │   ├── schedule-page.tsx       # tela do cronograma: nome, "Mais detalhes" (painel ou drawer), a grade e as abas dos cenários
 │   └── shared-schedule-page.tsx  # página pública do link (/s/{id} e /s/{id}/schedule): a agenda e a grade, só para ver

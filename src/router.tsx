@@ -14,16 +14,14 @@ import { Root } from './root'
  * - `/schedules/$scheduleId`: a grade do cronograma; `?scenario=` abre um cenário que não é o principal.
  * - `/settings`: a página Configurações (Conta); `?section=categories`, a seção Categorias.
  * - `?new=schedule` (em qualquer tela): o modal "Novo profissional", na tela toda, por cima dela.
- * - `?new=appointment` (em qualquer tela do app): o popover "Novo agendamento" (ao lado do + da barra lateral).
  * - `/s/$shareId`: os agendamentos (a agenda) de um cronograma compartilhado por link, só para ver e sem login (a
  *   página dele, fora do app); `/s/$shareId/schedule`: a grade dele.
  */
 const rootRoute = createRootRoute({
   component: Root,
-  // Em qualquer tela, por cima dela: `?new=schedule`, o modal "Novo profissional"; `?new=appointment`, o popover
-  // "Novo agendamento" (o agendamento avulso).
-  validateSearch: (search: Record<string, unknown>): { new?: 'schedule' | 'appointment' } =>
-    search.new === 'schedule' || search.new === 'appointment' ? { new: search.new } : {},
+  // `?new=schedule`, em qualquer tela: o modal "Novo profissional", por cima dela.
+  validateSearch: (search: Record<string, unknown>): { new?: 'schedule' } =>
+    search.new === 'schedule' ? { new: 'schedule' } : {},
 })
 
 const indexRoute = createRoute({
