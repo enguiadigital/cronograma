@@ -139,7 +139,8 @@ prévia da landing.
   bordas no 200 (linhas suaves no 100 e as das horas cheias no 300) e textos no 950 com opacidade (títulos 100%, rótulos 80%,
   secundários 60%, ícones e placeholders 45%). A grade, os menus suspensos, os popovers e os modais continuam com fundo branco
   (classe `theme-neutral`). Os temas ficam em `index.css` (`[data-theme]`). Na impressão o fundo fica branco.
-- **Renomear cronograma:** menu do cronograma → Editar (o nome acima da grade não é editável).
+- **Renomear cronograma:** um clique no nome acima da grade (vira um campo, como na aba do cenário, mas sem o ✓: Enter ou sair
+  salvam, Esc cancela; um Ctrl+Z desfaz) ou menu do cronograma → Editar.
 - **Mais detalhes** (ícone de informação à direita do nome): abre e fecha à direita o painel (no celular, um drawer que sobe de
   baixo), com o cabeçalho **Detalhes**: o total de horas e de atividades da semana, e, em abas, as horas **por categoria** ou, **por dia**, quantas
   atividades e quantas horas (barra nas cores das categorias, proporcional ao dia mais cheio), do cenário

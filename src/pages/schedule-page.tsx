@@ -1,8 +1,10 @@
 import { ChevronLeft, Plus, Users } from 'lucide-react'
 import { EmptyState } from '../components/empty-state'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { DetailsPanel, DetailsToggle } from '../components/details-panel'
 import { Legend } from '../components/legend'
+import { ScenarioRenameField } from '../components/scenario-rename-field'
 import { ScenarioTabs } from '../components/scenario-tabs'
 import type { ScenarioTabsProps } from '../components/scenario-tabs'
 import { ScheduleGrid } from '../components/schedule-grid'
@@ -24,6 +26,8 @@ type Props = {
   /** Celular: volta para a lista de cronogramas. */
   onBack: () => void
   onCreateSchedule: () => void
+  /** Novo nome do cronograma (clique no nome, no header). */
+  onRename: (name: string) => void
   /** Ações das abas dos cenários (no rodapé da grade). */
   scenarioActions: Omit<ScenarioTabsProps, 'scenarios' | 'mainScenarioId' | 'activeId'>
   /** A grade (o cronograma, o cenário, os cantos e o painel ao lado vêm desta página). */
@@ -46,11 +50,14 @@ export function SchedulePage({
   mobile,
   onBack,
   onCreateSchedule,
+  onRename,
   scenarioActions,
   gridProps,
   switcher,
 }: Props) {
   const details = useDetailsPanel({ remember: true })
+  /** Renomeando: o nome vira um campo (como na aba do cenário). Trocar de cronograma sai da edição. */
+  const [renamingId, setRenamingId] = useState<string | null>(null)
 
   if (!schedule || !scenario) {
     return (
@@ -99,10 +106,31 @@ export function SchedulePage({
           <div aria-hidden />
         )}
         <div className="flex min-w-0 items-center justify-center gap-0.5">
-          {/* Só o nome (para renomear: menu do cronograma → Editar). */}
-          <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
-            {schedule.name}
-          </h2>
+          {/* O nome: um clique o renomeia, com o campo da aba do cenário (Enter ou sair do campo salvam; Esc cancela). */}
+          {renamingId === schedule.id ? (
+            <ScenarioRenameField
+              key={schedule.id}
+              label="Nome do profissional"
+              initial={schedule.name}
+              className="h-8 min-h-0 max-w-80 min-w-24 py-0 text-center text-base font-semibold sm:text-lg"
+              onDone={(name) => {
+                setRenamingId(null)
+                if (name && name !== schedule.name) onRename(name)
+              }}
+            />
+          ) : (
+            <h2 className="min-w-0 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg print:text-2xl">
+              <button
+                type="button"
+                title="Renomear"
+                aria-label={`${schedule.name} (renomear)`}
+                onClick={() => setRenamingId(schedule.id)}
+                className="block max-w-full cursor-text truncate rounded-md px-1.5 py-0.5 outline-none hover:bg-slate-900/5 focus-visible:ring-2 focus-visible:ring-(--theme-accent) print:hover:bg-transparent"
+              >
+                {schedule.name}
+              </button>
+            </h2>
+          )}
         </div>
         <div className="flex justify-end">
           {/* Liga/desliga o painel "Mais detalhes" (ativo enquanto ele está aberto). */}

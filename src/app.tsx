@@ -885,6 +885,13 @@ export default function App() {
     notify(`“${created.name}” criada como cópia de “${scenario.name}”.`)
   }
 
+  /** Renomeia o cronograma aberto (clique no nome, no header). */
+  const renameSchedule = (name: string) => {
+    if (!schedule) return
+    const id = schedule.id
+    apply((d) => ({ ...d, schedules: d.schedules.map((s) => (s.id === id ? { ...s, name } : s)) }))
+  }
+
   const renameScenario = (id: string, name: string) => {
     if (!schedule) return
     apply((d) => ops.renameScenario(d, schedule.id, id, name))
@@ -1568,6 +1575,7 @@ export default function App() {
                     mobile={mobile}
                     onBack={backToSchedules}
                     onCreateSchedule={openNewSchedule}
+                    onRename={renameSchedule}
                     // No computador: as bolinhas dos profissionais à esquerda, para trocar de cronograma.
                     switcher={
                       !mobile &&
