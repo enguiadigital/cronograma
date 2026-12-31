@@ -15,10 +15,11 @@ describe('rascunho de categorias', () => {
     expect(categoriesToSave([old, blankNew], isNew)).toEqual([{ id: 'a', name: 'Atendimento', color: '#fff' }])
   })
 
-  it('nova categoria entra em branco ao fim da lista', () => {
+  it('nova categoria entra em branco ao fim da lista, sem aceitar agendamentos', () => {
     const next = addBlankCategory([old])
     expect(next).toHaveLength(2)
     expect(next[1].name).toBe('')
+    expect(next[1].bookable).toBe(false)
   })
 
   it('grade precisa de um dia e fim depois do início', () => {

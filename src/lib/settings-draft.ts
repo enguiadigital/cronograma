@@ -15,9 +15,12 @@ export function categoriesToSave(draft: Category[], isNew: (c: Category) => bool
     .map((c) => ({ ...c, name: c.name.trim() || (savedName.get(c.id) ?? c.name) }))
 }
 
-/** Adiciona uma categoria nova (em branco ou com `name`; cor: `color` ou a próxima livre) ao rascunho. */
+/**
+ * Adiciona uma categoria nova (em branco ou com `name`; cor: `color` ou a próxima livre) ao rascunho. Entra sem aceitar
+ * agendamentos (liga-se no switch da linha).
+ */
 export function addBlankCategory(list: Category[], name = '', color = nextCategoryColor(list)): Category[] {
-  return [...list, { id: createId(), name, color }]
+  return [...list, { id: createId(), name, color, bookable: false }]
 }
 
 /** Grade válida: pelo menos um dia e fim depois do início. */

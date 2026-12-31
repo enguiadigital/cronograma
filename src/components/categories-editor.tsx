@@ -123,15 +123,16 @@ export function CategoriesEditor({ categories, onChange, activities, onRemoved, 
 }
 
 /** Sugestões, com a lista vazia: tocar numa cria a categoria (com a próxima cor livre). */
-const SUGGESTIONS = ['Atendimento', 'Aula extra', 'Reposição', 'Reunião', 'Intervalo']
+const SUGGESTIONS = ['Atendimento', 'Preparação', 'Reunião', 'Intervalo']
 
 function Suggestions({ onPick }: { onPick: (name: string) => void }) {
   return (
-    <div className="py-8 text-center">
+    // Logo embaixo da descrição da seção, alinhado à esquerda.
+    <div>
       <p className="text-sm text-(--theme-text-500)">
-        Nenhuma categoria ainda. Comece por uma destas ou clique em Nova categoria.
+        Nenhuma categoria ainda. Comece por uma destas ou crie uma Nova categoria.
       </p>
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {SUGGESTIONS.map((name) => (
           <button
             key={name}

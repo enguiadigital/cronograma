@@ -54,11 +54,12 @@ export function CategoriesSection({
           creating={creating}
           onCreatingChange={setCreating}
         />
-        {/* Embaixo da lista (e da linha nova, se aberta): abre uma linha nova no fim. */}
+        {/* Embaixo da lista (e da linha nova, se aberta): abre uma linha nova no fim. O espaço em cima é o mesmo do
+            cabeçalho até a lista (pb-3/pb-4 do SectionHeader). */}
         <button
           type="button"
           onClick={() => setCreating((n) => (n ?? 0) + 1)}
-          className="btn btn-secondary btn-sm mt-3"
+          className={cn('btn btn-secondary btn-sm', page ? 'mt-3' : 'mt-4')}
         >
           <Plus size={16} /> Nova categoria
         </button>

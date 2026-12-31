@@ -747,7 +747,8 @@ export default function App() {
 
   /** Cria uma categoria direto pela busca do popover e já o escolhe na atividade. */
   const createCategory = (name: string, color = nextCategoryColor(data.categories)) => {
-    const category = { id: createId(), name, color }
+    // Entra sem aceitar agendamentos (liga-se em Configurações › Categorias).
+    const category = { id: createId(), name, color, bookable: false }
     apply((d) => ops.addCategory(d, category))
     setCategoryToSelect(category.id)
     notify(`Categoria “${name}” criada.`)

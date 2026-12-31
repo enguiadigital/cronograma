@@ -184,7 +184,7 @@ prévia da landing.
   com todas desmarcadas: tocar numa marca ou desmarca e **Salvar** (com pelo menos uma marcada) guarda a escolha e mostra a agenda (um Ctrl+Z desfaz). Enquanto a agenda mostra essa pergunta (ou falta profissional ou categoria), o + do novo agendamento não aparece. Sem nenhuma categoria, a agenda mostra no lugar **"Crie as categorias primeiro"**, com
   **Criar categorias** (abre Configurações › Categorias); criadas, vem a pergunta. Depois, muda-se pelo botão de calendário de cada
   categoria em Configurações › Categorias; se nenhuma aceitar mais (todas desmarcadas), a agenda volta a mostrar a
-  mesma pergunta. Categorias novas aceitam.
+  mesma pergunta. Categorias novas não aceitam (liga-se no switch da linha, em Configurações › Categorias).
 - **Agendar** (na agenda): clique num horário livre ("Livre · categoria"; no computador, "Agendar" aparece no hover; no
   celular, o +) para abrir um popover no centro da tela (na horizontal), com o topo no topo da linha, que fica destacada (perto do fim
   da tela, ele sobe e termina no fim da linha) (no celular, um drawer que sobe de baixo; fecha com Esc, clique
@@ -247,8 +247,8 @@ prévia da landing.
   da lista): abre uma linha nova no fim da lista, no mesmo alinhamento das outras, com a bolinha já na próxima cor
   livre (clique abre a paleta) e o nome em foco. Enter cria e abre outra linha nova logo abaixo (para criar várias
   seguidas); sair da linha com um nome também cria; Esc ou o × desistem; um nome que já existe não entra (aviso "Já
-  existe"). A categoria só entra na lista com um nome. Sem nenhuma categoria, sugestões (Atendimento, Aula extra,
-  Reposição, Reunião, Intervalo) criam com um toque. Cada linha tem a **alça** (⋮⋮, aparece no hover;
+  existe"). A categoria só entra na lista com um nome. Sem nenhuma categoria, sugestões (Atendimento, Preparação,
+  Reunião, Intervalo) criam com um toque. Cada linha tem a **alça** (⋮⋮, aparece no hover;
   arraste para reordenar ou, com ela em foco, ↑/↓; a ordem só é salva ao soltar), a **bolinha da cor** (abre a paleta
   com os tons 300 do Tailwind), o **nome** (parece texto e vira campo no hover/clique; salva com Enter ou ao sair, Esc
   desiste, em branco volta ao de antes), o interruptor de **agendamentos** (aceita

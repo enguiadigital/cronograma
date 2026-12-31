@@ -674,7 +674,7 @@ function NoCategories({ onCreate }: { onCreate: () => void }) {
       <EmptyState
         icon={<Tags size={24} />}
         title="Crie as categorias primeiro"
-        text="Os horários da agenda vêm dos cronogramas dos profissionais, e cada atividade tem uma categoria (ex.: Atendimento, Reunião). Depois de criar, escolha quais podem receber agendamentos."
+        text="Os horários da agenda vêm dos cronogramas dos profissionais, e cada atividade tem uma categoria que podem receber agendamentos."
         action={
           <button type="button" onClick={onCreate} className="btn btn-primary">
             Criar categorias
