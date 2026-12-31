@@ -6,6 +6,8 @@ import { Root } from './root'
  * rotas filhas só dão a URL e os parâmetros — não têm componente próprio.
  *
  * - `/`: a landing (página inicial), sempre, com "Abrir o app" (vai para a agenda).
+ * - `?login=true` (na landing): o modal "Entrar"; sem login, as telas do app vêm para cá, com `&redirect=` (a tela
+ *   aberta ao entrar).
  * - `/agenda`: a agenda.
  * - `/schedules`: a lista de cronogramas (celular; no desktop, vai para o cronograma aberto).
  * - `/schedules/new`: link antigo do "Novo profissional"; vai para `/schedules?new=schedule`.
@@ -22,7 +24,15 @@ const rootRoute = createRootRoute({
     search.new === 'schedule' ? { new: 'schedule' } : {},
 })
 
-const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' })
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  // `?login=true`: o modal "Entrar", por cima da landing; `&redirect=/schedules/…`, a tela do app aberta ao entrar.
+  validateSearch: (search: Record<string, unknown>): { login?: true; redirect?: string } => ({
+    ...((search.login === true || search.login === 'true') && { login: true as const }),
+    ...(typeof search.redirect === 'string' && /^\/(?!\/)/.test(search.redirect) && { redirect: search.redirect }),
+  }),
+})
 const agendaRoute = createRoute({ getParentRoute: () => rootRoute, path: 'agenda' })
 const schedulesRoute = createRoute({ getParentRoute: () => rootRoute, path: 'schedules' })
 const newScheduleRoute = createRoute({ getParentRoute: () => schedulesRoute, path: 'new' })

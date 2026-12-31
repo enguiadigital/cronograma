@@ -25,6 +25,7 @@ import { BulkEditPopover } from './components/bulk-edit-popover'
 import type { BulkEditChanges } from './components/bulk-edit-popover'
 import type { ActivityFormValues } from './components/activity-popover'
 import { SchedulesPage } from './pages/schedules-page'
+import { LoginPage } from './pages/login-page'
 import { MobileTabBar } from './components/mobile-tab-bar'
 import { SettingsPage } from './pages/settings-page'
 import { Landing } from './pages/landing'
@@ -104,8 +105,10 @@ export default function App() {
   /** Dados: na conta do Google (Firestore) com login; senão, neste navegador (localStorage). */
   const repository = useDataRepository()
   const auth = useAuth()
-  /** Sem login (com o Firebase configurado): o app não abre, só a landing (ver `showLanding`). */
+  /** Sem login (com o Firebase configurado): o app não abre, só a landing (com o modal "Entrar", `?login=true`). */
   const signedOut = auth.status === 'signed-out'
+  /** Login ainda sendo verificado (com o Firebase). */
+  const authChecking = auth.status === 'loading'
   const { data, loaded, error: loadError, retry: retryLoad, apply, undo, redo } = useScheduleStore(repository)
   // Cronogramas compartilhados por link: a cópia pública acompanha os dados.
   useSharePublisher(data, auth.status === 'signed-in' ? auth.user.uid : null, loaded)
@@ -116,6 +119,8 @@ export default function App() {
     scenarioId: routeScenarioId,
     settingsSection,
     newSchedule: newScheduleParam,
+    loginOpen,
+    loginRedirect,
   } = useAppRoute()
   const navigate = useNavigate()
   const router = useRouter()
@@ -1382,13 +1387,23 @@ export default function App() {
    * que entra antes). Sem o Firebase configurado (ex.: desenvolvimento sem `.env.local`), o app usa o localStorage.
    */
   const showLanding = signedOut || route === 'index'
-  /** Entra com o Google e, entrando, vai para `to`. */
-  const signInAndGo = (to: '/' | '/agenda', search?: { new: 'schedule' }) =>
-    void signInWithGoogle()
-      .then((signedIn) => {
-        if (signedIn) void navigate({ to, search })
-      })
-      .catch(() => notify('Não foi possível entrar. Tente de novo.'))
+  /**
+   * Modal "Entrar" (`/?login=true`, por cima da landing), como o "Novo profissional": abre pelo "Entrar" da landing
+   * (uma entrada no histórico: o "voltar" fecha) e, sem login, quando se abre uma tela do app. Fechar volta no
+   * histórico se foi aberto pelo app; senão, só tira o parâmetro.
+   */
+  const loginPresence = usePresence(loginOpen && signedOut)
+  const loginOpenedInApp = useRef(false)
+  /** Abre o "Entrar"; `redirect`: a tela aberta ao entrar (sem ela, a agenda). */
+  const openLogin = (redirect?: string) => {
+    loginOpenedInApp.current = true
+    void navigate({ to: '/', search: { login: true, redirect } })
+  }
+  const closeLogin = () => {
+    if (loginOpenedInApp.current && canGoBack) router.history.back()
+    else void navigate({ to: '/', search: {}, replace: true })
+    loginOpenedInApp.current = false
+  }
 
   /**
    * URLs que não abrem uma tela por si: `/schedules` no desktop, para a grade; um cronograma que não existe (excluído),
@@ -1397,9 +1412,19 @@ export default function App() {
    */
   const routeScheduleExists = data.schedules.some((a) => a.id === routeScheduleId)
   useEffect(() => {
-    // Sem login, qualquer tela do app volta para a landing.
+    // Sem login, qualquer tela do app vai para a landing com o modal "Entrar", que abre a tela pedida ao entrar.
     if (signedOut) {
-      if (route !== 'index') void navigate({ to: '/', replace: true })
+      if (route !== 'index')
+        void navigate({
+          to: '/', // (endereço desconhecido: sem `redirect`, abre a agenda)
+          search: { login: true, redirect: route === 'unknown' ? undefined : router.state.location.href },
+          replace: true,
+        })
+      return
+    }
+    // Com login (ou sem o Firebase), o modal "Entrar" não tem o que fazer: vai para a tela pedida (sem ela, a agenda).
+    if (route === 'index' && loginOpen) {
+      if (!authChecking) void navigate({ href: loginRedirect ?? '/agenda', replace: true })
       return
     }
     if (!loaded) return
@@ -1413,7 +1438,19 @@ export default function App() {
       if (!mobile && scheduleId) toSchedule(scheduleId)
       else void navigate({ to: '/schedules', replace: true })
     }
-  }, [signedOut, loaded, route, mobile, routeScheduleExists, scheduleId, navigate])
+  }, [
+    signedOut,
+    authChecking,
+    loaded,
+    route,
+    loginOpen,
+    loginRedirect,
+    mobile,
+    routeScheduleExists,
+    scheduleId,
+    router,
+    navigate,
+  ])
 
   /** "Configurações" (`/settings`): no celular, uma das abas; no desktop, ao lado da barra lateral. */
   const settingsPage = (
@@ -1473,10 +1510,11 @@ export default function App() {
       {showLanding ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <Landing
-            onCreate={signedOut ? () => signInAndGo('/', { new: 'schedule' }) : openNewSchedule}
+            // Sem login, "Criar cronograma" abre antes o "Entrar"; ao entrar, o "Novo profissional" (por cima da landing).
+            onCreate={signedOut ? () => openLogin('/?new=schedule') : openNewSchedule}
             themeMenu={<ThemeMenu value={theme} onChange={setTheme} />}
             onOpenApp={!signedOut ? () => void navigate({ to: '/agenda' }) : undefined}
-            onSignIn={signedOut ? () => signInAndGo('/agenda') : undefined}
+            onSignIn={signedOut ? () => openLogin() : undefined}
           />
         </div>
       ) : (
@@ -1768,6 +1806,15 @@ export default function App() {
             apply((d) => ops.setScheduleShare(d, shareSchedule.id, undefined))
             notify('O link deixou de funcionar.')
           }}
+        />
+      )}
+
+      {loginPresence.shown && (
+        <LoginPage
+          open={loginPresence.open}
+          onClosed={loginPresence.onClosed}
+          onSignIn={signInWithGoogle}
+          onClose={closeLogin}
         />
       )}
 

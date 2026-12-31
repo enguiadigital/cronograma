@@ -51,6 +51,7 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | --- | --- |
 | `/` | Landing (página inicial), sempre; o header tem "Abrir o app" (vai para a agenda) e os atalhos de teclado ficam desligados |
 | `/agenda` | Agenda |
+| `/?login=true` | Modal **Entrar**, na tela toda e por cima da landing, no visual do "Novo profissional" (o logo, "Entrar" e "Entrar com o Google"; Esc ou × fecham). Sem login, as telas do app vêm para cá, com `&redirect=` (a tela pedida, aberta ao entrar); com login ou sem o Firebase, vai direto para ela (sem `redirect`, a agenda) |
 | `/schedules` | "Profissionais": a lista (com o ⋯ de cada um, o ícone de organizar — setas; ✓ conclui — e "Novo profissional"), no celular e no desktop |
 | `/schedules/new` | Link antigo: vai para `/schedules?new=schedule` |
 | `/schedules/:id` | Grade do cronograma; `?scenario=<id>` abre um cenário que não é o principal (trocar de cenário não cria entrada no histórico; links antigos com `?version=` continuam abrindo) |
@@ -356,6 +357,7 @@ src/
 ├── pages/                      # as telas (as rotas ficam em router.tsx; app.tsx escolhe qual mostrar)
 │   ├── agenda-page.tsx         # tela da agenda: header com + e Filtros, o painel dos filtros e os horários (lista ou grade)
 │   ├── landing.tsx             # landing page (hero, prévia interativa do app, cenários…)
+│   ├── login-page.tsx          # modal Entrar (?login=true), no visual do "Novo profissional"
 │   ├── schedules-page.tsx      # "Profissionais": a lista (aba no celular, ícone da barra lateral no desktop)
 │   ├── settings-page.tsx       # página Configurações (desktop: barra à esquerda; celular: abas no topo)
 │   ├── new-schedule-page.tsx   # tela de novo cronograma (nome e grade)
@@ -384,8 +386,9 @@ escolhe qual usar é `useDataRepository` (`src/hooks/use-data-repository.ts`); p
 
 ## Login do Google e dados na nuvem (Firebase)
 
-Com o Firebase configurado, **o app só abre com login**: sem ele, qualquer tela volta para a landing (`/`), que tem
-**Entrar** no header (e "Criar cronograma" entra antes de abrir o "Novo cronograma"). Com login, os dados ficam no
+Com o Firebase configurado, **o app só abre com login**: sem ele, qualquer tela do app vai para a landing com o modal **Entrar** aberto
+(`/?login=true`), que, ao entrar, abre a tela pedida. A landing (`/`) continua aberta, com **Entrar** no header (abre o modal; "Criar
+cronograma" também abre antes o modal Entrar e, ao entrar, o "Novo profissional"). Com login, os dados ficam no
 **Firestore**, na conta, e abrem em qualquer dispositivo; em Configurações › **Conta** aparecem a conta e **Sair**.
 Sem o Firebase configurado (ex.: desenvolvimento sem `.env.local`), o app abre sem login e usa o localStorage deste
 navegador. O SDK do Firebase é carregado sob demanda: sem configuração, ele nem é baixado.

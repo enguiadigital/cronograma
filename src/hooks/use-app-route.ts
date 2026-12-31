@@ -23,7 +23,8 @@ const ROUTES: Record<string, AppRoute> = {
 export function useAppRoute() {
   const routeId = useRouterState({ select: (s) => s.matches.at(-1)?.routeId })
   const params: { scheduleId?: string } = useParams({ strict: false })
-  const search: { scenario?: unknown; section?: unknown; new?: unknown } = useSearch({ strict: false })
+  const search: { scenario?: unknown; section?: unknown; new?: unknown; login?: unknown; redirect?: unknown } =
+    useSearch({ strict: false })
   return {
     route: (routeId && ROUTES[routeId]) || 'unknown',
     scheduleId: params.scheduleId ?? null,
@@ -32,5 +33,9 @@ export function useAppRoute() {
     settingsSection: SETTINGS_SECTIONS.find((s) => s.id === search.section)?.id ?? SETTINGS_SECTIONS[0].id,
     /** Modal "Novo profissional" aberto pela URL (`?new=schedule`). */
     newSchedule: search.new === 'schedule',
+    /** Modal "Entrar" aberto pela URL (`/?login=true`). */
+    loginOpen: search.login === true,
+    /** Modal "Entrar": a tela aberta ao entrar (`&redirect=`), ou null. */
+    loginRedirect: typeof search.redirect === 'string' ? search.redirect : null,
   }
 }
