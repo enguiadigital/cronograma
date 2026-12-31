@@ -1,14 +1,12 @@
-import { Check, LayoutGrid, List } from 'lucide-react'
+import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { AgendaFilter, AgendaView } from '../lib/agenda'
+import type { AgendaFilter } from '../lib/agenda'
 import { cn, initials } from '../lib/misc'
 import type { Category, Schedule } from '../types'
 
 type Props = {
   /** O seletor de período (atalhos e calendário). */
   period: ReactNode
-  view: AgendaView
-  onViewChange: (view: AgendaView) => void
   /** Cronogramas para filtrar (vazio: sem a seção, ex.: no link compartilhado, que tem um só). */
   schedules: Schedule[]
   /** Categorias que aceitam agendamentos. */
@@ -20,25 +18,11 @@ type Props = {
   sectionClassName?: string
 }
 
-const STATUS_OPTIONS: { value: AgendaFilter['status']; label: string }[] = [
-  { value: 'all', label: 'Todos' },
-  { value: 'free', label: 'Livres' },
-  { value: 'booked', label: 'Agendados' },
-]
-
-const VIEW_OPTIONS: { value: AgendaView; label: string; icon?: ReactNode }[] = [
-  { value: 'list', label: 'Lista', icon: <List size={16} /> },
-  { value: 'grid', label: 'Grade', icon: <LayoutGrid size={16} /> },
-]
-
 /**
- * Filtros da agenda (o conteúdo do painel lateral, ou do drawer no celular): o período, a situação (todos, livres ou
- * agendados), a visualização (lista ou grade), os cronogramas e as categorias (nenhum marcado = todos).
+ * Filtros da agenda (o conteúdo do painel lateral, ou do drawer no celular): o período, os cronogramas e as categorias (nenhum marcado = todos).
  */
 export function AgendaFiltersContent({
   period,
-  view,
-  onViewChange,
   schedules,
   categories,
   filter,
@@ -46,24 +30,12 @@ export function AgendaFiltersContent({
   sectionClassName,
 }: Props) {
   const toggle = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])
-  const marked = filter.scheduleIds.length + filter.categoryIds.length + (filter.status === 'all' ? 0 : 1)
+  // (A situação fica nas abas embaixo da agenda, não conta aqui.)
+  const marked = filter.scheduleIds.length + filter.categoryIds.length
   return (
     <div className="flex flex-col">
       <Section title="Período" className={sectionClassName}>
         {period}
-      </Section>
-
-      <Section title="Situação" className={sectionClassName}>
-        <Segmented
-          label="Situação"
-          options={STATUS_OPTIONS}
-          value={filter.status}
-          onChange={(status) => onFilterChange({ ...filter, status })}
-        />
-      </Section>
-
-      <Section title="Visualização" className={sectionClassName}>
-        <Segmented label="Visualização" options={VIEW_OPTIONS} value={view} onChange={onViewChange} />
       </Section>
 
       {schedules.length > 0 && (
@@ -125,53 +97,13 @@ export function AgendaFiltersContent({
         <div className={sectionClassName}>
           <button
             type="button"
-            onClick={() => onFilterChange({ scheduleIds: [], categoryIds: [], status: 'all' })}
+            onClick={() => onFilterChange({ ...filter, scheduleIds: [], categoryIds: [] })}
             className="btn btn-secondary btn-sm w-full"
           >
             Limpar filtros
           </button>
         </div>
       )}
-    </div>
-  )
-}
-
-/** Opções lado a lado (uma escolhida), num fundo cinza; a escolhida fica branca. */
-function Segmented<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  options: { value: T; label: string; icon?: ReactNode }[]
-  value: T
-  onChange: (value: T) => void
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="grid gap-1 rounded-lg bg-slate-100 p-1"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            'flex h-8 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md px-1 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
-            o.value === value
-              ? 'bg-white text-(--theme-text-900) shadow-sm'
-              : 'text-(--theme-text-500) hover:text-(--theme-text-900)',
-          )}
-        >
-          {o.icon}
-          <span className="truncate">{o.label}</span>
-        </button>
-      ))}
     </div>
   )
 }

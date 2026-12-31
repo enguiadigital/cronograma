@@ -452,6 +452,16 @@
   box-shadow: 0 1px 0 0 var(--color-red-400);
 }
 /* Landing page: blocos da prévia aparecendo ao trocar de cronograma. */
+/* Grade: ao trocar de profissional (ou de cenário), as atividades entram como na prévia da landing. */
+.schedule-enter [data-activity] {
+  animation: preview-in 220ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .schedule-enter [data-activity] {
+    animation: none;
+  }
+}
+
 /* Landing: a faixa dos tipos de aula, rolando sem parar (duas cópias; anda metade da largura e recomeça). */
 @keyframes landing-marquee {
   to {

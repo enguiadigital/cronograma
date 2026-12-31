@@ -123,7 +123,8 @@ No topo da barra lateral fica o logo, que abre a **agenda**; depois dos profissi
 No celular, a página principal é a **agenda**, e uma barra de abas embaixo da tela (largura toda, ícone e nome) troca entre **Agenda**,
 **Profissionais** (a lista; tocar num profissional abre a página dele, sem a barra, com ‹ para voltar) e **Configurações** (a
 mesma página do desktop, só com as categorias, e a conta — o mesmo menu, com o tema e sair — à direita do título; as
-categorias são salvas na hora). O logo fica à esquerda do título de cada aba.
+categorias são salvas na hora). O logo fica à esquerda do título de cada aba. Ao trocar de profissional ou de cenário, as atividades da grade entram com a mesma animação curta da
+prévia da landing.
 
 - **Novo profissional:** a bolinha tracejada com + embaixo das bolinhas da tela do cronograma ou "Novo profissional" na lista dos profissionais (e no aviso da agenda e da grade sem nenhum) abre o modal
   **Novo profissional**, na tela toda e por cima da tela atual (`?new=schedule`), com o nome e a grade (dias e período, começando na padrão). **Adicionar profissional** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
@@ -162,7 +163,7 @@ categorias são salvas na hora). O logo fica à esquerda do título de cada aba.
   intervalo de datas — por padrão, sempre a **semana de hoje** (segunda a domingo). No header, à direita do **+** (novo
   agendamento), o botão **Filtros** (com um ponto quando há cronograma ou categoria marcados) abre um painel ao lado da
   agenda, igual ao "Mais detalhes" (em telas menores, um drawer que sobe de baixo; aberto ou fechado como da última
-  vez), com as seções **Período**, **Situação** (Todos, Livres ou Agendados), **Visualização** (Lista ou Grade), **Profissionais** e **Categorias** (caixas de
+  vez), com as seções **Período**, **Profissionais** e **Categorias** (caixas de
   marcar; nenhuma marcada = todos; "Todos" desmarca a seção e **Limpar filtros**, tudo). O **período** é um botão
   com o nome do atalho escolhido (ex.: "Hoje", o padrão) ou as datas ("22 de dez. a 24 de dez."),
   que abre um painel no estilo do app: à esquerda, os atalhos — **Hoje**, **Amanhã**, **Ontem**, **Esta semana**,
@@ -170,7 +171,8 @@ categorias são salvas na hora). O logo fica à esquerda do título de cada aba.
   com ✓) —; ao lado, o calendário do [baseui-cn](https://www.baseui-cn.com/docs/components/date-picker) (dois meses; no
   celular, um, com os atalhos numa faixa em cima; semanas de segunda a domingo) para marcar início e fim, que só vale ao
   tocar em **Aplicar** (embaixo, as datas marcadas e **Cancelar**).
-  No painel dos filtros, também a **situação**: **Todos**, **Livres** e **Agendados** (livres ou agendados contam no ponto do botão).
+  Embaixo da agenda, a **situação** em abas, iguais às dos cenários embaixo da grade: **Todos**, **Livres** e **Agendados**; à direita, um botão alterna entre
+  **lista** e **grade** (mostra o ícone da outra visualização).
   Em cada dia, os horários ficam em ordem de início e, no mesmo horário, na ordem dos cronogramas. O dia de hoje aparece com a etiqueta "Hoje"; dias
   sem horário não aparecem. Para voltar à grade de um cronograma, abra-o pela lista de **Profissionais**. As opções da agenda — situação, cronogramas,
   categorias, visualização e o painel dos filtros — também (`cronograma:agenda`), e voltam como estavam. O período não fica guardado: a agenda abre sempre em **Hoje**.
@@ -335,7 +337,7 @@ src/
 │   ├── date-field.tsx          # campo de data padrão (agendamento): digitável (DD/MM/AAAA, hoje, amanhã…) + calendário
 │   ├── time-field.tsx          # campo de hora padrão (agendamento, atividade, período da grade): texto livre + sugestões
 │   ├── period-picker.tsx       # período da agenda: atalhos + calendário (o DateRangePicker do baseui-cn)
-│   ├── agenda-filters-panel.tsx  # filtros da agenda (painel lateral/drawer): período, situação, visualização, cronogramas, categorias
+│   ├── agenda-filters-panel.tsx  # filtros da agenda (painel lateral/drawer): período, cronogramas, categorias
 │   ├── agenda-grid.tsx         # agenda em grade: os dias em linhas, os horários à esquerda e os cronogramas em colunas
 │   ├── ui/                     # copiados do baseui-cn (date-picker e o que ele usa: button, field, input, popover, spinner);
 │   │                           # o date-picker foi traduzido (pt-BR); cores ligadas às do app em index.css; `@/` = src/

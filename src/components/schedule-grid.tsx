@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react'
 import { useGridDrag } from '../hooks/use-grid-drag'
 import { useMarqueeSelect } from '../hooks/use-marquee-select'
@@ -270,6 +270,15 @@ export function ScheduleGrid({
     onSelect: (ids) => onMarqueeSelect?.(ids),
   })
 
+  // Ao montar (a grade é montada de novo ao trocar de profissional ou de cenário), as atividades entram com uma
+  // animação curta, como na prévia da landing (ver `.schedule-enter` no index.css); depois, as que surgem (criar,
+  // desfazer…) aparecem na hora.
+  const [entering, setEntering] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setEntering(false), 400)
+    return () => clearTimeout(timer)
+  }, [])
+
   const allFocused = days.length > 0 && days.every((d) => focusedDays.has(d))
 
   // No celular só a coluna ativa aparece; em telas maiores e na impressão, todas.
@@ -324,7 +333,10 @@ export function ScheduleGrid({
           <div
             ref={scrollRef}
             style={{ '--row-h': `${rowHeight}px`, '--print-row-h': `${printRowHeight}px` } as CSSProperties}
-            className="schedule-scroll relative [-webkit-touch-callout:none] min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain print:overflow-visible"
+            className={cn(
+              'schedule-scroll relative [-webkit-touch-callout:none] min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain print:overflow-visible',
+              entering && 'schedule-enter',
+            )}
           >
             <div
               ref={contentRef}

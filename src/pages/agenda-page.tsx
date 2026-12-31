@@ -2,6 +2,8 @@ import {
   CalendarCheck,
   CalendarX2,
   Check,
+  LayoutGrid,
+  List,
   MapPin,
   NotebookPen,
   Plus,
@@ -96,8 +98,8 @@ const RANGE_PRESETS: PeriodPreset[] = [
 /**
  * A agenda (caderno de agendamento): uma visualização dos horários das atividades dos cronogramas, dia a dia, num
  * período — por padrão, a semana de hoje. No header, à direita, o "Novo agendamento" e o botão dos filtros, que abre
- * o painel ao lado (como o "Mais detalhes"; no celular, um drawer) com o período, a situação (todos, livres ou
- * agendados), a visualização (lista ou grade), os cronogramas e as categorias. No meio, os horários. Clicar num horário
+ * o painel ao lado (como o "Mais detalhes"; no celular, um drawer) com o período, os cronogramas e as categorias. No meio, os horários e, embaixo, a situação (todos, livres ou
+ * agendados) em abas e, à direita delas, o botão que troca entre lista e grade. Clicar num horário
  * agenda (ou abre o agendamento).
  */
 export function AgendaPage({
@@ -141,8 +143,8 @@ export function AgendaPage({
   // Sem cronograma, ou configurando as categorias (ver AgendaDays): sem filtros.
   const setup =
     data.schedules.length === 0 || (!readOnly && (data.categories.length === 0 || needsBookableChoice(data.categories)))
-  // Marcados: cada cronograma e categoria, e a situação (livres ou agendados).
-  const marked = active.scheduleIds.length + active.categoryIds.length + (active.status === 'all' ? 0 : 1)
+  // Marcados: cada cronograma e categoria (a situação fica nas abas embaixo da agenda).
+  const marked = active.scheduleIds.length + active.categoryIds.length
 
   // Datas escolhidas: se forem as de hoje ou as da semana, marca essa opção.
   const pickRange = (r: DateRange) => {
@@ -165,8 +167,6 @@ export function AgendaPage({
           className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-(--theme-text-700) ring-1 ring-slate-200 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-400 [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&>span]:text-left"
         />
       }
-      view={view}
-      onViewChange={setView}
       schedules={readOnly ? [] : data.schedules}
       categories={bookable}
       filter={active}
@@ -238,6 +238,7 @@ export function AgendaPage({
               active={active}
               onFilterChange={setFilter}
               view={view}
+              onViewChange={setView}
               activeSlotKey={activeSlotKey}
               onOpenSlot={onOpenSlot}
               onSlotContextMenu={onSlotContextMenu}
@@ -295,6 +296,7 @@ function AgendaDays({
   active,
   onFilterChange,
   view,
+  onViewChange,
   activeSlotKey,
   onOpenSlot,
   onSlotContextMenu,
@@ -307,6 +309,7 @@ function AgendaDays({
   /** Os filtros, só com os cronogramas e categorias que existem (e que aceitam agendamentos). */
   active: AgendaFilter
   view: AgendaView
+  onViewChange: (view: AgendaView) => void
   activeSlotKey: string | null
   onFilterChange: (filter: AgendaFilter) => void
   onOpenSlot: (slot: DatedSlot) => void
@@ -535,7 +538,74 @@ function AgendaDays({
           )}
         </div>
       )}
+      <StatusTabs
+        value={active.status}
+        onChange={(status) => onFilterChange({ ...active, status })}
+        view={view}
+        onViewChange={onViewChange}
+      />
     </>
+  )
+}
+
+/** A situação (todos, livres ou agendados): as abas embaixo da agenda (ver StatusTabs). */
+const STATUS_OPTIONS: { value: AgendaFilter['status']; label: string }[] = [
+  { value: 'all', label: 'Todos' },
+  { value: 'free', label: 'Livres' },
+  { value: 'booked', label: 'Agendados' },
+]
+
+/**
+ * Rodapé da agenda: a situação (todos, livres ou agendados) como abas, iguais às dos cenários embaixo da grade do
+ * cronograma (a aberta com a linha de destaque em cima e o nome em negrito).
+ */
+function StatusTabs({
+  value,
+  onChange,
+  view,
+  onViewChange,
+}: {
+  value: AgendaFilter['status']
+  onChange: (status: AgendaFilter['status']) => void
+  view: AgendaView
+  /** À direita: um botão alterna entre lista e grade (mostra o ícone da outra visualização). */
+  onViewChange: (view: AgendaView) => void
+}) {
+  const next = view === 'list' ? 'grid' : 'list'
+  return (
+    <div className="flex h-[38px] shrink-0 items-stretch border-t border-(--theme-border-strong) bg-white select-none print:hidden">
+      <div role="tablist" aria-label="Situação" className="flex min-w-0 items-stretch overflow-x-auto">
+        {STATUS_OPTIONS.map((o) => {
+          const active = o.value === value
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onChange(o.value)}
+              className={cn(
+                '-mt-px flex shrink-0 cursor-pointer items-center border-t-2 border-r border-r-(--theme-border) px-3.5 py-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-inset',
+                active
+                  ? 'border-t-(--theme-accent) font-medium text-(--theme-text-900)'
+                  : 'border-t-transparent text-(--theme-text-500) hover:bg-slate-50 hover:text-(--theme-text-900)',
+              )}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+      <TooltipButton
+        onClick={() => onViewChange(next)}
+        content={next === 'grid' ? 'Ver em grade' : 'Ver em lista'}
+        side="top"
+        aria-label={next === 'grid' ? 'Ver em grade' : 'Ver em lista'}
+        className="mr-1.5 ml-auto grid size-7 shrink-0 cursor-pointer place-items-center self-center rounded-md text-(--theme-text-500) outline-none hover:bg-slate-900/5 hover:text-(--theme-text-900) focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
+      >
+        {next === 'grid' ? <LayoutGrid size={16} /> : <List size={16} />}
+      </TooltipButton>
+    </div>
   )
 }
 
