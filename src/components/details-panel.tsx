@@ -101,8 +101,8 @@ export function DetailsPanel({
     <SidePanel
       state={state}
       mobile={mobile}
-      label="Mais detalhes"
-      title="Mais detalhes"
+      label="Detalhes"
+      title="Detalhes"
       side={
         <ScheduleDetails
           {...details}
@@ -111,7 +111,8 @@ export function DetailsPanel({
           panelClassName="p-4"
         />
       }
-      drawer={<ScheduleDetails {...details} headerClassName="-mx-5 px-5" panelClassName="pt-4" />}
+      // No drawer, o título é o do próprio drawer (sem o cabeçalho "Detalhes" de dentro).
+      drawer={<ScheduleDetails {...details} hideHeader />}
     />
   )
 }

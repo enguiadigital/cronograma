@@ -1,14 +1,15 @@
 import { Drawer } from '@base-ui/react/drawer'
 import type { ReactNode } from 'react'
+import { DrawerHeader } from './drawer-header'
 import { drawerBackdropClass, drawerHandleClass, drawerPopupClass, drawerViewportClass } from './drawer-styles'
 
-type Props = { open: boolean; onOpenChange: (open: boolean) => void; title?: string; children: ReactNode }
+type Props = { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode }
 
 /**
- * Painel lateral em telas menores ("Mais detalhes", filtros da agenda): sobe de baixo (Drawer do Base UI). Fecha
- * arrastando para baixo, com Esc ou tocando fora (sem botão de fechar).
+ * Painel lateral em telas menores (detalhes, filtros da agenda): sobe de baixo (Drawer do Base UI), com o cabeçalho
+ * padrão dos drawers (só o título). Fecha arrastando para baixo, com Esc ou tocando fora.
  */
-export function SummaryDrawer({ open, onOpenChange, title = 'Mais detalhes', children }: Props) {
+export function SummaryDrawer({ open, onOpenChange, title, children }: Props) {
   return (
     <Drawer.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <Drawer.Portal>
@@ -21,8 +22,8 @@ export function SummaryDrawer({ open, onOpenChange, title = 'Mais detalhes', chi
           >
             {/* Alça: indica que dá para arrastar para baixo e fechar. */}
             <div aria-hidden className={drawerHandleClass} />
-            <Drawer.Content className="mx-auto min-h-0 w-full max-w-lg flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-6">
-              <Drawer.Title className="mb-4 text-base font-semibold text-(--theme-text-900)">{title}</Drawer.Title>
+            <DrawerHeader title={title} />
+            <Drawer.Content className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-6 pt-3 pb-6">
               {children}
             </Drawer.Content>
           </Drawer.Popup>

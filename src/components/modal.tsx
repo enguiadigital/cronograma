@@ -12,6 +12,7 @@ import {
   drawerPopupClass,
   drawerViewportClass,
 } from './drawer-styles'
+import { DrawerHeader } from './drawer-header'
 import { TooltipButton } from './tooltip'
 
 type Props = {
@@ -91,9 +92,7 @@ export function Modal({
       <div data-modal-body className={bodyClassName ?? 'min-h-0 flex-1 overflow-y-auto px-6 py-4'}>
         {children}
       </div>
-      {footer && (
-        <div className="flex flex-wrap items-center gap-2 px-6 py-3">{footer}</div>
-      )}
+      {footer && <div className="flex flex-wrap items-center gap-2 px-6 py-3">{footer}</div>}
     </>
   )
 
@@ -113,7 +112,12 @@ export function Modal({
             <Drawer.Popup ref={popupRef} data-modal className={drawerPopupClass}>
               <div aria-hidden className={drawerHandleClass} />
               <Drawer.Content className="relative flex min-h-0 flex-1 flex-col">
-                {header}
+                {/* O cabeçalho padrão dos drawers (título e ações, sem ×; sem cabeçalho, só o título para leitores de tela). */}
+                {hideHeader ? (
+                  <Drawer.Title className="sr-only">{title}</Drawer.Title>
+                ) : (
+                  <DrawerHeader title={title} actions={actions} />
+                )}
                 {content}
               </Drawer.Content>
             </Drawer.Popup>

@@ -14,23 +14,35 @@ type Props = {
   headerClassName?: string
   /** Classe do conteúdo. */
   panelClassName?: string
+  /** Sem o cabeçalho "Detalhes" (no drawer, o título é o dele). */
+  hideHeader?: boolean
 }
 
 /**
  * "Mais detalhes" do cronograma (painel ao lado da grade ou drawer no celular): o cabeçalho "Detalhes" e, embaixo, as
  * horas e atividades do cenário aberto, por categoria e por dia.
  */
-export function ScheduleDetails({ scenarioId, days, activities, categories, headerClassName, panelClassName }: Props) {
+export function ScheduleDetails({
+  scenarioId,
+  days,
+  activities,
+  categories,
+  headerClassName,
+  panelClassName,
+  hideHeader = false,
+}: Props) {
   return (
     <div className="flex flex-col">
-      <h2
-        className={cn(
-          'border-b border-(--theme-border-strong) py-2 text-center text-sm font-semibold text-(--theme-text-900)',
-          headerClassName,
-        )}
-      >
-        Detalhes
-      </h2>
+      {!hideHeader && (
+        <h2
+          className={cn(
+            'border-b border-(--theme-border-strong) py-2 text-center text-sm font-semibold text-(--theme-text-900)',
+            headerClassName,
+          )}
+        >
+          Detalhes
+        </h2>
+      )}
       <div className={panelClassName}>
         <Summary
           activities={activities.filter((a) => a.scenarioId === scenarioId)}

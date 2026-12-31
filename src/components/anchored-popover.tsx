@@ -9,9 +9,10 @@ import {
   SMALL_SCREEN,
   drawerBackdropClass,
   drawerHandleClass,
-  drawerPopupFitClass,
+  drawerPopupClass,
   drawerViewportClass,
 } from './drawer-styles'
+import { DrawerHeader } from './drawer-header'
 
 type Props = {
   /** Aberto; ao virar false, o popover anima o fechamento e então chama `onClosed`. */
@@ -171,12 +172,12 @@ export function AnchoredPopover({
               aria-label={label}
               initialFocus={popupRef}
               finalFocus={() => (previous?.isConnected ? previous : false)}
-              className={drawerPopupFitClass}
+              className={drawerPopupClass}
             >
               {/* Alça: indica que dá para arrastar para baixo e fechar. */}
               <div aria-hidden className={drawerHandleClass} />
-              {/* Sem o ×: no celular fecha arrastando para baixo, tocando fora ou com Cancelar. */}
-              {header(null)}
+              {/* O cabeçalho padrão dos drawers (título e ações, sem ×). */}
+              <DrawerHeader title={label} actions={actions} />
               <Drawer.Content className="flex min-h-0 flex-1 flex-col">{body}</Drawer.Content>
             </Drawer.Popup>
           </Drawer.Viewport>
