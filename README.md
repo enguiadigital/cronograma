@@ -6,18 +6,21 @@ rotas continua `schedule`), e **categorias** compartilhadas por todos. O tema de
 30 minutos (por padrão de segunda a sábado, das 08:00 às 21:00; configurável por cronograma), com criação,
 movimentação e redimensionamento de atividades por clique e arraste.
 
-**Landing page:** é a página inicial (`/`), com "Entrar" ou "Abrir o app" (vai para a agenda) e atalhos para as
-seções no header fixo. É uma landing page com a copy voltada para escolas (a recepção que marca reposições, aulas
-extras e reforço com os professores pelo WhatsApp), sempre nas cores padrão do app (`.landing-theme` no index.css: não
-segue o tema escolhido no app, e não há escolha de tema na landing). Seções, alternando o fundo cinza da página e
-faixas brancas, todas com o mesmo esqueleto (selo, título, texto e conteúdo) (`src/pages/landing.tsx`): hero com a
-prévia interativa do app, no visual atual dele (a barra lateral com o logo, Agenda, Professores e a
-engrenagem) — começa na agenda da semana de hoje, com horários livres e agendados de três professores de exemplo e
-tipos de aula (reposição, aula extra, reforço, plantão de dúvidas), o + do novo agendamento e o botão dos filtros, que abre o painel ao lado
-(situação, professores e tipos de aula, que filtram a lista); o ícone Professores abre a grade do primeiro, com as bolinhas dos professores dentro do card, à esquerda (para trocar), as abas
-dos cenários embaixo e o "Mais detalhes" (por categoria ou por dia) —, identificação (uma conversa típica e as dores da
-rotina com planilha e prints), como funciona (3 passos), o fim do print da manhã (antes/agora e um celular com o link do
-professor aberto), recursos (6), perguntas frequentes (3, uma aberta por vez) e a chamada final. "Criar a agenda da minha escola" abre, por cima da landing (`/?new=schedule`), o modal
+**Landing page:** é a página inicial (`/`), com o header fixo minimalista (o logo e, à direita, "Entrar" em texto e um
+botão em pílula: "Começar" ou, com login, "Abrir o app"). A copy é voltada para escolas (a recepção que marca
+reposições, aulas extras e reforço com os professores pelo WhatsApp), sempre nas cores padrão do app (`.landing-theme`
+no index.css: não segue o tema escolhido no app). O visual (`src/pages/landing.tsx`): fundo branco com muito respiro,
+títulos enormes e curtos com uma palavra em itálico com serifa, botões em pílula pretos e, em cada bloco, "um título,
+uma frase, uma interface de verdade" (cards do app em HTML) dentro de painéis cinza bem arredondados. De cima para
+baixo: o hero (a pílula "Novo", que leva ao link do professor, o título, o texto e os botões); a faixa dos tipos de aula
+rolando sem parar (para com "reduzir movimento"); a prévia interativa do app num painel cinza (a barra lateral com o
+logo, Agenda, Professores e a engrenagem; começa na agenda da semana de hoje, com horários livres e agendados de três
+professores de exemplo, o + do novo agendamento e o botão dos filtros, que abre o painel ao lado e filtra a lista; o
+ícone Professores abre a grade do primeiro, com as bolinhas dentro do card, as abas dos cenários e o "Mais
+detalhes"); os três passos ("Uma vez": a grade da semana em miniatura; "Na hora": o card "Novo agendamento", em que
+Agendar mostra o comprovante e Desfazer volta; "Todo dia": os links dos professores e o celular com o link aberto); a
+pergunta do WhatsApp; os recursos (6, sem cards); as perguntas frequentes (3, uma aberta por vez) e a chamada final.
+"Criar a agenda da minha escola" abre, por cima da landing (`/?new=schedule`), o modal
 "Novo profissional" (Cancelar volta para onde estava). Sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app abre
 na agenda, com o aviso "Nenhum profissional ainda" e o botão **Novo profissional**.
 

@@ -1,15 +1,15 @@
 import {
   ArrowRight,
+  ArrowUpRight,
   CalendarCheck,
   CalendarDays,
   Check,
   ChevronDown,
+  Copy,
   Info,
   Layers,
   Link2,
-  LogIn,
   MapPin,
-  MessageCircle,
   Plus,
   Printer,
   Settings,
@@ -20,7 +20,6 @@ import {
   Undo2,
   Users,
   Video,
-  X,
 } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
@@ -36,9 +35,13 @@ import { firebaseEnabled } from '../data/firebase'
 /**
  * Landing page: a página inicial (`/`), e a única tela sem login, com a copy voltada para escolas (a recepção que
  * marca reposições, aulas extras e reforço com os professores pelo WhatsApp). Sempre nas cores padrão do app
- * (`.landing-theme`, sem seguir o tema escolhido) e com os mesmos botões e fontes (index.css). Seções, de cima para
- * baixo: hero com a prévia interativa do app, identificação, como funciona, o fim do print da manhã, recursos,
- * perguntas frequentes e a chamada final.
+ * (`.landing-theme`, sem seguir o tema escolhido).
+ *
+ * Visual: fundo branco e muito respiro, títulos enormes e curtos (uma palavra em itálico com serifa), botões em pílula
+ * pretos e, em cada bloco, "um título, uma frase, uma interface de verdade" (cards do próprio app, em HTML) dentro de
+ * painéis cinza bem arredondados. De cima para baixo: hero, a faixa dos tipos de aula, a prévia interativa do app, os
+ * três passos (a grade, o agendamento e o link do professor), a pergunta do WhatsApp, os recursos, as perguntas e a
+ * chamada final.
  */
 type Props = {
   /** "Criar a agenda da minha escola": abre o "Novo profissional" (sem login, antes o "Entrar"). */
@@ -57,13 +60,14 @@ export function Landing({
 }) {
   return (
     // Rola por conta própria (o app ocupa a altura da tela, sem rolagem da página).
-    <div className="landing-theme min-h-0 flex-1 overflow-y-auto scroll-smooth bg-(--theme-bg) text-(--theme-text-900)">
-      <Nav onOpenApp={onOpenApp} onSignIn={onSignIn} />
+    <div className="landing-theme min-h-0 flex-1 overflow-y-auto scroll-smooth bg-white text-(--theme-text-900)">
+      <Nav onCreate={onCreate} onOpenApp={onOpenApp} onSignIn={onSignIn} />
       <main>
         <Hero onCreate={onCreate} />
-        <Pains />
-        <HowItWorks />
-        <MorningLink />
+        <CategoryStrip />
+        <PreviewBlock />
+        <Steps />
+        <Question />
         <Features />
         <Faq />
         <FinalCta onCreate={onCreate} />
@@ -81,68 +85,41 @@ const container = 'mx-auto w-full max-w-6xl px-6'
 /** Sombra dos cards brancos (a mesma dos painéis do app). */
 const panelShadow = 'shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
 
-/** Card branco das seções. */
-const cardClass = cn('theme-neutral rounded-2xl bg-white ring-1 ring-slate-900/5', panelShadow)
+/** Card branco das interfaces dentro dos painéis cinza (o card do app, com uma sombra mais funda). */
+const uiCard = 'rounded-2xl bg-white shadow-[0_12px_40px_-12px_rgb(15_23_42/0.18)] ring-1 ring-slate-900/5'
+
+/** Painel cinza bem arredondado, o fundo de cada bloco. */
+const softPanel = 'rounded-[2rem] bg-neutral-100'
+
+/** Botão em pílula (preto, ou branco com contorno). */
+const pill =
+  'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-base font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2'
+const pillDark = cn(pill, 'bg-slate-900 text-white hover:bg-slate-700')
+const pillLight = cn(pill, 'bg-white text-slate-900 ring-1 ring-slate-900/10 hover:bg-neutral-50')
 
 /** Embaixo dos botões de criar: como começar (com login pelo Google ou, sem o Firebase, direto no navegador). */
 const START_NOTE = firebaseEnabled
-  ? 'Entre com sua conta Google. Nada para instalar.'
-  : 'Direto no navegador. Nada para instalar.'
+  ? 'Grátis para começar. Entre com sua conta Google, nada para instalar.'
+  : 'Grátis para começar. Direto no navegador, nada para instalar.'
 
-/**
- * Uma seção da página: o selo (`eyebrow`), o título e o texto de abertura, alinhados ao centro, e o conteúdo embaixo.
- * `band`: com o fundo branco na largura toda (as seções alternam com o fundo cinza da página).
- */
-function Section({
-  id,
-  eyebrow,
-  title,
-  text,
-  band = false,
-  narrow = false,
-  children,
-}: {
-  id?: string
-  eyebrow?: ReactNode
-  title: ReactNode
-  text?: ReactNode
-  band?: boolean
-  /** Conteúdo mais estreito (listas e perguntas). */
-  narrow?: boolean
-  children?: ReactNode
-}) {
-  return (
-    <section id={id} className={cn('scroll-mt-16 py-20 sm:py-28', band && 'theme-neutral bg-white')}>
-      <div className={cn(container, narrow && 'max-w-3xl')}>
-        <div className="mx-auto max-w-2xl text-center">
-          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-          <h2 className="mt-4 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{title}</h2>
-          {text && <p className="mt-5 text-lg leading-relaxed text-pretty text-(--theme-text-600)">{text}</p>}
-        </div>
-        {children && <div className="mt-14">{children}</div>}
-      </div>
-    </section>
-  )
+/** Uma palavra em destaque nos títulos: itálico com serifa, no mesmo tamanho. */
+function Em({ children }: { children: ReactNode }) {
+  return <em className="font-serif font-normal italic">{children}</em>
 }
 
-/** Selo pequeno acima dos títulos. */
-function Eyebrow({ children }: { children: ReactNode }) {
+/** Título de bloco: enorme, curto e apertado. */
+function BlockTitle({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/5 px-3 py-1 text-sm font-medium text-(--theme-text-700)">
+    <h2 className={cn('text-4xl font-semibold tracking-tighter text-balance sm:text-5xl lg:text-6xl', className)}>
       {children}
-    </span>
+    </h2>
   )
-}
-
-/** Ícone num quadrado arredondado (recursos). */
-function IconTile({ children }: { children: ReactNode }) {
-  return <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-900 text-white">{children}</span>
 }
 
 /** Botão "Criar a agenda da minha escola" (no hero e no fim da página). */
 function CreateButton({ className, onClick }: { className?: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={cn('btn min-h-12 gap-2 px-7 text-base', className)}>
+    <button type="button" onClick={onClick} className={cn(pillDark, className)}>
       Criar a agenda da minha escola <ArrowRight size={18} />
     </button>
   )
@@ -150,7 +127,7 @@ function CreateButton({ className, onClick }: { className?: string; onClick: () 
 
 function Brand() {
   return (
-    <span className="flex items-center gap-2.5 font-semibold text-(--theme-text-900)">
+    <span className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-(--theme-text-900)">
       <Logo className="size-8" />
       Cronogramas
     </span>
@@ -159,38 +136,29 @@ function Brand() {
 
 /* ---------- Header ---------- */
 
-const NAV_LINKS = [
-  { href: '#como-funciona', label: 'Como funciona' },
-  { href: '#recursos', label: 'Recursos' },
-  { href: '#perguntas', label: 'Perguntas' },
-]
-
-/** Header fixo no topo da rolagem: o logo, os atalhos para as seções (no computador) e "Entrar" ou "Abrir o app". */
-function Nav({ onOpenApp, onSignIn }: { onOpenApp?: () => void; onSignIn?: () => void }) {
+/** Header fixo no topo da rolagem: o logo e, à direita, "Entrar" (texto) e o botão em pílula. */
+function Nav({ onCreate, onOpenApp, onSignIn }: Props & { onOpenApp?: () => void; onSignIn?: () => void }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-900/5 bg-(--theme-bg)/85 backdrop-blur">
-      <div className={cn(container, 'flex h-16 items-center justify-between gap-4')}>
+    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md">
+      <div className={cn(container, 'flex h-18 items-center justify-between gap-4')}>
         <Brand />
-        <nav aria-label="Seções" className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="rounded-full px-3.5 py-2 text-sm font-medium text-(--theme-text-600) outline-none hover:text-(--theme-text-900) focus-visible:ring-2 focus-visible:ring-slate-400"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-3">
           {onSignIn && (
-            <button type="button" onClick={onSignIn} className="btn btn-secondary print:hidden">
-              <LogIn size={16} /> Entrar
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="cursor-pointer rounded-full px-4 py-2 text-[15px] font-medium text-(--theme-text-700) outline-none hover:text-(--theme-text-900) focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              Entrar
             </button>
           )}
-          {onOpenApp && (
-            <button type="button" onClick={onOpenApp} className="btn btn-primary print:hidden">
+          {onOpenApp ? (
+            <button type="button" onClick={onOpenApp} className={cn(pillDark, 'min-h-10 px-5 text-[15px]')}>
               Abrir o app
+            </button>
+          ) : (
+            <button type="button" onClick={onCreate} className={cn(pillDark, 'min-h-10 px-5 text-[15px]')}>
+              Começar
             </button>
           )}
         </div>
@@ -203,42 +171,96 @@ function Nav({ onOpenApp, onSignIn }: { onOpenApp?: () => void; onSignIn?: () =>
 
 function Hero({ onCreate }: Props) {
   return (
-    <section className="relative overflow-hidden">
-      {/* Fundo: um brilho branco suave atrás do título e da prévia. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[42rem] bg-[radial-gradient(60%_50%_at_50%_0%,white,transparent)]"
-      />
-      <div className={cn(container, 'relative pt-16 pb-20 text-center sm:pt-24 sm:pb-28')}>
-        <Eyebrow>
-          <MessageCircle size={15} className="text-(--theme-icon)" /> Para a recepção que marca aulas pelo WhatsApp
-        </Eyebrow>
-        <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-bold tracking-tight text-balance sm:text-6xl">
-          Reposição, aula extra, reforço:{' '}
-          <span className="text-(--theme-text-500)">marque tudo sem planilha e sem print.</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-pretty text-(--theme-text-600)">
-          Veja na hora quais professores estão livres, marque a aula em poucos cliques e mande para cada professor as
-          aulas do dia dele, sempre atualizadas.
-        </p>
-        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <CreateButton className="btn-primary" onClick={onCreate} />
-          <a href="#como-funciona" className="btn btn-secondary min-h-12 px-7 text-base">
-            Ver como funciona
-          </a>
-        </div>
-        <p className="mt-4 text-sm text-(--theme-text-500)">{START_NOTE}</p>
+    <section className={cn(container, 'pt-14 pb-16 text-center sm:pt-24 sm:pb-20')}>
+      {/* Pílula de novidade: leva ao bloco do link do professor. */}
+      <a
+        href="#link-do-professor"
+        className="group inline-flex items-center gap-2 rounded-full bg-neutral-100 py-1.5 pr-3 pl-1.5 text-sm font-medium text-(--theme-text-700) outline-none transition hover:bg-neutral-200/70 focus-visible:ring-2 focus-visible:ring-slate-400"
+      >
+        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold shadow-sm">Novo</span>
+        O link do dia de cada professor
+        <ArrowUpRight
+          size={15}
+          className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+        />
+      </a>
+      <h1 className="mx-auto mt-8 max-w-5xl text-5xl leading-[0.95] font-semibold tracking-tighter text-balance sm:text-7xl lg:text-8xl">
+        Marque aulas <Em>sem</Em> planilha e sem print.
+      </h1>
+      <p className="mx-auto mt-7 max-w-xl text-lg leading-relaxed text-pretty text-(--theme-text-600) sm:text-xl">
+        Reposição, aula extra, reforço: veja na hora quais professores estão livres, agende em poucos cliques e cada um
+        recebe as aulas do dia, sempre atualizadas.
+      </p>
+      <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <CreateButton onClick={onCreate} />
+        <a href="#como-funciona" className={pillLight}>
+          Ver como funciona
+        </a>
+      </div>
+      <p className="mt-5 text-sm text-(--theme-text-500)">{START_NOTE}</p>
+    </section>
+  )
+}
 
-        <AppPreview />
-        <p className="mt-5 text-sm text-(--theme-text-500)">
-          Experimente: filtre a agenda pelo botão dos filtros, ou abra Professores e troque de professor pelas bolinhas.
-        </p>
+/* ---------- Faixa dos tipos de aula ---------- */
+
+/** Os tipos de aula, rolando devagar numa faixa (para em "reduzir movimento"). */
+function CategoryStrip() {
+  const items = [
+    ...Object.values(PREVIEW_CATEGORIES),
+    { name: 'Monitoria', color: '#f9a8d4' },
+    { name: 'Recuperação', color: '#67e8f9' },
+  ]
+  const row = (hidden?: boolean) => (
+    <ul aria-hidden={hidden} className="flex shrink-0 gap-3 pr-3">
+      {items.map((c) => (
+        <li
+          key={c.name}
+          className="flex items-center gap-2.5 rounded-full bg-neutral-100 px-5 py-3 text-base font-medium whitespace-nowrap text-(--theme-text-700)"
+        >
+          <span className="size-3 rounded-full" style={{ backgroundColor: c.color }} />
+          {c.name}
+        </li>
+      ))}
+    </ul>
+  )
+  return (
+    <section aria-label="Tipos de aula" className="pb-16 sm:pb-24">
+      <p className="mb-6 text-center text-sm font-medium text-(--theme-text-500)">
+        Um lugar só para todos os tipos de aula da escola
+      </p>
+      {/* Duas cópias lado a lado: a faixa anda metade da largura e recomeça sem emenda. */}
+      <div className="flex overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+        <div className="landing-marquee flex shrink-0">
+          {row()}
+          {row(true)}
+        </div>
       </div>
     </section>
   )
 }
 
-/* ---------- Prévia do app (ilustração interativa, no visual do app) ---------- */
+/* ---------- Prévia do app ---------- */
+
+/** A prévia interativa do app, num painel cinza largo. */
+function PreviewBlock() {
+  return (
+    <section className={cn(container, 'max-w-7xl')}>
+      <div className={cn(softPanel, 'px-3 pt-10 pb-3 sm:px-8 sm:pt-14 sm:pb-8')}>
+        <div className="mx-auto max-w-2xl px-3 text-center">
+          <BlockTitle>
+            Todos os professores, <Em>numa</Em> tela.
+          </BlockTitle>
+          <p className="mt-5 text-lg text-pretty text-(--theme-text-600)">
+            A agenda mostra, dia a dia, o que está livre e o que já está agendado. Experimente: filtre a agenda ou abra
+            Professores e troque pelas bolinhas.
+          </p>
+        </div>
+        <AppPreview />
+      </div>
+    </section>
+  )
+}
 
 const PREVIEW_DAYS = DAYS.slice(0, 5)
 /** Das 08:00 às 15:00. */
@@ -1114,118 +1136,234 @@ function PreviewCheckRow({
   )
 }
 
-/* ---------- Identificação ---------- */
+/* ---------- Os três passos ---------- */
 
-/** Uma conversa típica, em mensagens: quem fala (a família ou a própria recepção) e o texto. */
-const PAINS: { from: 'family' | 'you'; text: string }[] = [
-  { from: 'family', text: '“O João faltou ontem, quando ele pode repor?”' },
-  { from: 'you', text: 'Você abre a planilha para ver quem tem horário, passa as opções e espera a resposta.' },
-  { from: 'family', text: '“Pode ser terça às 10h?”' },
-  { from: 'you', text: 'Outro aluno já pegou o horário. Começa tudo de novo.' },
-]
-
-const PAIN_POINTS = [
-  'Toda manhã, tirar print das aulas de cada professor e mandar um por um no WhatsApp.',
-  'A reposição mudou de horário e o professor chegou com o print de ontem.',
-  'Semana de prova é um caos: todo mundo quer aula de reforço ao mesmo tempo.',
-]
-
-/** Identificação: uma conversa típica (à esquerda) e as dores da rotina com planilha e prints (à direita). */
-function Pains() {
+/**
+ * Um bloco dos passos: num painel cinza, o selo, o título e a frase de um lado e a interface (cards do app) do outro,
+ * alternando o lado a cada bloco.
+ */
+function StepBlock({
+  id,
+  label,
+  title,
+  text,
+  flip = false,
+  children,
+}: {
+  id?: string
+  label: string
+  title: ReactNode
+  text: ReactNode
+  flip?: boolean
+  children: ReactNode
+}) {
   return (
-    <Section band eyebrow="Isso parece familiar?" title="Se a sua recepção funciona assim, você vai se reconhecer.">
-      <div className="grid items-center gap-12 lg:grid-cols-2">
-        {/* A conversa, no visual de um chat (sem ser de um app específico). */}
-        <div className="mx-auto w-full max-w-md rounded-3xl bg-neutral-100 p-5 sm:p-6">
-          <ul className="space-y-3">
-            {PAINS.map((m) => (
-              <li key={m.text} className={cn('flex', m.from === 'you' && 'justify-end')}>
-                <span
-                  className={cn(
-                    'max-w-[85%] rounded-2xl px-4 py-2.5 text-[15px] leading-snug text-pretty',
-                    m.from === 'family'
-                      ? cn('rounded-bl-md bg-white text-(--theme-text-900)', panelShadow)
-                      : 'rounded-br-md bg-slate-900 text-white',
-                  )}
-                >
-                  {m.text}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+    <div
+      id={id}
+      className={cn(softPanel, 'grid scroll-mt-24 items-center gap-10 p-8 sm:p-12 lg:grid-cols-2 lg:gap-16 lg:p-16')}
+    >
+      <div className={cn(flip && 'lg:order-2')}>
+        <p className="text-sm font-semibold text-(--theme-text-500)">{label}</p>
+        <BlockTitle className="mt-3 lg:text-5xl">{title}</BlockTitle>
+        <p className="mt-5 max-w-md text-lg leading-relaxed text-pretty text-(--theme-text-600)">{text}</p>
+      </div>
+      <div className={cn('flex justify-center', flip && 'lg:order-1')}>{children}</div>
+    </div>
+  )
+}
+
+/** Os três passos: a grade de cada professor, o agendamento e o link do professor. */
+function Steps() {
+  return (
+    <section id="como-funciona" className={cn(container, 'max-w-7xl scroll-mt-20 space-y-6 pt-24 sm:pt-32')}>
+      <div className="mx-auto mb-14 max-w-3xl text-center">
+        <BlockTitle>
+          Três passos. <Em>Nenhum</Em> print.
+        </BlockTitle>
+      </div>
+      <StepBlock
+        label="Uma vez"
+        title="Monte a grade de cada professor."
+        text="Os dias e horários de cada um, separados por tipo de aula, cada tipo com a sua cor. Depois é só agendar."
+      >
+        <WeekCard />
+      </StepBlock>
+      <StepBlock
+        flip
+        label="Na hora"
+        title={
+          <>
+            Agende em <Em>segundos</Em>.
+          </>
+        }
+        text="Clique no horário livre, coloque o nome do aluno e pronto. Presencial, com a sala, ou online, com o link."
+      >
+        <BookingCard />
+      </StepBlock>
+      <StepBlock
+        id="link-do-professor"
+        label="Todo dia"
+        title="O dia de cada professor, num link."
+        text="Cada professor abre o link no celular, sem login, e vê as aulas do dia. Remarcou? O link já mostra."
+      >
+        <TeacherLinks />
+      </StepBlock>
+    </section>
+  )
+}
+
+/** A semana de um professor, em miniatura: os blocos coloridos e a legenda. */
+function WeekCard() {
+  const schedule = PREVIEW_SCHEDULES[0]
+  const rows = (PREVIEW_END - PREVIEW_START) / STEP
+  return (
+    <div aria-hidden className={cn(uiCard, 'w-full max-w-md p-5')}>
+      <div className="flex items-center gap-3">
+        <span className="grid size-9 place-items-center rounded-full bg-white text-xs font-semibold ring-2 ring-slate-900 ring-offset-2">
+          {initials(schedule.name)}
+        </span>
         <div>
-          <ul className="space-y-5">
-            {PAIN_POINTS.map((point) => (
-              <li key={point} className="flex items-start gap-3">
-                <span className="mt-1 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-red-600">
-                  <X size={14} strokeWidth={2.5} />
-                </span>
-                <span className="text-lg text-pretty text-(--theme-text-700)">{point}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-10 border-l-2 border-slate-900 pl-4 text-lg font-medium text-pretty">
-            O problema não é a sua organização. É fazer à mão, com planilha e print, o que uma agenda devia fazer
-            sozinha.
-          </p>
+          <p className="text-sm font-semibold">{schedule.name}</p>
+          <p className="text-xs text-(--theme-text-500)">Grade da semana</p>
         </div>
       </div>
-    </Section>
-  )
-}
-
-/* ---------- Como funciona ---------- */
-
-const STEPS: { title: string; text: string }[] = [
-  {
-    title: 'Monte a grade de cada professor',
-    text: 'Defina os dias e horários disponíveis de cada um e separe por tipo de aula (reposição, aula extra, reforço, plantão de dúvidas), cada tipo com a sua cor. Você faz isso uma vez.',
-  },
-  {
-    title: 'Agende direto nos horários livres',
-    text: 'Clique no horário, coloque o nome do aluno e pronto. Presencial, com a sala, ou online, com o link da aula. Precisa de um encaixe fora da grade? Também dá.',
-  },
-  {
-    title: 'Mande o link, não o print',
-    text: 'Cada professor recebe um link com a própria agenda. Abre no celular, sem login, e vê as aulas do dia. Se você remarcar, o link já mostra a mudança.',
-  },
-]
-
-/** A virada e o passo a passo: a grade de cada professor, a agenda com os livres e o link. */
-function HowItWorks() {
-  return (
-    <Section
-      id="como-funciona"
-      eyebrow="Como funciona"
-      title="Os horários de todos os professores, numa tela só."
-      text={
-        <>
-          A agenda junta a grade de cada professor e mostra, dia a dia, o que está{' '}
-          <strong className="font-semibold text-(--theme-text-900)">livre</strong> e o que já está{' '}
-          <strong className="font-semibold text-(--theme-text-900)">agendado</strong>. A família pergunta, você filtra
-          por professor ou tipo de aula e responde na hora.
-        </>
-      }
-    >
-      <ol className="grid gap-5 md:grid-cols-3">
-        {STEPS.map((step, i) => (
-          <li key={step.title} className={cn(cardClass, 'p-7')}>
-            <span className="grid size-11 place-items-center rounded-xl bg-slate-900 text-lg font-bold text-white">
-              {i + 1}
-            </span>
-            <h3 className="mt-5 text-lg font-semibold">{step.title}</h3>
-            <p className="mt-2 leading-relaxed text-pretty text-(--theme-text-600)">{step.text}</p>
-          </li>
+      <div className="mt-5 grid grid-cols-5 gap-1.5">
+        {PREVIEW_DAYS.map((d, day) => (
+          <div key={d}>
+            <p className="mb-1.5 text-center text-xs font-semibold text-(--theme-text-500)">{d}</p>
+            <div className="relative rounded-lg bg-neutral-50" style={{ height: rows * 12 }}>
+              {schedule.days[day].map(([start, end, cat]) => (
+                <span
+                  key={start}
+                  className="absolute inset-x-0.5 rounded-md"
+                  style={{
+                    top: start * 12 + 1,
+                    height: (end - start) * 12 - 2,
+                    backgroundColor: PREVIEW_CATEGORIES[cat].color,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
         ))}
-      </ol>
-    </Section>
+      </div>
+      <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-(--theme-text-600)">
+        {Object.entries(PREVIEW_CATEGORIES)
+          .filter(([key]) => BOOKABLE.has(key))
+          .map(([key, c]) => (
+            <li key={key} className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: c.color }} />
+              {c.name}
+            </li>
+          ))}
+      </ul>
+    </div>
   )
 }
 
-/* ---------- O fim do print da manhã ---------- */
+/**
+ * O agendamento, de verdade: o card "Novo agendamento" (aluno, professor, tipo, horário e sala) com Agendar; agendado,
+ * vira o comprovante (e "Desfazer" volta).
+ */
+function BookingCard() {
+  const [booked, setBooked] = useState(false)
+  const reduceMotion = useReducedMotion()
+  const category = PREVIEW_CATEGORIES.reposicao
+  const rows: { label: string; value: ReactNode }[] = [
+    { label: 'Aluno', value: 'João Pedro · 7º A' },
+    {
+      label: 'Professor',
+      value: (
+        <span className="flex items-center gap-2">
+          <span className="grid size-6 place-items-center rounded-full bg-white text-[10px] font-semibold ring-1 ring-slate-300">
+            {initials(PREVIEW_SCHEDULES[0].name)}
+          </span>
+          {PREVIEW_SCHEDULES[0].name}
+        </span>
+      ),
+    },
+    {
+      label: 'Tipo',
+      value: (
+        <span className="flex items-center gap-2">
+          <span className="size-2.5 rounded-full" style={{ backgroundColor: category.color }} />
+          {category.name}
+        </span>
+      ),
+    },
+    { label: 'Quando', value: 'Terça, 10:00 – 11:00' },
+    {
+      label: 'Onde',
+      value: (
+        <span className="flex items-center gap-1.5">
+          <MapPin size={14} className="text-(--theme-text-500)" /> Sala 4
+        </span>
+      ),
+    },
+  ]
+  return (
+    <div className="w-full max-w-sm">
+      <AnimatePresence mode="wait" initial={false}>
+        {booked ? (
+          <motion.div
+            key="booked"
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.2 }}
+            className={cn(uiCard, 'p-6 text-center')}
+          >
+            <span className="mx-auto grid size-12 place-items-center rounded-full bg-green-100 text-green-700">
+              <Check size={24} strokeWidth={2.5} />
+            </span>
+            <p className="mt-4 text-lg font-semibold">Agendado</p>
+            <p className="mt-1 text-sm text-(--theme-text-500)">João Pedro · Terça, 10:00 · Sala 4</p>
+            <div className="mt-5 flex items-center gap-2 rounded-xl bg-neutral-50 px-4 py-3 text-left text-sm">
+              <Link2 size={16} className="shrink-0 text-(--theme-text-500)" />
+              <span className="min-w-0 flex-1 text-(--theme-text-700)">
+                Já aparece no link da {PREVIEW_SCHEDULES[0].name.split(' ')[0]}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBooked(false)}
+              className="mt-5 cursor-pointer text-sm font-medium text-(--theme-text-500) underline-offset-4 outline-none hover:text-(--theme-text-900) hover:underline focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              Desfazer
+            </button>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="form"
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.2 }}
+            className={cn(uiCard, 'p-6')}
+          >
+            <p className="text-base font-semibold">Novo agendamento</p>
+            <dl className="mt-4 divide-y divide-slate-900/5">
+              {rows.map((r) => (
+                <div key={r.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+                  <dt className="text-(--theme-text-500)">{r.label}</dt>
+                  <dd className="font-medium text-(--theme-text-900)">{r.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <span className={cn(pillLight, 'min-h-11 cursor-default text-sm')}>Cancelar</span>
+              <button type="button" onClick={() => setBooked(true)} className={cn(pillDark, 'min-h-11 text-sm')}>
+                Agendar
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
 
-/** As aulas de hoje no link do professor (a prévia do celular). */
+/** O dia de hoje no link do professor (o celular) e, atrás, os links de cada professor. */
 const TEACHER_TODAY: { time: string; title: string; category: string; place: string; mode: 'presencial' | 'online' }[] =
   [
     { time: '09:00 – 10:00', title: 'João Pedro · 7º A', category: 'reposicao', place: 'Sala 4', mode: 'presencial' },
@@ -1239,88 +1377,86 @@ const TEACHER_TODAY: { time: string; title: string; category: string; place: str
     },
   ]
 
-/** O fim do print da manhã: antes e agora e, ao lado, o celular do professor com o link aberto. */
-function MorningLink() {
+function TeacherLinks() {
   return (
-    <Section
-      band
-      eyebrow={
-        <>
-          <Link2 size={15} className="text-(--theme-icon)" /> Link do professor
-        </>
-      }
-      title="O fim do print das 7 da manhã."
-      text="Os professores já sabem as aulas do dia. Sem você mandar nada."
-    >
-      <div className="grid items-center gap-12 lg:grid-cols-2">
-        <div className="space-y-4">
-          <div className="rounded-2xl bg-neutral-100 p-6">
-            <p className="text-sm font-semibold tracking-wide text-(--theme-text-500) uppercase">Antes</p>
-            <p className="mt-2 text-lg text-pretty text-(--theme-text-700)">
-              Abrir a planilha, recortar o dia de cada professor, mandar no WhatsApp e torcer para nada mudar.
-            </p>
-          </div>
-          <div className="rounded-2xl bg-slate-900 p-6 text-white">
-            <p className="text-sm font-semibold tracking-wide text-white/60 uppercase">Agora</p>
-            <p className="mt-2 text-lg text-pretty">
-              Cada professor tem o link da agenda dele. Abriu, viu as aulas do dia, com o nome do aluno, o horário e a
-              sala ou o link.
-            </p>
-          </div>
-          <p className="flex items-center gap-2 pt-2 text-lg font-semibold text-pretty">
-            <Check size={20} className="shrink-0 text-green-600" />
-            Você manda o link uma vez. Ele vale para o ano letivo inteiro.
-          </p>
-        </div>
-
-        {/* Celular com o link do professor aberto (só a aparência). */}
-        <div aria-hidden className="mx-auto w-full max-w-xs">
-          <div className="rounded-[2.5rem] bg-slate-900 p-3 shadow-[0_30px_80px_-30px_rgb(15_23_42/0.45)]">
-            <div className="overflow-hidden rounded-[2rem] bg-neutral-100">
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-6 pb-3">
-                <Logo className="size-7" />
-                <span className="text-sm font-semibold">{PREVIEW_SCHEDULES[0].name}</span>
-                <span />
-              </div>
-              <div className="theme-neutral mx-2 mb-2 rounded-2xl bg-white pb-2">
-                <p className="flex items-center gap-2 border-b border-(--theme-border-soft) px-4 py-2.5 text-sm font-semibold">
-                  Hoje
-                  <span className="ml-auto text-xs font-normal text-(--theme-text-500)">
-                    {TEACHER_TODAY.length} aulas
-                  </span>
-                </p>
-                <ul>
-                  {TEACHER_TODAY.map((item) => (
-                    <li key={item.time} className="flex gap-3 px-4 py-2.5 text-sm">
-                      <span
-                        className="w-1 shrink-0 self-stretch rounded-full"
-                        style={{ backgroundColor: PREVIEW_CATEGORIES[item.category].color }}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-xs text-(--theme-text-500) tabular-nums">{item.time}</span>
-                        <span className="block truncate font-medium">{item.title}</span>
-                        <span className="flex items-center gap-1.5 text-(--theme-text-500)">
-                          {item.mode === 'presencial' ? <MapPin size={14} /> : <Video size={14} />}
-                          {item.place}
-                        </span>
+    <div aria-hidden className="relative w-full max-w-md">
+      {/* Os links de cada professor (como o "Compartilhar" do app). */}
+      <div className={cn(uiCard, 'p-5 sm:mr-24')}>
+        <p className="text-sm font-semibold">Links dos professores</p>
+        <ul className="mt-3 space-y-1">
+          {PREVIEW_SCHEDULES.map((s, i) => (
+            <li key={s.name} className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm odd:bg-neutral-50">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold ring-1 ring-slate-300">
+                {initials(s.name)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{s.name}</span>
+                <span className="block text-xs text-(--theme-text-500)">{3 - i} aulas hoje</span>
+              </span>
+              <Copy size={15} className="shrink-0 text-(--theme-text-400)" />
+            </li>
+          ))}
+        </ul>
+      </div>
+      {/* O celular do professor, com o link aberto, por cima. */}
+      <div className="relative mx-auto -mt-10 w-60 sm:absolute sm:-right-2 sm:-bottom-16 sm:mt-0">
+        <div className="rounded-[2.2rem] bg-slate-900 p-2.5 shadow-[0_30px_60px_-20px_rgb(15_23_42/0.5)]">
+          <div className="overflow-hidden rounded-[1.8rem] bg-neutral-100">
+            <p className="px-4 pt-5 pb-2 text-center text-sm font-semibold">{PREVIEW_SCHEDULES[0].name}</p>
+            <div className="mx-2 mb-2 rounded-2xl bg-white pb-1">
+              <p className="flex items-center gap-2 border-b border-slate-900/5 px-3.5 py-2 text-xs font-semibold">
+                Hoje
+                <span className="ml-auto font-normal text-(--theme-text-500)">{TEACHER_TODAY.length} aulas</span>
+              </p>
+              <ul>
+                {TEACHER_TODAY.map((item) => (
+                  <li key={item.time} className="flex gap-2.5 px-3.5 py-2 text-xs">
+                    <span
+                      className="w-1 shrink-0 self-stretch rounded-full"
+                      style={{ backgroundColor: PREVIEW_CATEGORIES[item.category].color }}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] text-(--theme-text-500) tabular-nums">{item.time}</span>
+                      <span className="block truncate font-medium">{item.title}</span>
+                      <span className="flex items-center gap-1 text-(--theme-text-500)">
+                        {item.mode === 'presencial' ? <MapPin size={12} /> : <Video size={12} />}
+                        {item.place}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="flex justify-around border-t border-(--theme-border) bg-white pt-2 pb-4 text-[11px] font-medium text-(--theme-text-500)">
-                <span className="flex flex-col items-center gap-0.5 text-(--theme-text-900)">
-                  <CalendarDays size={18} /> Agenda
-                </span>
-                <span className="flex flex-col items-center gap-0.5">
-                  <Layers size={18} /> Cronograma
-                </span>
-              </div>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="flex justify-around bg-white pt-2 pb-3 text-[10px] font-medium text-(--theme-text-500)">
+              <span className="flex flex-col items-center gap-0.5 text-(--theme-text-900)">
+                <CalendarDays size={16} /> Agenda
+              </span>
+              <span className="flex flex-col items-center gap-0.5">
+                <Layers size={16} /> Cronograma
+              </span>
             </div>
           </div>
         </div>
       </div>
-    </Section>
+    </div>
+  )
+}
+
+/* ---------- A pergunta do WhatsApp ---------- */
+
+/** A pergunta que chega todo dia e a resposta, agora, em segundos. */
+function Question() {
+  return (
+    <section className={cn(container, 'py-28 text-center sm:py-40')}>
+      <p className="text-sm font-semibold text-(--theme-text-500)">Chegou no WhatsApp da recepção</p>
+      <p className="mx-auto mt-6 max-w-4xl text-4xl leading-tight font-semibold tracking-tighter text-balance sm:text-6xl">
+        “O João faltou ontem. <Em>Quando</Em> ele pode repor?”
+      </p>
+      <p className="mx-auto mt-8 max-w-xl text-lg text-pretty text-(--theme-text-600)">
+        Antes: abrir a planilha, procurar quem tem horário, passar opções e torcer. Agora: filtrar por professor, ver os
+        livres e responder em segundos.
+      </p>
+    </section>
   )
 }
 
@@ -1335,20 +1471,20 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   {
     icon: <Tags size={20} />,
     title: 'Cada tipo de aula com a sua cor',
-    text: 'Reposição, aula extra, reforço, plantão de dúvidas: separe por tipo e leia a semana num olhar.',
+    text: 'Reposição, aula extra, reforço, plantão de dúvidas: leia a semana num olhar.',
   },
   {
     icon: <Video size={20} />,
     title: 'Presencial ou online',
-    text: 'Coloque a sala ou o link da aula no agendamento: você e o professor sabem onde e quando.',
+    text: 'A sala ou o link da aula no agendamento: você e o professor sabem onde e quando.',
   },
   { icon: <Undo2 size={20} />, title: 'Errou? Desfaz.', text: 'Excluiu uma aula sem querer? Um Ctrl+Z volta atrás.' },
   {
     icon: <Smartphone size={20} />,
     title: 'Na recepção ou no celular',
     text: firebaseEnabled
-      ? 'Use no computador da recepção ou no celular. Tudo fica salvo na conta da escola.'
-      : 'Use no computador da recepção ou no celular, direto no navegador.',
+      ? 'No computador da recepção ou no celular. Tudo fica salvo na conta da escola.'
+      : 'No computador da recepção ou no celular, direto no navegador.',
   },
   {
     icon: <Printer size={20} />,
@@ -1357,24 +1493,25 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   },
 ]
 
+/** Os recursos, sem cards: ícone, título e frase, em três colunas. */
 function Features() {
   return (
-    <Section
-      id="recursos"
-      eyebrow="Recursos"
-      title="Tudo o que a recepção precisa para marcar aulas."
-      text={'Do "tem horário?" no WhatsApp até o professor saber das aulas do dia, sem planilha e sem print.'}
-    >
-      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <section id="recursos" className={cn(container, 'scroll-mt-20 border-t border-slate-900/10 py-24 sm:py-32')}>
+      <BlockTitle className="max-w-2xl">
+        O que a recepção <Em>precisa</Em>, e nada mais.
+      </BlockTitle>
+      <ul className="mt-16 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((f) => (
-          <li key={f.title} className={cn(cardClass, 'p-7')}>
-            <IconTile>{f.icon}</IconTile>
-            <h3 className="mt-5 text-lg font-semibold">{f.title}</h3>
+          <li key={f.title}>
+            <span className="grid size-11 place-items-center rounded-full bg-neutral-100 text-(--theme-text-900)">
+              {f.icon}
+            </span>
+            <h3 className="mt-5 text-lg font-semibold tracking-tight">{f.title}</h3>
             <p className="mt-2 leading-relaxed text-pretty text-(--theme-text-600)">{f.text}</p>
           </li>
         ))}
       </ul>
-    </Section>
+    </section>
   )
 }
 
@@ -1397,12 +1534,15 @@ const FAQ: { question: string; answer: string }[] = [
   },
 ]
 
-/** Perguntas frequentes, abrindo uma de cada vez (a primeira começa aberta). */
+/** Perguntas frequentes: o título à esquerda e as perguntas à direita, abrindo uma de cada vez. */
 function Faq() {
   const [open, setOpen] = useState<string | null>(FAQ[0].question)
   const reduceMotion = useReducedMotion()
   return (
-    <Section id="perguntas" band narrow eyebrow="Perguntas frequentes" title="Ficou alguma dúvida?">
+    <section id="perguntas" className={cn(container, 'grid scroll-mt-20 gap-10 pb-24 sm:pb-32 lg:grid-cols-[2fr_3fr]')}>
+      <BlockTitle className="lg:text-5xl">
+        Ficou alguma <Em>dúvida</Em>?
+      </BlockTitle>
       <ul className="divide-y divide-slate-900/10 border-y border-slate-900/10">
         {FAQ.map(({ question, answer }) => {
           const expanded = open === question
@@ -1412,13 +1552,17 @@ function Faq() {
                 type="button"
                 onClick={() => setOpen(expanded ? null : question)}
                 aria-expanded={expanded}
-                className="flex w-full cursor-pointer items-center gap-4 py-5 text-left text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                className="flex w-full cursor-pointer items-center gap-4 py-6 text-left text-lg font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
               >
                 <span className="min-w-0 flex-1">{question}</span>
-                <ChevronDown
-                  size={20}
-                  className={cn('shrink-0 text-(--theme-text-500) transition-transform', expanded && 'rotate-180')}
-                />
+                <span
+                  className={cn(
+                    'grid size-8 shrink-0 place-items-center rounded-full bg-neutral-100 transition-transform',
+                    expanded && 'rotate-45',
+                  )}
+                >
+                  <Plus size={16} />
+                </span>
               </button>
               <AnimatePresence initial={false}>
                 {expanded && (
@@ -1429,7 +1573,7 @@ function Faq() {
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
                     className="overflow-hidden"
                   >
-                    <p className="pb-5 leading-relaxed text-pretty text-(--theme-text-600)">{answer}</p>
+                    <p className="pb-6 text-lg leading-relaxed text-pretty text-(--theme-text-600)">{answer}</p>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -1437,7 +1581,7 @@ function Faq() {
           )
         })}
       </ul>
-    </Section>
+    </section>
   )
 }
 
@@ -1445,21 +1589,19 @@ function Faq() {
 
 function FinalCta({ onCreate }: Props) {
   return (
-    <section className="py-20 sm:py-28">
-      <div className={container}>
-        <div className="rounded-3xl bg-slate-900 px-6 py-16 text-center text-white sm:px-12 sm:py-20">
-          <h2 className="mx-auto max-w-3xl text-3xl font-bold tracking-tight text-balance sm:text-5xl">
-            A próxima “quando ele pode repor?” você responde em segundos.
-          </h2>
-          <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-pretty text-white/70">
-            Troque a planilha e os prints por uma agenda que mostra os horários livres dos professores e avisa cada um
-            sozinha.
-          </p>
-          <div className="mt-10 flex justify-center">
-            <CreateButton className="bg-white text-slate-900 hover:bg-white/90" onClick={onCreate} />
-          </div>
-          <p className="mt-4 text-sm text-white/60">{START_NOTE}</p>
+    <section className={cn(container, 'max-w-7xl pb-6')}>
+      <div className={cn(softPanel, 'px-6 py-20 text-center sm:px-12 sm:py-28')}>
+        <BlockTitle className="mx-auto max-w-4xl">
+          A próxima reposição, marcada em <Em>segundos</Em>.
+        </BlockTitle>
+        <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-pretty text-(--theme-text-600)">
+          Troque a planilha e os prints por uma agenda que mostra os horários livres dos professores e avisa cada um
+          sozinha.
+        </p>
+        <div className="mt-10 flex justify-center">
+          <CreateButton onClick={onCreate} />
         </div>
+        <p className="mt-5 text-sm text-(--theme-text-500)">{START_NOTE}</p>
       </div>
     </section>
   )
@@ -1467,20 +1609,24 @@ function FinalCta({ onCreate }: Props) {
 
 function Footer() {
   return (
-    <footer className="border-t border-slate-900/5">
-      <div
-        className={cn(
-          container,
-          'flex flex-col items-center justify-between gap-4 py-10 text-sm text-(--theme-text-500) sm:flex-row',
-        )}
-      >
-        <Brand />
-        <p>
-          {firebaseEnabled
-            ? 'A agenda da escola fica salva na sua conta do Google.'
-            : 'A agenda da escola fica salva neste navegador.'}
-        </p>
-      </div>
+    <footer
+      className={cn(
+        container,
+        'flex flex-col items-center justify-between gap-4 py-10 text-sm text-(--theme-text-500) sm:flex-row',
+      )}
+    >
+      <Brand />
+      <nav aria-label="Atalhos" className="flex gap-6">
+        <a href="#como-funciona" className="hover:text-(--theme-text-900)">
+          Como funciona
+        </a>
+        <a href="#recursos" className="hover:text-(--theme-text-900)">
+          Recursos
+        </a>
+        <a href="#perguntas" className="hover:text-(--theme-text-900)">
+          Perguntas
+        </a>
+      </nav>
     </footer>
   )
 }
