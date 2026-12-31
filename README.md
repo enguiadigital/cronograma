@@ -11,10 +11,10 @@ seções no header fixo. É uma landing page com a copy voltada para escolas (a 
 extras e reforço com os professores pelo WhatsApp), sempre nas cores padrão do app (`.landing-theme` no index.css: não
 segue o tema escolhido no app, e não há escolha de tema na landing). Seções, alternando o fundo cinza da página e
 faixas brancas, todas com o mesmo esqueleto (selo, título, texto e conteúdo) (`src/pages/landing.tsx`): hero com a
-prévia interativa do app, no visual atual dele (a barra lateral com o logo, Agenda, Professores, o +, as bolinhas e a
+prévia interativa do app, no visual atual dele (a barra lateral com o logo, Agenda, Professores e a
 engrenagem) — começa na agenda da semana de hoje, com horários livres e agendados de três professores de exemplo e
-tipos de aula (reposição, aula extra, reforço, plantão de dúvidas), e o botão dos filtros abre o painel ao lado
-(situação, professores e tipos de aula, que filtram a lista); clicando numa bolinha, a grade do professor, com as abas
+tipos de aula (reposição, aula extra, reforço, plantão de dúvidas), o + do novo agendamento e o botão dos filtros, que abre o painel ao lado
+(situação, professores e tipos de aula, que filtram a lista); o ícone Professores abre a grade do primeiro, com as bolinhas dos professores dentro do card, à esquerda (para trocar), as abas
 dos cenários embaixo e o "Mais detalhes" (por categoria ou por dia) —, identificação (uma conversa típica e as dores da
 rotina com planilha e prints), como funciona (3 passos), o fim do print da manhã (antes/agora e um celular com o link do
 professor aberto), recursos (6), perguntas frequentes (3, uma aberta por vez) e a chamada final. "Criar a agenda da minha escola" abre, por cima da landing (`/?new=schedule`), o modal

@@ -231,7 +231,7 @@ function Hero({ onCreate }: Props) {
 
         <AppPreview />
         <p className="mt-5 text-sm text-(--theme-text-500)">
-          Experimente: filtre a agenda pelo botão dos filtros, ou clique numa bolinha para ver a grade de cada professor.
+          Experimente: filtre a agenda pelo botão dos filtros, ou abra Professores e troque de professor pelas bolinhas.
         </p>
       </div>
     </section>
@@ -458,10 +458,12 @@ function PreviewHeaderButton({
 
 /**
  * Prévia do app, com a mesma estrutura e o mesmo visual dele: a barra lateral (o logo e os ícones da agenda, dos
- * professores e do +; um divisor e uma bolinha por professor; a engrenagem no fim) e, ao lado, a agenda ou a grade.
- * - Agenda (é por ela que a prévia começa): a semana de hoje, dia a dia, com os horários livres e os agendados; o botão
- *   dos filtros abre o painel ao lado, com a situação, os professores e os tipos de aula (funcionam de verdade).
- * - Grade: a semana do professor (clicando na bolinha dele), com as abas dos cenários embaixo e o "Mais detalhes".
+ * professores e das configurações) e, ao lado, a agenda ou a grade.
+ * - Agenda (é por ela que a prévia começa): a semana de hoje, dia a dia, com os horários livres e os agendados; no
+ *   header, o + do novo agendamento e o botão dos filtros, que abre o painel ao lado, com a situação, os professores e
+ *   os tipos de aula (funcionam de verdade).
+ * - Grade (o ícone dos professores abre a do primeiro): a semana do professor, com as bolinhas dos professores dentro
+ *   do card, à esquerda (para trocar), as abas dos cenários embaixo e o "Mais detalhes".
  */
 function AppPreview() {
   const [view, setView] = useState<'grid' | 'agenda'>('agenda')
@@ -515,31 +517,11 @@ function AppPreview() {
               <Logo className="size-9" />
             </button>
             {sideIcon('Agenda', <CalendarDays size={18} />, view === 'agenda', () => setView('agenda'))}
-            {sideIcon('Professores', <Users size={18} />, view === 'grid', () => setView('grid'))}
-            {sideIcon('Criar', <Plus size={20} />, false)}
-            <span aria-hidden className="h-px w-6 shrink-0 bg-(--theme-border-strong)" />
-            {PREVIEW_SCHEDULES.map((s, i) => (
-              <button
-                key={s.name}
-                type="button"
-                title={s.name}
-                aria-label={`Ver a grade de ${s.name}`}
-                aria-pressed={view === 'grid' && i === selected}
-                onClick={() => {
-                  setSelected(i)
-                  setView('grid')
-                }}
-                className={cn(
-                  'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong) transition outline-none hover:ring-(--theme-icon)/60 focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
-                  view === 'grid' &&
-                    i === selected &&
-                    'text-(--theme-text-900) ring-2 ring-(--theme-icon) ring-offset-2 ring-offset-(--theme-bg) hover:ring-(--theme-icon)',
-                )}
-              >
-                {initials(s.name)}
-              </button>
-            ))}
-            <div className="mt-auto">{sideIcon('Configurações', <Settings size={18} />, false)}</div>
+            {sideIcon('Professores', <Users size={18} />, view === 'grid', () => {
+              setSelected(0)
+              setView('grid')
+            })}
+            {sideIcon('Configurações', <Settings size={18} />, false)}
           </div>
 
           {view === 'agenda' ? (
@@ -553,6 +535,7 @@ function AppPreview() {
             <GridPreview
               schedule={PREVIEW_SCHEDULES[selected]}
               scheduleIndex={selected}
+              onSelect={setSelected}
               detailsOpen={detailsOpen}
               onToggleDetails={() => setDetailsOpen((open) => !open)}
             />
@@ -582,17 +565,20 @@ function PreviewHeader({ title, end }: { title: string; end: ReactNode }) {
 const PREVIEW_SCENARIOS = ['Grade do 1º semestre', 'Semana de provas']
 
 /**
- * Prévia da grade de um professor: cabeçalho dos dias, horários e aulas, as abas dos cenários embaixo e, ao lado, o
- * "Mais detalhes" (horas e atividades, por categoria ou por dia).
+ * Prévia da grade de um professor: dentro do card, à esquerda, as bolinhas dos professores (trocam de grade) e, ao
+ * lado, o cabeçalho dos dias, horários e aulas, com as abas dos cenários embaixo; ao lado do card, o "Mais detalhes"
+ * (horas e atividades, por categoria ou por dia).
  */
 function GridPreview({
   schedule,
   scheduleIndex,
+  onSelect,
   detailsOpen,
   onToggleDetails,
 }: {
   schedule: PreviewSchedule
   scheduleIndex: number
+  onSelect: (index: number) => void
   detailsOpen: boolean
   onToggleDetails: () => void
 }) {
@@ -624,111 +610,137 @@ function GridPreview({
         }
       />
       <div className="flex min-w-0 gap-3">
-        {/* Grade e, embaixo, as abas dos cenários. */}
+        {/* O card: à esquerda, as bolinhas (na altura toda); ao lado, a grade e, embaixo só dela, as abas dos cenários. */}
         <div
-          aria-hidden
-          className={cn('theme-neutral flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white', panelShadow)}
+          className={cn('theme-neutral flex min-w-0 flex-1 overflow-hidden rounded-xl bg-white', panelShadow)}
           style={{ height: PREVIEW_HEIGHT }}
         >
-          <div className="min-h-0 flex-1 overflow-x-auto">
-            <div className="min-w-160">
-              <div className="flex border-b border-(--theme-border-strong)">
-                <div className="w-14 shrink-0 border-r border-(--theme-border)" />
-                {PREVIEW_DAYS.map((d) => (
-                  <div
-                    key={d}
-                    className="min-w-0 flex-1 border-r border-(--theme-border) py-2 text-center text-sm font-semibold text-(--theme-text-700) last:border-r-0"
-                  >
-                    {d}
-                  </div>
-                ))}
-              </div>
-              <div className="flex">
-                <div className="w-14 shrink-0 border-r border-(--theme-border)">
-                  {PREVIEW_ROWS.map((m) => (
+          <div className="flex w-14 shrink-0 flex-col items-center gap-3 border-r border-(--theme-border-strong) py-3.5">
+            {PREVIEW_SCHEDULES.map((s, i) => (
+              <button
+                key={s.name}
+                type="button"
+                title={s.name}
+                aria-label={`Ver a grade de ${s.name}`}
+                aria-pressed={i === scheduleIndex}
+                onClick={() => onSelect(i)}
+                className={cn(
+                  'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong) transition outline-none hover:ring-(--theme-icon)/60 focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
+                  i === scheduleIndex &&
+                    'text-(--theme-text-900) ring-2 ring-(--theme-icon) ring-offset-2 ring-offset-white hover:ring-(--theme-icon)',
+                )}
+              >
+                {initials(s.name)}
+              </button>
+            ))}
+            <span
+              aria-hidden
+              className="grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-(--theme-border-strong) text-(--theme-text-500)"
+            >
+              <Plus size={14} />
+            </span>
+          </div>
+          <div aria-hidden className="flex min-w-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-x-auto">
+              <div className="min-w-160">
+                <div className="flex border-b border-(--theme-border-strong)">
+                  <div className="w-14 shrink-0 border-r border-(--theme-border)" />
+                  {PREVIEW_DAYS.map((d) => (
                     <div
-                      key={m}
-                      className={cn(
-                        'border-t pt-0.5 pr-1.5 text-right text-sm tabular-nums',
-                        m % 60 === 0
-                          ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)'
-                          : 'border-transparent',
-                      )}
-                      style={{ height: ROW }}
+                      key={d}
+                      className="min-w-0 flex-1 border-r border-(--theme-border) py-2 text-center text-sm font-semibold text-(--theme-text-700) last:border-r-0"
                     >
-                      {m % 60 === 0 && formatMinutes(m)}
+                      {d}
                     </div>
                   ))}
                 </div>
-                {PREVIEW_DAYS.map((d, day) => (
-                  <div key={d} className="relative min-w-0 flex-1 border-r border-(--theme-border) last:border-r-0">
+                <div className="flex">
+                  <div className="w-14 shrink-0 border-r border-(--theme-border)">
                     {PREVIEW_ROWS.map((m) => (
                       <div
                         key={m}
                         className={cn(
-                          'border-t',
+                          'border-t pt-0.5 pr-1.5 text-right text-sm tabular-nums',
                           m % 60 === 0
-                            ? 'border-(--theme-border-strong)'
-                            : 'border-dashed border-(--theme-border-soft)',
+                            ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)'
+                            : 'border-transparent',
                         )}
                         style={{ height: ROW }}
-                      />
+                      >
+                        {m % 60 === 0 && formatMinutes(m)}
+                      </div>
                     ))}
-                    {schedule.days[day].map(([start, end, cat]) => {
-                      const category = PREVIEW_CATEGORIES[cat]
-                      const compact = end - start === 1
-                      const time = formatRange(rowMinutes(start), rowMinutes(end))
-                      return (
-                        <div
-                          key={`${scheduleIndex}-${start}`}
-                          className="absolute inset-x-px animate-[preview-in_200ms_ease-out] overflow-hidden rounded-md px-1.5 shadow-sm"
-                          style={{
-                            // (mesmo espaço do app: ver `geometry` em ActivityBlock)
-                            top: start * ROW + 2,
-                            height: (end - start) * ROW - 3,
-                            backgroundColor: category.color,
-                            color: contrastText(category.color),
-                          }}
-                        >
-                          {compact ? (
-                            <div className="flex h-full items-center gap-1.5 truncate text-sm leading-none">
-                              <span className="truncate font-semibold">{category.name}</span>
-                              <span className="shrink-0 text-xs opacity-80">{time}</span>
-                            </div>
-                          ) : (
-                            <div className="flex h-full flex-col py-1 text-sm leading-tight">
-                              <span className="truncate font-semibold">{category.name}</span>
-                              <span className="truncate text-xs opacity-80">{time}</span>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
                   </div>
-                ))}
+                  {PREVIEW_DAYS.map((d, day) => (
+                    <div key={d} className="relative min-w-0 flex-1 border-r border-(--theme-border) last:border-r-0">
+                      {PREVIEW_ROWS.map((m) => (
+                        <div
+                          key={m}
+                          className={cn(
+                            'border-t',
+                            m % 60 === 0
+                              ? 'border-(--theme-border-strong)'
+                              : 'border-dashed border-(--theme-border-soft)',
+                          )}
+                          style={{ height: ROW }}
+                        />
+                      ))}
+                      {schedule.days[day].map(([start, end, cat]) => {
+                        const category = PREVIEW_CATEGORIES[cat]
+                        const compact = end - start === 1
+                        const time = formatRange(rowMinutes(start), rowMinutes(end))
+                        return (
+                          <div
+                            key={`${scheduleIndex}-${start}`}
+                            className="absolute inset-x-px animate-[preview-in_200ms_ease-out] overflow-hidden rounded-md px-1.5 shadow-sm"
+                            style={{
+                              // (mesmo espaço do app: ver `geometry` em ActivityBlock)
+                              top: start * ROW + 2,
+                              height: (end - start) * ROW - 3,
+                              backgroundColor: category.color,
+                              color: contrastText(category.color),
+                            }}
+                          >
+                            {compact ? (
+                              <div className="flex h-full items-center gap-1.5 truncate text-sm leading-none">
+                                <span className="truncate font-semibold">{category.name}</span>
+                                <span className="shrink-0 text-xs opacity-80">{time}</span>
+                              </div>
+                            ) : (
+                              <div className="flex h-full flex-col py-1 text-sm leading-tight">
+                                <span className="truncate font-semibold">{category.name}</span>
+                                <span className="truncate text-xs opacity-80">{time}</span>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-          {/* Abas dos cenários (como no app: a aberta com a linha de destaque em cima e o principal com a estrela). */}
-          <div className="flex h-[38px] shrink-0 items-stretch border-t border-(--theme-border-strong) bg-white">
-            {PREVIEW_SCENARIOS.map((name, i) => (
-              <span
-                key={name}
-                className={cn(
-                  '-mt-px flex shrink-0 items-center gap-1.5 border-t-2 border-r border-r-(--theme-border) py-2 pr-2 pl-3.5 text-sm',
-                  i === 0
-                    ? 'border-t-(--theme-accent) font-medium text-(--theme-text-900)'
-                    : 'border-t-transparent text-(--theme-text-500)',
-                )}
-              >
-                {i === 0 && <Star size={12} className="shrink-0 fill-current text-(--theme-accent)" />}
-                {name}
-                <ChevronDown size={14} className="text-(--theme-text-500)" />
+            {/* Abas dos cenários (como no app: a aberta com a linha de destaque em cima e o principal com a estrela). */}
+            <div className="flex h-[38px] shrink-0 items-stretch border-t border-(--theme-border-strong) bg-white">
+              {PREVIEW_SCENARIOS.map((name, i) => (
+                <span
+                  key={name}
+                  className={cn(
+                    '-mt-px flex shrink-0 items-center gap-1.5 border-t-2 border-r border-r-(--theme-border) py-2 pr-2 pl-3.5 text-sm',
+                    i === 0
+                      ? 'border-t-(--theme-accent) font-medium text-(--theme-text-900)'
+                      : 'border-t-transparent text-(--theme-text-500)',
+                  )}
+                >
+                  {i === 0 && <Star size={12} className="shrink-0 fill-current text-(--theme-accent)" />}
+                  {name}
+                  <ChevronDown size={14} className="text-(--theme-text-500)" />
+                </span>
+              ))}
+              <span className="mx-1 grid size-7 shrink-0 place-items-center self-center text-(--theme-text-500)">
+                <Plus size={16} />
               </span>
-            ))}
-            <span className="mx-1 grid size-7 shrink-0 place-items-center self-center text-(--theme-text-500)">
-              <Plus size={16} />
-            </span>
+            </div>
           </div>
         </div>
 
@@ -898,14 +910,24 @@ function AgendaPreview({
       <PreviewHeader
         title="Agenda"
         end={
-          <PreviewHeaderButton
-            label={filtersOpen ? 'Ocultar filtros' : 'Filtros'}
-            pressed={filtersOpen}
-            onClick={onToggleFilters}
-            dot={marked > 0}
-          >
-            <SlidersHorizontal size={18} />
-          </PreviewHeaderButton>
+          // O + do novo agendamento (só para mostrar) e, à direita, os filtros.
+          <div className="flex items-center gap-1">
+            <span
+              aria-hidden
+              className="hidden size-9 place-items-center rounded-full text-(--theme-text-500) lg:grid"
+              title="Novo agendamento"
+            >
+              <Plus size={20} />
+            </span>
+            <PreviewHeaderButton
+              label={filtersOpen ? 'Ocultar filtros' : 'Filtros'}
+              pressed={filtersOpen}
+              onClick={onToggleFilters}
+              dot={marked > 0}
+            >
+              <SlidersHorizontal size={18} />
+            </PreviewHeaderButton>
+          </div>
         }
       />
       <div className="flex min-w-0 gap-3">
