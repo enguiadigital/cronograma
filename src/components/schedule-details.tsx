@@ -1,12 +1,10 @@
 import { cn } from '../lib/misc'
-import type { Activity, Category, DayIndex } from '../types'
+import type { Activity, Category } from '../types'
 import { Summary } from './summary'
 
 type Props = {
   /** Cenário aberto na grade. */
   scenarioId: string
-  /** Dias da grade (para o resumo por dia). */
-  days: DayIndex[]
   /** Atividades do cronograma (de todos os cenários). */
   activities: Activity[]
   categories: Category[]
@@ -20,11 +18,10 @@ type Props = {
 
 /**
  * "Mais detalhes" do cronograma (painel ao lado da grade ou drawer no celular): o cabeçalho "Detalhes" e, embaixo, as
- * horas e atividades do cenário aberto, por categoria e por dia.
+ * horas e atividades do cenário aberto, por categoria.
  */
 export function ScheduleDetails({
   scenarioId,
-  days,
   activities,
   categories,
   headerClassName,
@@ -44,11 +41,7 @@ export function ScheduleDetails({
         </h2>
       )}
       <div className={panelClassName}>
-        <Summary
-          activities={activities.filter((a) => a.scenarioId === scenarioId)}
-          categories={categories}
-          days={days}
-        />
+        <Summary activities={activities.filter((a) => a.scenarioId === scenarioId)} categories={categories} />
       </div>
     </div>
   )

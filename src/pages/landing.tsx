@@ -589,7 +589,7 @@ const PREVIEW_SCENARIOS = ['Grade do 1º semestre', 'Semana de provas']
 /**
  * Prévia da grade de um professor: dentro do card, à esquerda, as bolinhas dos professores (trocam de grade) e, ao
  * lado, o cabeçalho dos dias, horários e aulas, com as abas dos cenários embaixo; ao lado do card, o "Mais detalhes"
- * (horas e atividades, por categoria ou por dia).
+ * (horas e atividades, por categoria).
  */
 function GridPreview({
   schedule,
@@ -604,7 +604,6 @@ function GridPreview({
   detailsOpen: boolean
   onToggleDetails: () => void
 }) {
-  const [tab, setTab] = useState<'categories' | 'days'>('categories')
   const slots = schedule.days.flat()
   const byCategory = Object.entries(PREVIEW_CATEGORIES)
     .map(([key, category]) => ({
@@ -614,8 +613,6 @@ function GridPreview({
     .filter((c) => c.minutes > 0)
     .sort((a, b) => b.minutes - a.minutes)
   const total = byCategory.reduce((sum, c) => sum + c.minutes, 0)
-  const byDay = schedule.days.map((own) => own.reduce((sum, [start, end]) => sum + (end - start) * STEP, 0))
-  const busiest = Math.max(...byDay)
 
   return (
     <div className="flex min-w-0 flex-1 flex-col pr-3 pb-3">
@@ -778,75 +775,26 @@ function GridPreview({
                 <dd className="text-xl font-semibold text-(--theme-text-900) tabular-nums">{slots.length}</dd>
               </div>
             </dl>
-            <div role="tablist" aria-label="Resumo" className="mb-4 flex gap-4 border-b border-(--theme-border)">
-              {(
-                [
-                  ['categories', 'Por categoria'],
-                  ['days', 'Por dia'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  onClick={() => setTab(value)}
-                  className={cn(
-                    '-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium outline-none transition-colors',
-                    tab === value
-                      ? 'border-(--theme-text-900) text-(--theme-text-900)'
-                      : 'border-transparent text-(--theme-text-500) hover:text-(--theme-text-900)',
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
             <ul className="space-y-3">
-              {tab === 'categories'
-                ? byCategory.map((c) => (
-                    <li key={c.name}>
-                      <div className="flex items-center justify-between gap-2 text-sm">
-                        <span className="flex min-w-0 items-center gap-2 text-(--theme-text-700)">
-                          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-                          <span className="truncate">{c.name}</span>
-                        </span>
-                        <span className="shrink-0 font-medium text-(--theme-text-900) tabular-nums">
-                          {formatDuration(c.minutes)}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className="h-full rounded-full transition-[width] duration-300"
-                          style={{ width: `${(c.minutes / total) * 100}%`, backgroundColor: c.color }}
-                        />
-                      </div>
-                    </li>
-                  ))
-                : PREVIEW_DAYS.map((d, day) => (
-                    <li key={d}>
-                      <div className="flex items-baseline justify-between gap-2 text-sm">
-                        <span className="truncate text-(--theme-text-700)">{d}</span>
-                        <span className="shrink-0 font-medium text-(--theme-text-900) tabular-nums">
-                          {formatDuration(byDay[day])}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className="flex h-full gap-px transition-[width] duration-300"
-                          style={{ width: `${(byDay[day] / busiest) * 100}%` }}
-                        >
-                          {schedule.days[day].map(([start, end, cat]) => (
-                            <span
-                              key={start}
-                              className="h-full first:rounded-l-full last:rounded-r-full"
-                              style={{ flexGrow: end - start, backgroundColor: PREVIEW_CATEGORIES[cat].color }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
+              {byCategory.map((c) => (
+                <li key={c.name}>
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-2 text-(--theme-text-700)">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+                      <span className="truncate">{c.name}</span>
+                    </span>
+                    <span className="shrink-0 font-medium text-(--theme-text-900) tabular-nums">
+                      {formatDuration(c.minutes)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-300"
+                      style={{ width: `${(c.minutes / total) * 100}%`, backgroundColor: c.color }}
+                    />
+                  </div>
+                </li>
+              ))}
             </ul>
           </div>
         </PreviewSidePanel>

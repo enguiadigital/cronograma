@@ -142,8 +142,7 @@ prévia da landing.
 - **Renomear cronograma:** um clique no nome acima da grade (vira um campo, como na aba do cenário, mas sem o ✓: Enter ou sair
   salvam, Esc cancela; um Ctrl+Z desfaz) ou menu do cronograma → Editar.
 - **Mais detalhes** (ícone de informação à direita do nome): abre e fecha à direita o painel (no celular, um drawer que sobe de
-  baixo), com o cabeçalho **Detalhes**: o total de horas e de atividades da semana, e, em abas, as horas **por categoria** ou, **por dia**, quantas
-  atividades e quantas horas (barra nas cores das categorias, proporcional ao dia mais cheio), do cenário
+  baixo), com o cabeçalho **Detalhes**: o total de horas e de atividades da semana e, embaixo, as horas **por categoria**, do cenário
   aberto na grade. A preferência de deixar aberto é lembrada.
 - **Cenários:** cada cronograma tem um ou mais cenários, todos na mesma grade (dias e período), cada um com as suas
   atividades. O **principal** (marcado com uma estrela) é o único usado na agenda e na contagem da lista do celular; os outros
@@ -374,7 +373,7 @@ src/
 │   ├── scenario-tabs.tsx       # rodapé da grade: os cenários como abas (abrir, + novo cenário, menu)
 │   ├── scenario-menu.tsx       # menu de um cenário (abas do rodapé): Usar na agenda, Renomear, Excluir
 │   ├── scenario-rename-field.tsx # campo de renomear cenário na aba (acompanha o texto; Enter ou ✓ salvam, Esc cancela)
-│   ├── summary.tsx             # horas e atividades do cenário aberto, por categoria e por dia (Mais detalhes)
+│   ├── summary.tsx             # horas e atividades do cenário aberto, por categoria (Mais detalhes)
 │   ├── select.tsx              # select com busca (Combobox do Base UI) e bolinhas de cor
 │   └── modal.tsx               # modal base (Dialog do Base UI, animado ao abrir/fechar)
 ├── pages/                      # as telas (as rotas ficam em router.tsx; app.tsx escolhe qual mostrar)
@@ -436,7 +435,7 @@ compartilhar**. Qualquer pessoa com o link vê, sem login, a mesma agenda e a me
 o link abre os agendamentos do cronograma (a agenda, com os horários livres, os filtros de período e categoria e as
 Todos/Livres/Agendados, no painel dos filtros) e `/s/{id}/schedule` mostra a grade (o cenário principal) com o **Mais detalhes** (o
 botão à direita do header abre o painel ao lado da grade, ou o drawer em telas menores, com as horas e atividades por
-categoria e por dia; a página só lê, neste aparelho, a preferência de deixar o painel aberto). No computador, uma barra
+categoria; a página só lê, neste aparelho, a preferência de deixar o painel aberto). No computador, uma barra
 lateral como a do app, com o logo e os ícones **Agenda** e **Cronograma** (nome no tooltip); no celular, os dois numa
 barra de abas embaixo e o logo à esquerda do header. O nome do cronograma fica sempre no meio do header. Ninguém edita pelo link: a grade não cria nem arrasta nada, mas clicar numa atividade (ou Enter nela)
 abre o mesmo popover do app, só para ver (categoria, dia e horário, descrição); na agenda, clicar num horário abre o

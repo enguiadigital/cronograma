@@ -79,7 +79,7 @@ export function SchedulePage({
   }
 
   /** "Mais detalhes" do cronograma aberto (painel ao lado da grade e drawer do celular). */
-  const detailsProps = { scenarioId: scenario.id, days: schedule.grid.days, activities: detailsActivities, categories }
+  const detailsProps = { scenarioId: scenario.id, activities: detailsActivities, categories }
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">

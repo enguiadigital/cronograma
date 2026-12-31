@@ -252,12 +252,11 @@ function SharedGrid({
           onClose={() => setOpenId(null)}
         />
       )}
-      {/* "Mais detalhes" à direita da grade (em telas menores, um drawer): horas e atividades por categoria e por dia. */}
+      {/* "Mais detalhes" à direita da grade (em telas menores, um drawer): horas e atividades por categoria. */}
       <DetailsPanel
         state={details}
         mobile={mobile}
         scenarioId={schedule.mainScenarioId}
-        days={schedule.grid.days}
         activities={activities}
         categories={data.categories}
       />
