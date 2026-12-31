@@ -1,26 +1,31 @@
 /**
  * Paleta de cores das categorias: tons 300 (claros) da paleta padrão do Tailwind CSS.
- * Os valores ficam em hexadecimal para serem salvos.
+ * Os valores ficam em hexadecimal para serem salvos. A ordem é a da grade do seletor (6 por linha) e foi escolhida para
+ * que cores vizinhas — ao lado, em cima, embaixo e na diagonal — fiquem bem diferentes; é também a ordem em que as
+ * categorias novas recebem cor (ver `nextCategoryColor`), então as primeiras já ficam contrastantes entre si.
  */
 export const CATEGORY_COLORS = [
-  { name: 'Ardósia', tailwind: 'slate-300', hex: '#cbd5e1' },
-  { name: 'Pedra', tailwind: 'stone-300', hex: '#d6d3d1' },
-  { name: 'Vermelho', tailwind: 'red-300', hex: '#fca5a5' },
-  { name: 'Laranja', tailwind: 'orange-300', hex: '#fdba74' },
-  { name: 'Âmbar', tailwind: 'amber-300', hex: '#fcd34d' },
-  { name: 'Amarelo', tailwind: 'yellow-300', hex: '#fde047' },
-  { name: 'Lima', tailwind: 'lime-300', hex: '#bef264' },
-  { name: 'Verde', tailwind: 'green-300', hex: '#86efac' },
-  { name: 'Esmeralda', tailwind: 'emerald-300', hex: '#6ee7b7' },
-  { name: 'Verde-azulado', tailwind: 'teal-300', hex: '#5eead4' },
-  { name: 'Ciano', tailwind: 'cyan-300', hex: '#67e8f9' },
+  // Linha 1
   { name: 'Céu', tailwind: 'sky-300', hex: '#7dd3fc' },
-  { name: 'Azul', tailwind: 'blue-300', hex: '#93c5fd' },
-  { name: 'Índigo', tailwind: 'indigo-300', hex: '#a5b4fc' },
-  { name: 'Violeta', tailwind: 'violet-300', hex: '#c4b5fd' },
-  { name: 'Roxo', tailwind: 'purple-300', hex: '#d8b4fe' },
   { name: 'Fúcsia', tailwind: 'fuchsia-300', hex: '#f0abfc' },
+  { name: 'Laranja', tailwind: 'orange-300', hex: '#fdba74' },
+  { name: 'Ardósia', tailwind: 'slate-300', hex: '#cbd5e1' },
+  { name: 'Lima', tailwind: 'lime-300', hex: '#bef264' },
+  { name: 'Pedra', tailwind: 'stone-300', hex: '#d6d3d1' },
+  // Linha 2
+  { name: 'Vermelho', tailwind: 'red-300', hex: '#fca5a5' },
+  { name: 'Verde', tailwind: 'green-300', hex: '#86efac' },
+  { name: 'Azul', tailwind: 'blue-300', hex: '#93c5fd' },
+  { name: 'Amarelo', tailwind: 'yellow-300', hex: '#fde047' },
   { name: 'Rosa', tailwind: 'pink-300', hex: '#f9a8d4' },
+  { name: 'Âmbar', tailwind: 'amber-300', hex: '#fcd34d' },
+  // Linha 3
+  { name: 'Ciano', tailwind: 'cyan-300', hex: '#67e8f9' },
+  { name: 'Roxo', tailwind: 'purple-300', hex: '#d8b4fe' },
+  { name: 'Verde-azulado', tailwind: 'teal-300', hex: '#5eead4' },
+  { name: 'Violeta', tailwind: 'violet-300', hex: '#c4b5fd' },
+  { name: 'Esmeralda', tailwind: 'emerald-300', hex: '#6ee7b7' },
+  { name: 'Índigo', tailwind: 'indigo-300', hex: '#a5b4fc' },
 ] as const
 
 /** Primeira cor de categoria ainda não usada pelas categorias dadas (ou cicla pela paleta). */
