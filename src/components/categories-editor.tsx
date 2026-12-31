@@ -1,21 +1,27 @@
-import { CalendarCheck, CalendarX, Plus, Trash2 } from 'lucide-react'
+import { GripVertical, Plus, Trash2, X } from 'lucide-react'
 import { Reorder, useDragControls } from 'motion/react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, SetStateAction } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { cn } from '../lib/misc'
-import { CATEGORY_COLORS } from '../lib/palette'
+import { CATEGORY_COLORS, nextCategoryColor } from '../lib/palette'
+import { addBlankCategory } from '../lib/settings-draft'
 import { ColorPalettePicker } from './color-palette-picker'
 import { TooltipButton } from './tooltip'
 import { useConfirm } from '../hooks/use-confirm'
 import type { Activity, Category } from '../types'
 
 type Props = {
-  /** Rascunho da lista de categorias (salvo pelo "Salvar" do modal). */
-  draft: Category[]
-  setDraft: Dispatch<SetStateAction<Category[]>>
-  /** Categorias novas (ainda não salvas): o campo recebe o foco ao aparecer (com o cursor no fim). */
-  isNew: (category: Category) => boolean
+  categories: Category[]
+  /** Nova lista (cada mudança já vale: um passo de desfazer). */
+  onChange: (categories: Category[]) => void
+  /** Todas as atividades (quantas usam cada categoria; aviso ao excluir uma em uso). */
   activities: Activity[]
+  /** Depois de excluir (ex.: o aviso "Categoria excluída"). */
+  onRemoved?: (category: Category) => void
+  /** Linha nova aberta pelo botão "Nova categoria" (ainda sem nome; só entra na lista com um nome). */
+  creating: number | null
+  /** Abre (um número novo a cada clique) ou fecha (null) a linha nova. */
+  onCreatingChange: (creating: number | null) => void
 }
 
 /** Move o item `id` uma posição para cima (-1) ou para baixo (+1). */
@@ -29,14 +35,21 @@ function moveBy<T extends { id: string }>(list: T[], id: string, step: -1 | 1): 
 }
 
 /**
- * Lista do modal "Gerenciar categorias": editar nome e cor, ligar ou desligar "aceita agendamentos", excluir e
- * reordenar as categorias (arrastando pelo quadrado da cor ou com ↑/↓ nele). A reordenação é animada com o `Reorder` do Motion.
- * Trabalha sobre um rascunho, salvo pelo modal.
+ * A lista das categorias, salva a cada mudança (sem rascunho: o Ctrl+Z desfaz): a alça (⋮⋮) arrasta para reordenar
+ * (↑/↓ com ela em foco), a bolinha abre a paleta, o nome parece texto e vira campo no hover/clique (salva com Enter ou
+ * ao sair; Esc volta), o interruptor "aceita agendamentos" e excluir (em uso, pede
+ * confirmação). A reordenação é animada com o `Reorder` do Motion e só é salva ao soltar. No fim, a linha "Nova
+ * categoria" (fixa embaixo enquanto a lista rola): a criada aparece logo acima dela, e o campo continua pronto para a
+ * próxima. Sem nenhuma, sugestões para criar com um toque.
  */
-export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) {
+export function CategoriesEditor({ categories, onChange, activities, onRemoved, creating, onCreatingChange }: Props) {
   const usage = (categoryId: string) => activities.filter((a) => a.categoryId === categoryId).length
   const update = (id: string, patch: Partial<Category>) =>
-    setDraft((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+    onChange(categories.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+  /** Ordem durante o arraste (só local; ao soltar vira um único passo de desfazer). */
+  const [dragOrder, setDragOrder] = useState<Category[] | null>(null)
+  const dragOrderRef = useRef<Category[] | null>(null)
+  const list = dragOrder ?? categories
 
   const confirm = useConfirm()
   const remove = async (category: Category) => {
@@ -49,222 +62,351 @@ export function CategoriesEditor({ draft, setDraft, isNew, activities }: Props) 
         confirmLabel: 'Excluir',
         danger: true,
       }))
-    ) {
+    )
       return
-    }
-    setDraft((list) => list.filter((c) => c.id !== category.id))
+    onChange(categories.filter((c) => c.id !== category.id))
+    onRemoved?.(category)
+  }
+
+  /** A última criada (entra com uma animação e a lista rola até ela). */
+  const [addedId, setAddedId] = useState<string | null>(null)
+  const add = (name: string, color?: string) => {
+    const next = addBlankCategory(categories, name, color)
+    setAddedId(next[next.length - 1].id)
+    onChange(next)
+  }
+
+  const finishDrag = () => {
+    const order = dragOrderRef.current
+    dragOrderRef.current = null
+    setDragOrder(null)
+    if (order && order.some((c, i) => c.id !== categories[i]?.id)) onChange(order)
   }
 
   return (
     <>
-      {draft.length === 0 && (
-        <p className="py-6 text-center text-sm text-(--theme-text-500)">
-          Nenhuma categoria. Digite um nome acima para adicionar.
-        </p>
-      )}
-      <Reorder.Group axis="y" values={draft} onReorder={setDraft} className="space-y-3">
-        {draft.map((c) => (
+      <Reorder.Group
+        axis="y"
+        values={list}
+        onReorder={(next) => {
+          dragOrderRef.current = next
+          setDragOrder(next)
+        }}
+        className="divide-y divide-(--theme-border-soft) border-y border-(--theme-border-soft) empty:border-y-0"
+      >
+        {list.map((c) => (
           <CategoryRow
             key={c.id}
             category={c}
-            isNew={isNew(c)}
+            added={c.id === addedId}
             onChange={(patch) => update(c.id, patch)}
-            onRemove={() => remove(c)}
-            onMove={(step) => setDraft((list) => moveBy(list, c.id, step))}
+            onRemove={() => void remove(c)}
+            onMove={(step) => onChange(moveBy(categories, c.id, step))}
+            onDragEnd={finishDrag}
           />
         ))}
       </Reorder.Group>
+      {creating !== null && (
+        <NewCategoryRow
+          key={creating}
+          categories={categories}
+          onAdd={(name, color, another) => {
+            add(name, color)
+            onCreatingChange(another ? creating + 1 : null)
+          }}
+          onCancel={() => onCreatingChange(null)}
+        />
+      )}
+      {categories.length === 0 && creating === null && <Suggestions onPick={(name) => add(name)} />}
     </>
   )
 }
 
-/** Uma linha da lista: só o quadrado da cor inicia o arraste (o resto da linha continua clicável e editável). */
+/** Sugestões, com a lista vazia: tocar numa cria a categoria (com a próxima cor livre). */
+const SUGGESTIONS = ['Atendimento', 'Aula extra', 'Reposição', 'Reunião', 'Intervalo']
+
+function Suggestions({ onPick }: { onPick: (name: string) => void }) {
+  return (
+    <div className="py-8 text-center">
+      <p className="text-sm text-(--theme-text-500)">
+        Nenhuma categoria ainda. Comece por uma destas ou clique em Nova categoria.
+      </p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {SUGGESTIONS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => onPick(name)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm text-(--theme-text-700) ring-1 ring-(--theme-border) transition outline-none hover:bg-slate-50 hover:ring-(--theme-border-strong) focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
+          >
+            <Plus size={14} className="text-(--theme-text-400)" />
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Uma linha da lista: só a alça inicia o arraste (o resto da linha continua clicável e editável). */
 function CategoryRow({
   category: c,
-  isNew,
+  added,
   onChange,
   onRemove,
   onMove,
+  onDragEnd,
 }: {
   category: Category
-  isNew: boolean
+  added: boolean
   onChange: (patch: Partial<Category>) => void
   onRemove: () => void
   onMove: (step: -1 | 1) => void
+  onDragEnd: () => void
 }) {
   const controls = useDragControls()
   const [dragging, setDragging] = useState(false)
-  /** Arraste pelo quadrado da cor acabou de acontecer: o clique ao soltar não abre a paleta. */
-  const justDraggedRef = useRef(false)
-  const blank = c.name.trim() === ''
   const bookable = c.bookable !== false
-  // Categoria nova em branco: o foco vem para cá, com o cursor depois do texto. Já com nome (criada pelo campo do
-  // rodapé): só rola até ela, e o foco fica no campo para adicionar outra.
-  const inputRef = useRef<HTMLInputElement>(null)
+
+  // O nome é editado aqui (`draft`, só durante a edição) e só vai para a lista com Enter ou ao sair do campo (em
+  // branco, volta ao de antes; Esc desiste). Fora da edição, mostra o da lista (ex.: depois de um Ctrl+Z).
+  const [draft, setDraft] = useState<string | null>(null)
+  const commitName = () => {
+    const next = draft?.trim()
+    setDraft(null)
+    if (next && next !== c.name) onChange({ name: next })
+  }
+
+  // Recém-criada: a lista rola até ela.
+  const rowRef = useRef<HTMLLIElement>(null)
   useLayoutEffect(() => {
-    const input = inputRef.current
-    if (!isNew || !input) return
-    if (!blank) {
-      input.scrollIntoView({ block: 'nearest' })
-      return
-    }
-    input.focus()
-    input.setSelectionRange(input.value.length, input.value.length)
+    if (added) rowRef.current?.scrollIntoView({ block: 'nearest' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /** Teclado: ↑/↓ no quadrado da cor move a categoria uma posição (a mudança de lugar também é animada). */
+  /** Teclado: ↑/↓ na alça move a categoria uma posição (a mudança de lugar também é animada). */
   const onHandleKey = (e: ReactKeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
-    const handle = e.target as HTMLElement
+    const handle = e.currentTarget
     onMove(e.key === 'ArrowUp' ? -1 : 1)
     requestAnimationFrame(() => handle.focus())
   }
 
   return (
     <Reorder.Item
+      ref={rowRef}
       value={c}
       dragListener={false}
       dragControls={controls}
-      onDragStart={() => {
-        justDraggedRef.current = true
-        setDragging(true)
+      onDragStart={() => setDragging(true)}
+      onDragEnd={() => {
+        setDragging(false)
+        onDragEnd()
       }}
-      onDragEnd={() => setDragging(false)}
-      // Durante o arraste a linha "levanta": sombra e um leve aumento.
-      whileDrag={{ scale: 1.02, boxShadow: '0 10px 25px -5px rgb(15 23 42 / 0.15)' }}
-      transition={{ type: 'spring', stiffness: 600, damping: 40 }}
-      className={cn('relative -mx-1 rounded-lg bg-white px-1 py-0.5', dragging && 'z-10 ring-1 ring-slate-200')}
+      // Recém-criada: entra deslizando, com um fundo de destaque que some.
+      initial={added ? { opacity: 0, y: -6, backgroundColor: 'rgb(241 245 249)' } : false}
+      animate={{ opacity: 1, y: 0, backgroundColor: 'rgb(255 255 255 / 0)' }}
+      transition={{ type: 'spring', stiffness: 600, damping: 40, backgroundColor: { duration: 1.2 } }}
+      // Durante o arraste a linha "levanta": sombra, fundo branco e um leve aumento.
+      whileDrag={{ scale: 1.02, boxShadow: '0 10px 25px -5px rgb(15 23 42 / 0.15)', backgroundColor: '#fff' }}
+      className={cn('group relative flex items-center gap-2 px-2 py-2', dragging && 'z-10 rounded-lg')}
     >
-      <div className="flex items-center gap-2">
-        {/*
-          Quadrado da cor: clique abre a paleta; clicar e arrastar reordena a linha (↑/↓ com ele em foco também).
-          O clique que vem junto ao soltar um arraste não abre a paleta.
-        */}
-        <span
-          className={cn('flex shrink-0 touch-none', dragging ? 'cursor-grabbing' : 'cursor-grab')}
-          // (eventos da paleta, que fica num portal, também passam por aqui pelo React: só valem os do quadrado)
-          onPointerDown={(e) => {
-            if (e.button !== 0 || !e.currentTarget.contains(e.target as Node)) return
-            justDraggedRef.current = false
-            controls.start(e)
-          }}
-          onClickCapture={(e) => {
-            if (!justDraggedRef.current) return
-            justDraggedRef.current = false
-            e.stopPropagation()
-            e.preventDefault()
-          }}
-          onKeyDown={(e) => e.currentTarget.contains(e.target as Node) && onHandleKey(e)}
-        >
-          <ColorPalettePicker
-            colors={CATEGORY_COLORS}
-            value={c.color}
-            onChange={(color) => color && onChange({ color })}
-            heading="Cor da categoria"
-            label={`Cor de ${c.name} (arraste para reordenar)`}
-            triggerClassName="size-9 shrink-0 cursor-[inherit] rounded-full ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-slate-500 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-1"
-            trigger={<span className="block size-full rounded-full" style={{ backgroundColor: c.color }} aria-hidden />}
+      {/* Alça: arraste para reordenar (↑/↓ com ela em foco). Aparece no hover; no toque, sempre. */}
+      <span
+        role="button"
+        tabIndex={0}
+        aria-label={`Reordenar ${c.name} (arraste ou use ↑ e ↓)`}
+        title="Arraste para reordenar"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          controls.start(e)
+        }}
+        onKeyDown={onHandleKey}
+        className={cn(
+          'grid h-9 w-5 shrink-0 touch-none place-items-center rounded text-(--theme-text-400) opacity-0 outline-none transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-(--theme-accent) [@media(hover:none)]:opacity-100',
+          dragging ? 'cursor-grabbing opacity-100' : 'cursor-grab',
+        )}
+      >
+        <GripVertical size={16} />
+      </span>
+      <ColorPalettePicker
+        colors={CATEGORY_COLORS}
+        value={c.color}
+        onChange={(color) => color && onChange({ color })}
+        heading="Cor da categoria"
+        label={`Cor de ${c.name}`}
+        triggerClassName="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none transition hover:scale-110 focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-2 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-2"
+        trigger={
+          <span
+            className="block size-full rounded-full ring-1 ring-black/10 ring-inset"
+            style={{ backgroundColor: c.color }}
+            aria-hidden
           />
-        </span>
+        }
+      />
+      {/* O nome (parece texto; no hover, um fundo cinza; com o foco, o campo). */}
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <input
-          className="input flex-1"
-          value={c.name}
+          className="h-9 min-w-0 flex-1 rounded-md bg-transparent px-2 text-sm font-medium text-(--theme-text-900) ring-(--theme-accent) outline-none transition hover:bg-slate-50 focus:bg-white focus:ring-2"
+          value={draft ?? c.name}
           maxLength={60}
-          onChange={(e) => onChange({ name: e.target.value })}
-          ref={inputRef}
+          onFocus={() => setDraft(c.name)}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitName}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+            else if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              const input = e.currentTarget
+              setDraft(null)
+              requestAnimationFrame(() => input.blur())
+            }
+          }}
           placeholder="Nome da categoria"
           aria-label="Nome da categoria"
-          aria-invalid={blank && !isNew}
         />
-        {/* Aceita agendamentos (padrão: sim): as atividades dela aparecem como horários livres na agenda. */}
+      </div>
+      {/* Aceita agendamentos (padrão: sim): as atividades dela aparecem como horários livres na agenda. */}
+      <div className="flex w-24 shrink-0 justify-center max-sm:w-auto">
         <TooltipButton
+          role="switch"
+          aria-checked={bookable}
           onClick={() => onChange({ bookable: !bookable })}
           content={bookable ? 'Aceita agendamentos' : 'Não aceita agendamentos'}
           side="top"
-          aria-pressed={bookable}
           aria-label={`${c.name} aceita agendamentos`}
           className={cn(
-            'btn-icon shrink-0',
-            bookable ? 'text-(--theme-accent)' : 'text-(--theme-text-400) hover:text-(--theme-text-700)',
+            'relative h-5 w-9 shrink-0 cursor-pointer rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-2',
+            bookable ? 'bg-(--theme-accent)' : 'bg-slate-200 hover:bg-slate-300',
           )}
         >
-          {bookable ? <CalendarCheck size={16} /> : <CalendarX size={16} />}
-        </TooltipButton>
-        <TooltipButton
-          onClick={onRemove}
-          content="Excluir categoria"
-          side="top"
-          // 36px, como o quadrado da cor e o campo.
-          className="btn-icon shrink-0 text-(--theme-text-400) hover:text-red-600"
-          aria-label={`Excluir ${c.name}`}
-        >
-          <Trash2 size={16} />
+          <span
+            aria-hidden
+            className={cn(
+              'absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform',
+              bookable && 'translate-x-4',
+            )}
+          />
         </TooltipButton>
       </div>
+      <TooltipButton
+        onClick={onRemove}
+        content="Excluir categoria"
+        side="top"
+        className="btn-icon shrink-0 text-(--theme-text-400) hover:bg-red-50 hover:text-red-600"
+        aria-label={`Excluir ${c.name}`}
+      >
+        <Trash2 size={16} />
+      </TooltipButton>
     </Reorder.Item>
   )
 }
 
 /**
- * Campo "Nova categoria": uma caixa preenchida (diferente das linhas sublinhadas das categorias já criadas, para ler
- * como "adicionar"), com a bolinha da cor (abre a paleta; começa na cor sugerida), o nome e o botão +. Com o foco, a
- * caixa fica branca com o contorno na cor de destaque. Fica fixa no topo enquanto a lista rola (modal "Gerenciar
- * categorias").
+ * Linha nova (botão "Nova categoria"), no fim da lista e no mesmo alinhamento das outras: a bolinha já na próxima cor
+ * livre (clique abre a paleta) e o nome, com o foco. Enter cria e abre outra linha nova logo abaixo (para criar várias
+ * seguidas); sair da linha com um nome cria; Esc ou o × desistem. Um nome que já existe não entra (aviso "Já existe").
  */
-export function NewCategoryField({
-  value,
-  onChange,
-  color,
-  onColorChange,
-  onSubmit,
+function NewCategoryRow({
+  categories,
+  onAdd,
+  onCancel,
 }: {
-  value: string
-  onChange: (value: string) => void
-  color: string
-  onColorChange: (color: string) => void
-  onSubmit: () => void
+  categories: Category[]
+  /** `another`: criada com Enter (abre outra linha nova). */
+  onAdd: (name: string, color: string, another: boolean) => void
+  onCancel: () => void
 }) {
+  const [name, setName] = useState('')
+  /** Cor escolhida na paleta (sem escolha, a próxima livre). */
+  const [chosen, setChosen] = useState<string | undefined>()
+  const color = chosen ?? nextCategoryColor(categories)
+  const trimmed = name.trim()
+  const duplicate = trimmed !== '' && categories.some((c) => c.name.trim().toLowerCase() === trimmed.toLowerCase())
+  const inputRef = useRef<HTMLInputElement>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    rowRef.current?.scrollIntoView({ block: 'nearest' })
+    inputRef.current?.focus()
+  }, [])
+
+  const submit = (another: boolean) => {
+    if (!trimmed || duplicate) return false
+    onAdd(trimmed, color, another)
+    return true
+  }
+
   return (
-    <div className="sticky top-0 z-10 -mx-1 bg-white px-1 pb-3">
-      <div className="flex items-center gap-2 rounded-xl bg-slate-100 p-1.5 pl-2 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-(--theme-accent)">
-        <ColorPalettePicker
-          colors={CATEGORY_COLORS}
-          value={color}
-          onChange={(next) => next && onColorChange(next)}
-          heading="Cor da categoria"
-          label="Cor da nova categoria"
-          triggerClassName="size-7 shrink-0 cursor-pointer rounded-full ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-slate-500 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-1"
-          trigger={<span className="block size-full rounded-full" style={{ backgroundColor: color }} aria-hidden />}
-        />
-        <input
-          className="h-8 min-w-0 flex-1 bg-transparent text-sm text-(--theme-text-900) outline-none placeholder:text-(--theme-text-500)"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
+    <div
+      ref={rowRef}
+      // O foco saiu da linha (e não foi para a paleta da cor): com um nome, cria; sem, continua aberta.
+      onBlur={(e) => {
+        const to = e.relatedTarget as HTMLElement | null
+        if (to && (rowRef.current?.contains(to) || to.closest('[role="dialog"]'))) return
+        submit(false)
+      }}
+      className={cn(
+        'flex animate-[preview-in_150ms_ease-out] items-center gap-2 rounded-lg px-2 py-2 ring-1 ring-inset',
+        duplicate ? 'bg-red-50/40 ring-red-300' : 'ring-transparent',
+      )}
+    >
+      {/* (no lugar da alça das outras linhas) */}
+      <span aria-hidden className="w-5 shrink-0" />
+      <ColorPalettePicker
+        colors={CATEGORY_COLORS}
+        value={color}
+        onChange={(next) => {
+          if (next) setChosen(next)
+          inputRef.current?.focus()
+        }}
+        heading="Cor da nova categoria"
+        label="Cor da nova categoria"
+        triggerClassName="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full outline-none transition hover:scale-110 focus-visible:ring-2 focus-visible:ring-(--theme-accent) focus-visible:ring-offset-2 aria-expanded:ring-2 aria-expanded:ring-slate-900 aria-expanded:ring-offset-2"
+        trigger={
+          <span
+            className="block size-full rounded-full ring-1 ring-black/10 ring-inset"
+            style={{ backgroundColor: color }}
+            aria-hidden
+          />
+        }
+      />
+      <input
+        ref={inputRef}
+        className="h-9 min-w-0 flex-1 rounded-md bg-white px-2 text-sm font-medium text-(--theme-text-900) ring-2 ring-(--theme-accent) outline-none placeholder:font-normal placeholder:text-(--theme-text-500)"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
             e.preventDefault()
-            onSubmit()
-          }}
-          autoFocus
-          data-autofocus
-          maxLength={60}
-          placeholder="Nova categoria"
-          aria-label="Nome da nova categoria"
-        />
-        {/* Botão principal redondo só com o + */}
-        <TooltipButton
-          onClick={onSubmit}
-          disabled={!value.trim()}
-          content="Adicionar categoria (Enter)"
-          side="bottom"
-          aria-label="Adicionar categoria"
-          className="btn btn-primary size-8 min-h-8 shrink-0 px-0"
-        >
-          <Plus size={16} />
-        </TooltipButton>
-      </div>
+            submit(true)
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            onCancel()
+          }
+        }}
+        maxLength={60}
+        placeholder="Nome da categoria"
+        aria-label="Nome da nova categoria"
+        aria-invalid={duplicate}
+        aria-describedby={duplicate ? 'new-category-error' : undefined}
+      />
+      {duplicate && (
+        <span id="new-category-error" role="alert" className="shrink-0 text-xs text-red-600">
+          Já existe
+        </span>
+      )}
+      <TooltipButton
+        onClick={onCancel}
+        content="Cancelar (Esc)"
+        side="top"
+        className="btn-icon shrink-0 text-(--theme-text-400)"
+        aria-label="Cancelar a nova categoria"
+      >
+        <X size={16} />
+      </TooltipButton>
     </div>
   )
 }

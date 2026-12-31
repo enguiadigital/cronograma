@@ -64,7 +64,7 @@ rota (`src/hooks/use-app-route.ts`); as rotas só dão a URL e os parâmetros.
 | `/schedules/:id` | Grade do cronograma; `?scenario=<id>` abre um cenário que não é o principal (trocar de cenário não cria entrada no histórico; links antigos com `?version=` continuam abrindo) |
 | `/s/:shareId` | Cronograma compartilhado por link: os agendamentos (a agenda), só para ver e sem login (fora do app) |
 | `/s/:shareId/schedule` | A grade do cronograma compartilhado (cenário principal), só para ver |
-| `/settings` | A página Configurações, na seção Conta; `?section=categories`, na seção Categorias (trocar de seção não cria entrada no histórico; valor desconhecido abre Conta) |
+| `/settings` | A página Configurações (só as categorias) |
 | `?new=schedule` | Em qualquer tela: o modal "Novo profissional" (na tela toda), por cima dela. Abrir cria uma entrada no histórico (o "voltar" fecha); fechar volta para onde estava (aberto por um link, só tira o parâmetro); criar abre o cronograma do novo profissional |
 
 Endereço desconhecido (inclusive o antigo `/landing`) volta para `/`; cronograma que não existe (excluído) leva a outro
@@ -107,7 +107,7 @@ proporcional na grade),
 e não ficam sobrepostas no mesmo dia do mesmo cronograma (ver Conflitos acima; atividades que só se encostam, como
 08:00–09:00 e 09:00–10:00, são permitidas).
 
-**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda) e os ícones **Agenda**, **Profissionais** (abre sempre o cronograma do primeiro profissional; sem nenhum, a lista vazia) e, logo depois, no mesmo estilo, a engrenagem de **Configurações**, com a seção aberta marcada (fundo branco; Profissionais também na grade de um deles). Os profissionais se abrem
+**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda) e os ícones **Agenda**, **Profissionais** (abre sempre o cronograma do primeiro profissional; sem nenhum, a lista vazia) e, logo depois, no mesmo estilo, o ícone de etiquetas de **Configurações** (as categorias), com a seção aberta marcada (fundo branco; Profissionais também na grade de um deles). Os profissionais se abrem
 pelo ícone **Profissionais** (o primeiro) ou pela lista (no celular); aberto um deles, a tela do cronograma mostra, dentro do card da grade e à esquerda dela (separada por uma linha, sem rolar junto, na altura toda do card; as abas dos cenários ficam embaixo só da grade), uma coluna de
 bolinhas, uma por profissional, como acesso rápido para trocar (com as iniciais; o nome aparece no tooltip; a do aberto
 fica marcada; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
@@ -116,11 +116,11 @@ no hover, a bolinha do cronograma aberto mostra ⋯). Arrastar uma bolinha muda 
 sombra bem sutil, sem bordas), sem linhas separando a barra
 lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
 cronograma e, à direita, o botão **Mais detalhes** (ícone de informação; liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
-No topo da barra lateral fica o logo, que abre a **agenda**; no fim dela, a **engrenagem**, que abre a página **Configurações** (`/settings`; a engrenagem fica marcada): um card na altura toda com uma barra à esquerda com **Conta** (a primeira: a conta do Google, só com o botão **Sair da conta**, e embaixo o **Tema**, a cor do app, aplicada na hora) e **Categorias** (a lista das categorias; Salvar e Cancelar aparecem quando algo muda).
+No topo da barra lateral fica o logo, que abre a **agenda**; depois dos profissionais, o ícone de **etiquetas**, que abre a página **Configurações** (`/settings`; o ícone fica marcado): um card na altura toda só com as **Categorias** (salvas na hora). No fim da barra lateral fica a **conta**: a foto (ou a inicial; 32px, numa área de clique de 36px) abre um menu com o nome e o e-mail, **Tema** (submenu com as cores, ✓ no atual, aplicado na hora) e **Sair da conta** (sem login, **Entrar com o Google**).
 No celular, a página principal é a **agenda**, e uma barra de abas embaixo da tela (largura toda, ícone e nome) troca entre **Agenda**,
 **Profissionais** (a lista; tocar num profissional abre a página dele, sem a barra, com ‹ para voltar) e **Configurações** (a
-mesma página do desktop, com Conta (com o tema) e Categorias em abas no topo; em Categorias, Salvar e Cancelar aparecem quando
-algo muda). O logo fica à esquerda do título de cada aba.
+mesma página do desktop, só com as categorias, e a conta — o mesmo menu, com o tema e sair — à direita do título; as
+categorias são salvas na hora). O logo fica à esquerda do título de cada aba.
 
 - **Novo profissional:** a bolinha tracejada com + embaixo das bolinhas da tela do cronograma ou "Novo profissional" na lista dos profissionais (e no aviso da agenda e da grade sem nenhum) abre o modal
   **Novo profissional**, na tela toda e por cima da tela atual (`?new=schedule`), com o nome e a grade (dias e período, começando na padrão). **Adicionar profissional** cria e abre a página dele (um Ctrl+Z desfaz); Esc, × ou Cancelar fecham
@@ -129,7 +129,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   (início e fim, de 00:00 a 24:00, de 30 em 30 minutos: digitado, arredonda para a meia hora mais próxima) só daquele cronograma. Fica em rascunho até **Salvar** (um Ctrl+Z desfaz).
   Se alguma atividade dele ficar fora dos novos dias ou do novo período, o app avisa quantas são e as exclui ao salvar.
   Ao colar atividades em outro cronograma, vale a grade do cronograma de destino.
-- **Tema** (engrenagem no fim da barra lateral → Configurações → Conta, embaixo da conta; no celular, a aba Configurações): os temas são "Padrão" (fundo cinza claro, `neutral-100`, e destaques escuros) e as
+- **Tema** (menu da conta, no fim da barra lateral → Tema; no celular, o da aba Configurações, à direita do título): os temas são "Padrão" (fundo cinza claro, `neutral-100`, e destaques escuros) e as
   famílias de cor do Tailwind, cada uma com a bolinha no tom 700 e ✓ na atual. A escolha vale na hora para o app todo (todos os
   cronogramas) e é lembrada (preferência `cronograma:theme`, fora dos dados e do desfazer). A página toda segue o tema, na escala do Tailwind: ícone e destaques no tom 700, fundo no 50,
   bordas no 200 (linhas suaves no 100 e as das horas cheias no 300) e textos no 950 com opacidade (títulos 100%, rótulos 80%,
@@ -234,17 +234,20 @@ algo muda). O logo fica à esquerda do título de cada aba.
 - **Escolher a categoria de uma atividade:** no popover, o campo "Categoria" é uma lista suspensa com busca (sem diferenciar
   maiúsculas nem acentos; ✓ na atual). Se nada for encontrado, "Criar categoria …" (ou Enter) cria na hora uma categoria com o
   texto buscado (com a próxima cor livre da paleta) e já a escolhe.
-- **Gerenciar categorias** (Reunião, Intervalo/Almoço…): na página **Configurações**, seção **Categorias** (pela engrenagem; no celular, na aba **Configurações**)
-  ou pelo botão de etiquetas no cabeçalho do popover da atividade (ao lado da lixeira; o popover fecha e, ao salvar ou
-  cancelar, o app volta para a tela de antes). A seção mostra **Salvar** e **Cancelar** quando algo muda (Cancelar
-  descarta; trocar para a seção Conta não perde o que foi editado; salvar é um passo de desfazer). Crie (campo “Nova categoria” no topo, com a bolinha da cor — abre a paleta e já vem com a próxima
-  cor livre — e o botão **+**, ou Enter), renomeie, troque a cor (clique na bolinha de cor para abrir a paleta com os tons 300
-  do Tailwind), ligue ou desligue **aceita agendamentos** (o botão de calendário ao lado da lixeira), exclua ou reordene as categorias (clique e arraste a bolinha da cor — só o clique abre a paleta —, ou foque a
-  bolinha e use ↑/↓). A ordem é a usada na
-  escolha da categoria e na legenda. Não há Cancelar nem Salvar: as mudanças são salvas ao sair da tela
-  (‹ — a tela não tem o × —, Esc ou fechando o popover), num passo de desfazer. Uma categoria que já existia deixada sem nome mantém o nome
-  anterior; a última categoria criada ali já fica escolhida na atividade. Excluir uma categoria em uso exclui também as
-  atividades dela, depois de uma confirmação.
+- **Gerenciar categorias** (Reunião, Intervalo/Almoço…): na página **Configurações** (pelo ícone de etiquetas da barra
+  lateral; no celular, na aba **Configurações**; na agenda sem categorias, por **Criar categorias**). Tudo é salvo na
+  hora, sem Salvar nem Cancelar (cada mudança é um passo de desfazer: Ctrl+Z). Crie pelo botão **Nova categoria** (embaixo
+  da lista): abre uma linha nova no fim da lista, no mesmo alinhamento das outras, com a bolinha já na próxima cor
+  livre (clique abre a paleta) e o nome em foco. Enter cria e abre outra linha nova logo abaixo (para criar várias
+  seguidas); sair da linha com um nome também cria; Esc ou o × desistem; um nome que já existe não entra (aviso "Já
+  existe"). A categoria só entra na lista com um nome. Sem nenhuma categoria, sugestões (Atendimento, Aula extra,
+  Reposição, Reunião, Intervalo) criam com um toque. Cada linha tem a **alça** (⋮⋮, aparece no hover;
+  arraste para reordenar ou, com ela em foco, ↑/↓; a ordem só é salva ao soltar), a **bolinha da cor** (abre a paleta
+  com os tons 300 do Tailwind), o **nome** (parece texto e vira campo no hover/clique; salva com Enter ou ao sair, Esc
+  desiste, em branco volta ao de antes), o interruptor de **agendamentos** (aceita
+  agendamentos ou não; o nome aparece no tooltip) e a **lixeira**. A ordem é a usada na escolha da categoria e na legenda. Excluir uma categoria
+  sem atividades é imediato (com o aviso "Ctrl+Z desfaz"); em uso, exclui também as atividades dela, depois de uma
+  confirmação.
 - **Duplicar** (menu do cronograma): cria um cronograma novo chamado "Nome (cópia)" com todas as atividades
   da atual e abre a cópia. Cópias repetidas viram "(cópia 2)", "(cópia 3)"…
 - **Copiar um dia para outro:** clique no cabeçalho do dia, Ctrl+C, clique no(s) dia(s) de destino (Ctrl+clique para vários) e Ctrl+V.
@@ -340,7 +343,8 @@ src/
 │   ├── anchored-popover.tsx    # popover ancorado a um elemento (Popover do Base UI, animado ao abrir/fechar; painel embaixo no celular)
 │   ├── schedule-edit-dialog.tsx  # modal "Editar" de um cronograma: nome e grade (menu do cronograma → Editar)
 │   ├── categories-editor.tsx   # lista de categorias do modal: editar, cor, reordenar (Motion), excluir; campo "Nova categoria"
-│   ├── settings-panels.tsx     # seções das Configurações: Conta (e o tema) e Categorias
+│   ├── account-menu.tsx        # menu da conta (fim da barra lateral): nome e e-mail, Tema e Sair da conta
+│   ├── settings-panels.tsx     # a seção Categorias das Configurações (salva a cada mudança)
 │   ├── details-panel.tsx       # "Mais detalhes": o botão do header e o painel ao lado da grade / drawer (app e link compartilhado)
 │   ├── empty-state.tsx         # tela vazia padrão (ilustração ou ícone, título, texto e ação): profissionais, agenda, link
 │   ├── share-dialog.tsx        # modal "Compartilhar" (menu do cronograma): criar link, copiar, parar
@@ -352,7 +356,6 @@ src/
 │   ├── appointment-popover.tsx  # popover de agendar (num horário ou avulso; drawer no celular): título, descrição, local…
 │   ├── appointment-fields.tsx  # campos com ícone e opções presencial/online do formulário de agendamento
 │   ├── mobile-tab-bar.tsx      # celular: barra de abas para trocar entre Agenda, Cronogramas e Configurações
-│   ├── settings-sections.tsx   # seções das configurações (Conta, Categorias), do modal e da página
 │   ├── logo.tsx                # logo do app (blocos nas cores do tema) com a animação de hover e clique
 │   ├── tooltip.tsx             # botão com tooltip (Base UI)
 │   ├── color-palette-picker.tsx  # paleta de cores (popover da cor da categoria)
@@ -401,7 +404,7 @@ escolhe qual usar é `useDataRepository` (`src/hooks/use-data-repository.ts`); p
 Com o Firebase configurado, **o app só abre com login**: sem ele, qualquer tela do app vai para a landing com o modal **Entrar** aberto
 (`/?login=true`), que, ao entrar, abre a tela pedida. A landing (`/`) continua aberta, com **Entrar** no header (abre o modal; "Criar
 cronograma" também abre antes o modal Entrar e, ao entrar, o "Novo profissional"). Com login, os dados ficam no
-**Firestore**, na conta, e abrem em qualquer dispositivo; em Configurações › **Conta** aparecem a conta e **Sair**.
+**Firestore**, na conta, e abrem em qualquer dispositivo; no menu da conta (no fim da barra lateral; no celular, nas Configurações) aparecem a conta e **Sair da conta**.
 Sem o Firebase configurado (ex.: desenvolvimento sem `.env.local`), o app abre sem login e usa o localStorage deste
 navegador. O SDK do Firebase é carregado sob demanda: sem configuração, ele nem é baixado.
 

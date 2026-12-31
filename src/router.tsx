@@ -12,7 +12,7 @@ import { Root } from './root'
  * - `/schedules`: a lista de cronogramas (celular; no desktop, vai para o cronograma aberto).
  * - `/schedules/new`: link antigo do "Novo profissional"; vai para `/schedules?new=schedule`.
  * - `/schedules/$scheduleId`: a grade do cronograma; `?scenario=` abre um cenário que não é o principal.
- * - `/settings`: a página Configurações (Conta); `?section=categories`, a seção Categorias.
+ * - `/settings`: a página Configurações (as categorias).
  * - `?new=schedule` (em qualquer tela): o modal "Novo profissional", na tela toda, por cima dela.
  * - `/s/$shareId`: os agendamentos (a agenda) de um cronograma compartilhado por link, só para ver e sem login (a
  *   página dele, fora do app); `/s/$shareId/schedule`: a grade dele.
@@ -46,13 +46,7 @@ const scheduleRoute = createRoute({
   },
 })
 const schedulesIndexRoute = createRoute({ getParentRoute: () => schedulesRoute, path: '/' })
-const settingsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'settings',
-  // `?section=categories`: a seção Categorias (sem ele, Conta, a primeira).
-  validateSearch: (search: Record<string, unknown>): { section?: 'categories' } =>
-    search.section === 'categories' ? { section: 'categories' } : {},
-})
+const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'settings' })
 const shareRoute = createRoute({ getParentRoute: () => rootRoute, path: 's/$shareId' })
 const shareIndexRoute = createRoute({ getParentRoute: () => shareRoute, path: '/' })
 const shareScheduleRoute = createRoute({ getParentRoute: () => shareRoute, path: 'schedule' })

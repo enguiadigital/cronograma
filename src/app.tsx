@@ -32,7 +32,7 @@ import { Landing } from './pages/landing'
 import { NewSchedulePage } from './pages/new-schedule-page'
 import { SMALL_SCREEN } from './components/drawer-styles'
 import { ScheduleEditDialog } from './components/schedule-edit-dialog'
-import type { SettingsSection } from './components/settings-sections'
+import { AccountMenu } from './components/account-menu'
 import { AppointmentPopover } from './components/appointment-popover'
 import type { AppointmentValues } from './hooks/use-appointment-form'
 import { AgendaPage } from './pages/agenda-page'
@@ -117,7 +117,6 @@ export default function App() {
     route,
     scheduleId: routeScheduleId,
     scenarioId: routeScenarioId,
-    settingsSection,
     newSchedule: newScheduleParam,
     loginOpen,
     loginRedirect,
@@ -272,24 +271,14 @@ export default function App() {
     saveTheme(theme)
   }, [theme])
   /**
-   * Página "Configurações" (`/settings`, a seção em `?section=`): abre pela engrenagem (Conta) e, nas Categorias, pelo
-   * "Gerenciar categorias" dos popovers da atividade e da agenda. Trocar de seção não cria entrada no histórico.
-   * Aberta por um "Gerenciar categorias", salvar ou cancelar as categorias volta para a tela de antes.
+   * Página "Configurações" (`/settings`, só as categorias, salvas na hora): abre pelo ícone das categorias da barra
+   * lateral e pelo "Criar categorias" da agenda sem nenhuma.
    */
-  const settingsReturn = useRef(false)
-  const settingsSearch = (section: SettingsSection) => (section === 'categories' ? { section } : {})
-  const openSettings = (section: SettingsSection, returnAfter = false) => {
+  const openSettings = () => {
     // Os popovers da grade fecham (a grade sai da tela).
     setEditor(null)
     setBulkEdit(null)
-    settingsReturn.current = returnAfter
-    void navigate({ to: '/settings', search: settingsSearch(section) })
-  }
-  const changeSettingsSection = (section: SettingsSection) =>
-    void navigate({ to: '/settings', search: settingsSearch(section), replace: true })
-  const categoriesDone = () => {
-    if (settingsReturn.current && canGoBack) router.history.back()
-    settingsReturn.current = false
+    void navigate({ to: '/settings' })
   }
   /** Celular: o logo (só a marca, como no desktop) no topo da lista, da agenda e das configurações. */
   const mobileLogo = <Logo className="size-9 shrink-0" />
@@ -744,10 +733,10 @@ export default function App() {
   }
 
   /** Categorias salvas na página "Configurações" (seção Categorias): um passo de desfazer. */
+  /** Configurações: cada mudança nas categorias já vale (um passo de desfazer), sem aviso; excluir avisa. */
   const saveCategories = (categories: Category[]) => {
-    // (atividades de categorias excluídas saem junto; o popover avisou antes de excluir uma categoria em uso)
+    // (atividades de categorias excluídas saem junto; a lista avisou antes de excluir uma categoria em uso)
     apply((d) => ops.replaceCategories(d, categories))
-    notify('Categorias salvas.')
   }
 
   /** Agenda (primeira vez): guarda quais categorias aceitam agendamentos; as outras não. */
@@ -1112,7 +1101,6 @@ export default function App() {
             editor.mode === 'edit' ? `[data-activity-id="${editor.activityId}"]` : '[data-activity-draft]',
           )
         }
-        onManageCategories={() => openSettings('categories', true)}
         onCreateCategory={createCategory}
         selectCategoryId={categoryToSelect}
         pickedRange={editor.mode === 'create' ? editor.picked : undefined}
@@ -1455,18 +1443,19 @@ export default function App() {
   ])
 
   /** "Configurações" (`/settings`): no celular, uma das abas; no desktop, ao lado da barra lateral. */
+  /** A conta (tema e sair): no fim da barra lateral (à direita) ou, no celular, no header das Configurações (abaixo). */
+  const accountMenu = (placement: 'right' | 'below') => (
+    <AccountMenu theme={theme} onThemeChange={setTheme} onError={(m) => notify(m, 'error')} placement={placement} />
+  )
   const settingsPage = (
     <SettingsPage
-      section={settingsSection}
-      onSectionChange={changeSettingsSection}
-      theme={theme}
-      onThemeChange={setTheme}
       categories={data.categories}
       activities={data.activities}
-      onSaveCategories={saveCategories}
-      onCategoriesDone={categoriesDone}
+      onChangeCategories={saveCategories}
+      onCategoryRemoved={(c) => notify(`Categoria “${c.name}” excluída. Ctrl+Z desfaz.`)}
       mobile={mobile}
       headerStart={mobile ? mobileLogo : undefined}
+      headerEnd={mobile ? accountMenu('below') : undefined}
     />
   )
   /** "Profissionais" (`/schedules`): a lista; no celular, uma das abas; no desktop, ao lado da barra lateral. */
@@ -1534,7 +1523,8 @@ export default function App() {
                   onOpenSchedules={() =>
                     data.schedules[0] ? openSchedule(data.schedules[0].id) : void navigate({ to: '/schedules' })
                   }
-                  onOpenSettings={() => openSettings('account')}
+                  onOpenSettings={openSettings}
+                  account={accountMenu('right')}
                 />
               )}
               {/*
@@ -1555,7 +1545,7 @@ export default function App() {
                     onNewAppointment={toggleNewAppointment}
                     newAppointmentOpen={!!slotDialog && !slotDialog.slot}
                     onSaveBookable={saveBookable}
-                    onManageCategories={() => openSettings('categories', true)}
+                    onManageCategories={openSettings}
                     onOpenSlot={(slot) =>
                       // Clicar de novo no horário aberto fecha o popover.
                       setSlotDialog((open) =>
@@ -1714,7 +1704,6 @@ export default function App() {
               onSave={() => {}}
               onClose={() => {}}
               getAnchor={() => document.querySelector(closingPopover.selector)}
-              onManageCategories={() => {}}
               onCreateCategory={() => {}}
             />
           )}
@@ -1730,7 +1719,6 @@ export default function App() {
           onSave={saveBulkEdit}
           onClose={() => setBulkEdit(null)}
           getAnchor={() => document.querySelector(`[data-activity-id="${bulkPresence.shown!.anchorId}"]`)}
-          onManageCategories={() => openSettings('categories', true)}
           onCreateCategory={createCategory}
           selectCategoryId={categoryToSelect}
         />

@@ -1,4 +1,4 @@
-import { Clock, ClockCheck, Tag, Tags, TextAlignStart, Trash2 } from 'lucide-react'
+import { Clock, ClockCheck, Tag, TextAlignStart, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { cn, fitTextarea } from '../lib/misc'
 import { DAYS, DAY_SHORT, STEP, formatDuration } from '../lib/time'
@@ -38,8 +38,6 @@ type Props = {
   getAnchor: () => Element | null
   /** Avisa mudanças de dia/horário (para os blocos provisórios acompanharem); `days` = todos os dias. */
   onRangeChange?: (range: TimeRange, days: DayIndex[]) => void
-  /** Abre o modal "Gerenciar categorias" (o popover continua aberto embaixo dele). */
-  onManageCategories: () => void
   /**
    * Cria na hora uma categoria (que depois chega em `selectCategoryId`). Sem cor (criada pela lista suspensa), fica com a
    * próxima cor livre da paleta.
@@ -67,7 +65,6 @@ export function ActivityPopover({
   onClose,
   getAnchor,
   onRangeChange,
-  onManageCategories,
   onCreateCategory,
   selectCategoryId,
   open = true,
@@ -194,8 +191,7 @@ export function ActivityPopover({
       }}
       className="space-y-5"
     >
-      {/* Categoria: lista suspensa com busca (digitar um nome que não existe oferece criar). Gerenciar as categorias:
-          botão no cabeçalho, ao lado da lixeira. */}
+      {/* Categoria: lista suspensa com busca (digitar um nome que não existe oferece criar). */}
       <Select
         id="activity-category"
         label="Categoria"
@@ -318,15 +314,6 @@ export function ActivityPopover({
       getAnchor={getAnchor}
       actions={
         <>
-          <TooltipButton
-            onClick={onManageCategories}
-            content="Gerenciar categorias"
-            side="bottom"
-            className="btn-icon"
-            aria-label="Gerenciar categorias"
-          >
-            <Tags size={16} />
-          </TooltipButton>
           {onDelete && (
             <TooltipButton
               onClick={onDelete}

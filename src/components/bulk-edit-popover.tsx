@@ -1,10 +1,9 @@
-import { Tag, Tags, TextAlignStart } from 'lucide-react'
+import { Tag, TextAlignStart } from 'lucide-react'
 import { useLayoutEffect, useState } from 'react'
 import { fitTextarea } from '../lib/misc'
 import type { Activity, Category } from '../types'
 import { AnchoredPopover } from './anchored-popover'
 import { Select } from './select'
-import { TooltipButton } from './tooltip'
 
 /** O que muda em todas as selecionadas (campo ausente = cada uma mantém o seu). */
 export type BulkEditChanges = { categoryId?: string; description?: string }
@@ -20,8 +19,6 @@ type Props = {
   onClose: () => void
   /** Elemento da grade ao qual o popover se ancora (a atividade clicada com o botão direito). */
   getAnchor: () => Element | null
-  /** Abre o modal "Gerenciar categorias" (o popover continua aberto embaixo dele). */
-  onManageCategories: () => void
   /** Cria na hora uma categoria (que depois chega em `selectCategoryId`). */
   onCreateCategory: (name: string) => void
   /** Categoria recém-criada a ser escolhida automaticamente. */
@@ -46,7 +43,6 @@ export function BulkEditPopover({
   onSave,
   onClose,
   getAnchor,
-  onManageCategories,
   onCreateCategory,
   selectCategoryId,
 }: Props) {
@@ -90,17 +86,6 @@ export function BulkEditPopover({
       label={`Editar ${count} atividades`}
       onClose={onClose}
       getAnchor={getAnchor}
-      actions={
-        <TooltipButton
-          onClick={onManageCategories}
-          content="Gerenciar categorias"
-          side="bottom"
-          className="btn-icon"
-          aria-label="Gerenciar categorias"
-        >
-          <Tags size={16} />
-        </TooltipButton>
-      }
       footer={
         <div className="flex w-full flex-wrap items-center gap-2">
           <p className="min-w-0 flex-1 text-sm text-(--theme-text-500)">Dia e horário não mudam.</p>
