@@ -39,6 +39,7 @@ import type { AppointmentValues } from './hooks/use-appointment-form'
 import { AgendaPage } from './pages/agenda-page'
 import { SchedulePage } from './pages/schedule-page'
 import { ScheduleSidebar } from './components/schedule-sidebar'
+import { ScheduleSwitcher } from './components/schedule-switcher'
 import { LoadingScreen } from './components/loading-screen'
 import { Logo } from './components/logo'
 import { loadSelectedScheduleId, loadTheme, saveSelectedScheduleId, saveTheme } from './data/schedule-repository'
@@ -1499,7 +1500,6 @@ export default function App() {
   const schedulesPage = (
     <SchedulesPage
       schedules={data.schedules}
-      activities={ops.mainActivities(data)}
       selectedId={scheduleId}
       onOpen={openSchedule}
       onCreate={openNewSchedule}
@@ -1555,15 +1555,6 @@ export default function App() {
               {/* No celular a barra lateral dá lugar às abas embaixo. */}
               {!mobile && (
                 <ScheduleSidebar
-                  schedules={data.schedules}
-                  // Na agenda e na lista nenhuma bolinha fica marcada; clicar numa abre a grade dela.
-                  selectedId={gridShown ? scheduleId : null}
-                  onSelect={(id) => {
-                    openSchedule(id)
-                  }}
-                  scheduleActions={scheduleActions}
-                  menuFinalFocus={scheduleMenuFinalFocus}
-                  onReorder={reorderSchedules}
                   section={agendaShown ? 'agenda' : screen === 'settings' ? 'settings' : 'schedules'}
                   onOpenAgenda={openAgenda}
                   onOpenSchedules={() => void navigate({ to: '/schedules' })}
@@ -1616,6 +1607,21 @@ export default function App() {
                     mobile={mobile}
                     onBack={backToSchedules}
                     onCreateSchedule={openNewSchedule}
+                    // No computador: as bolinhas dos profissionais à esquerda, para trocar de cronograma.
+                    switcher={
+                      !mobile &&
+                      schedule && (
+                        <ScheduleSwitcher
+                          schedules={data.schedules}
+                          selectedId={scheduleId}
+                          onSelect={openSchedule}
+                          scheduleActions={scheduleActions}
+                          menuFinalFocus={scheduleMenuFinalFocus}
+                          onReorder={reorderSchedules}
+                          onCreate={openNewSchedule}
+                        />
+                      )
+                    }
                     scenarioActions={{
                       onOpen: openScenario,
                       onCreate: createScenario,

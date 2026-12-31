@@ -5,8 +5,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn, initials } from '../lib/misc'
 import { ShareBadge } from '../components/share-badge'
-import { formatDuration } from '../lib/time'
-import type { Activity, Schedule } from '../types'
+import type { Schedule } from '../types'
 import { ActionMenu } from '../components/action-menu'
 import type { MenuEntry } from '../components/action-menu'
 import { TooltipButton } from '../components/tooltip'
@@ -14,8 +13,6 @@ import { PageHeader } from '../components/page-header'
 
 type Props = {
   schedules: Schedule[]
-  /** Atividades do cenário principal de cada cronograma (para mostrar quantas e quantas horas cada um tem). */
-  activities: Activity[]
   /** Cronograma aberto por último (destacado na lista). */
   selectedId: string | null
   /** Abre a página do cronograma. */
@@ -36,7 +33,6 @@ type Props = {
  */
 export function SchedulesPage({
   schedules,
-  activities,
   selectedId,
   onOpen,
   onCreate,
@@ -55,13 +51,6 @@ export function SchedulesPage({
   const finishOrganizing = () => {
     if (order && order.some((a, i) => a.id !== schedules[i]?.id)) onReorder(order.map((a) => a.id))
     setOrder(null)
-  }
-
-  const stats = (id: string) => {
-    const own = activities.filter((a) => a.scheduleId === id)
-    const minutes = own.reduce((sum, a) => sum + a.endMinutes - a.startMinutes, 0)
-    if (own.length === 0) return 'Nenhuma atividade'
-    return `${own.length} ${own.length === 1 ? 'atividade' : 'atividades'} · ${formatDuration(minutes)}`
   }
 
   return (
@@ -116,7 +105,7 @@ export function SchedulesPage({
                     <span
                       aria-hidden
                       className={cn(
-                        'relative grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)',
+                        'relative grid size-8 shrink-0 place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)',
                         schedule.id === selectedId && 'ring-2 ring-(--theme-accent)',
                       )}
                     >
@@ -124,11 +113,8 @@ export function SchedulesPage({
                       {/* Compartilhado por link: a bolinha pequena com o ícone de link. */}
                       {schedule.shareId && <ShareBadge ringClass="ring-white" />}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-(--theme-text-900)">
-                        {schedule.name}
-                      </span>
-                      <span className="block truncate text-xs text-(--theme-text-500)">{stats(schedule.id)}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-(--theme-text-900)">
+                      {schedule.name}
                     </span>
                   </button>
                   <ActionMenu
@@ -157,7 +143,7 @@ export function SchedulesPage({
                   onClick={onCreate}
                   className="flex w-full cursor-pointer items-center gap-3 p-3 text-left text-sm font-medium text-(--theme-accent) outline-none hover:bg-slate-50 active:bg-slate-50 focus-visible:bg-slate-50"
                 >
-                  <span className="grid size-9 place-items-center rounded-full border border-dashed border-current">
+                  <span className="grid size-8 place-items-center rounded-full border border-dashed border-current">
                     <Plus size={16} />
                   </span>
                   Novo profissional
@@ -189,7 +175,7 @@ function OrganizeRow({ schedule }: { schedule: Schedule }) {
     >
       <span
         aria-hidden
-        className="relative grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)"
+        className="relative grid size-8 shrink-0 place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong)"
       >
         {initials(schedule.name)}
         {schedule.shareId && <ShareBadge ringClass="ring-white" />}

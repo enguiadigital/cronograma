@@ -108,9 +108,12 @@ proporcional na grade),
 e não ficam sobrepostas no mesmo dia do mesmo cronograma (ver Conflitos acima; atividades que só se encostam, como
 08:00–09:00 e 09:00–10:00, são permitidas).
 
-**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda) e os ícones **Agenda**, **Profissionais** (abre a lista dos profissionais, a mesma do celular) e **+** (um menu com **Novo agendamento** — abre, por cima da tela em que estiver, o modal do agendamento avulso (`?new=appointment`) — e **Novo profissional** — o modal; fica marcado enquanto um deles está aberto), no mesmo estilo da engrenagem de **Configurações**, que fica no fim da barra, com a seção aberta marcada (fundo branco; Profissionais também na grade de um deles), um divisor e uma bolinha por profissional (com as iniciais; o nome aparece no tooltip; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
+**Layout:** à esquerda, uma barra lateral só com ícones: o logo (abre a agenda) e os ícones **Agenda**, **Profissionais** (abre a lista dos profissionais, a mesma do celular) e **+** (um menu com **Novo agendamento** — abre, por cima da tela em que estiver, o modal do agendamento avulso (`?new=appointment`) — e **Novo profissional** — o modal; fica marcado enquanto um deles está aberto), no mesmo estilo da engrenagem de **Configurações**, que vem logo depois do +, com a seção aberta marcada (fundo branco; Profissionais também na grade de um deles). Os profissionais se abrem
+pela lista (**Profissionais**); aberto um deles, a tela do cronograma mostra, dentro do card da grade e à esquerda dela (separada por uma linha, sem rolar junto, na altura toda do card; as abas dos cenários ficam embaixo só da grade), uma coluna de
+bolinhas, uma por profissional, como acesso rápido para trocar (com as iniciais; o nome aparece no tooltip; a do aberto
+fica marcada; clique para trocar; clique de novo na do cronograma aberto, ou clique com o botão
 direito em qualquer uma, para abrir o menu de ações dele: Editar, Duplicar, Imprimir e Excluir;
-no hover, a bolinha do cronograma aberto mostra ⋯). Arrastar uma bolinha muda a ordem. A grade fica num card ao lado da barra lateral, com 12px de espaço na direita e embaixo (cantos arredondados,
+no hover, a bolinha do cronograma aberto mostra ⋯). Arrastar uma bolinha muda a ordem. A grade fica num card, com 12px de espaço na direita e embaixo (cantos arredondados,
 sombra bem sutil, sem bordas), sem linhas separando a barra
 lateral. O painel de horas fica num card igual, ao lado da grade (no celular, abaixo dela). Acima da grade ficam o nome do
 cronograma e, à direita, o botão **Mais detalhes** (ícone de informação; liga/desliga o painel; fica ativo, com fundo branco e o ícone na cor do tema, enquanto ele está aberto).
@@ -167,7 +170,7 @@ algo muda). O logo fica à esquerda do título de cada aba.
   tocar em **Aplicar** (embaixo, as datas marcadas e **Cancelar**).
   No painel dos filtros, também a **situação**: **Todos**, **Livres** e **Agendados** (livres ou agendados contam no ponto do botão).
   Em cada dia, os horários ficam em ordem de início e, no mesmo horário, na ordem dos cronogramas. O dia de hoje aparece com a etiqueta "Hoje"; dias
-  sem horário não aparecem. Clicar numa bolinha da barra lateral volta para a grade daquele cronograma. As opções da agenda — período, datas escolhidas, situação, cronogramas,
+  sem horário não aparecem. Para voltar à grade de um cronograma, abra-o pela lista de **Profissionais**. As opções da agenda — período, datas escolhidas, situação, cronogramas,
   categorias, visualização e o painel dos filtros — também (`cronograma:agenda`), e voltam como estavam ("Hoje" e "Esta semana" acompanham o dia).
 - **Categorias que aceitam agendamentos:** só as atividades das categorias que aceitam aparecem como horários livres
   (e só elas entram no filtro de Categoria). Enquanto nenhuma categoria tem essa escolha guardada, a agenda mostra só a
@@ -342,7 +345,8 @@ src/
 │   ├── share-dialog.tsx        # modal "Compartilhar" (menu do cronograma): criar link, copiar, parar
 │   ├── view-popover.tsx        # popovers só para ver (link compartilhado): a atividade e o horário/agendamento
 │   ├── grid-settings-editor.tsx  # campos da grade: dias da semana e período
-│   ├── schedule-sidebar.tsx    # barra lateral de ícones: agenda, bolinhas dos cronogramas e + novo
+│   ├── schedule-sidebar.tsx    # barra lateral de ícones: agenda, profissionais, + (criar) e configurações
+│   ├── schedule-switcher.tsx   # bolinhas dos profissionais à esquerda da grade (trocar, menu de ações, reordenar)
 │   ├── page-header.tsx         # header das páginas (agenda; no celular, também Cronogramas e Configurações): título no meio, logo à esquerda, ação à direita
 │   ├── appointment-popover.tsx  # popover de agendar (num horário ou avulso; drawer no celular): título, descrição, local…
 │   ├── appointment-fields.tsx  # campos com ícone e opções presencial/online do formulário de agendamento
@@ -415,7 +419,7 @@ navegador. O SDK do Firebase é carregado sob demanda: sem configuração, ele n
 
 ### Compartilhar por link
 
-No menu do cronograma (bolinha da barra lateral; no celular, o ⋯ da lista), **Compartilhar** abre um modal: **Criar
+No menu do cronograma (bolinha à esquerda da grade; no celular, o ⋯ da lista), **Compartilhar** abre um modal: **Criar
 link** publica uma cópia só de leitura do cronograma e mostra o link (`/s/{id}`), com **Copiar link** e **Parar de
 compartilhar**. Qualquer pessoa com o link vê, sem login, a mesma agenda e a mesma grade do app, ocupando a tela toda:
 o link abre os agendamentos do cronograma (a agenda, com os horários livres, os filtros de período e categoria e as

@@ -1,4 +1,5 @@
 import { ChevronLeft, Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { DetailsPanel, DetailsToggle } from '../components/details-panel'
 import { Legend } from '../components/legend'
 import { ScenarioTabs } from '../components/scenario-tabs'
@@ -26,11 +27,14 @@ type Props = {
   scenarioActions: Omit<ScenarioTabsProps, 'scenarios' | 'mainScenarioId' | 'activeId'>
   /** A grade (o cronograma, o cenário, os cantos e o painel ao lado vêm desta página). */
   gridProps: Omit<ScheduleGridProps, 'scheduleId' | 'scenarioId' | 'footer' | 'roundedBottom' | 'sidePanelOpen'>
+  /** Dentro do card da grade, à esquerda (no computador): as bolinhas dos profissionais, para trocar de cronograma. */
+  switcher?: ReactNode
 }
 
 /**
- * Tela do cronograma: no topo, o nome (no celular, o voltar) e o botão "Mais detalhes"; embaixo, a grade com as abas
- * dos cenários no rodapé e, ao lado, o painel "Mais detalhes" (em telas menores, um drawer). O estado da grade
+ * Tela do cronograma: no topo, o nome (no celular, o voltar) e o botão "Mais detalhes"; embaixo, o card da grade (no
+ * computador, com as bolinhas dos profissionais à esquerda, dentro dele), as abas dos cenários no rodapé e, ao lado, o
+ * painel "Mais detalhes" (em telas menores, um drawer). O estado da grade
  * (seleção, popovers, arrastes) fica no App, que também cuida dos atalhos e dos menus.
  */
 export function SchedulePage({
@@ -43,6 +47,7 @@ export function SchedulePage({
   onCreateSchedule,
   scenarioActions,
   gridProps,
+  switcher,
 }: Props) {
   const details = useDetailsPanel({ remember: true })
 
@@ -107,6 +112,7 @@ export function SchedulePage({
           scenarioId={scenario.id}
           roundedBottom={!mobile}
           sidePanelOpen={details.sideOpen}
+          leading={switcher}
           footer={
             <ScenarioTabs
               {...scenarioActions}
