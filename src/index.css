@@ -161,6 +161,25 @@
     --theme-accent: var(--theme-icon);
   }
   /*
+   * Landing page: sempre nas cores padrão (fundo cinza claro e destaques escuros), qualquer que seja o tema escolhido no
+   * app. Repete as variáveis aqui porque as do :root já chegam resolvidas com o tema (os textos dependem de `--theme-ink`).
+   */
+  .landing-theme {
+    --theme-bg: var(--color-neutral-100);
+    --theme-border: var(--color-slate-200);
+    --theme-border-soft: var(--color-slate-100);
+    --theme-border-strong: var(--color-slate-300);
+    --theme-icon: var(--color-slate-900);
+    --theme-accent: var(--color-slate-900);
+    --theme-ink: var(--color-slate-950);
+    --theme-text-900: var(--theme-ink);
+    --theme-text-800: color-mix(in oklab, var(--theme-ink) 90%, transparent);
+    --theme-text-700: color-mix(in oklab, var(--theme-ink) 80%, transparent);
+    --theme-text-600: color-mix(in oklab, var(--theme-ink) 70%, transparent);
+    --theme-text-500: color-mix(in oklab, var(--theme-ink) 60%, transparent);
+    --theme-text-400: color-mix(in oklab, var(--theme-ink) 45%, transparent);
+  }
+  /*
    * Temas dos cronogramas: o App põe `data-theme` no <html> com a família de cor do Tailwind do cronograma aberto. Ícone e
    * destaque no tom 700, fundo da página no 50, bordas no 200 (suaves no 100, fortes no 300) e textos no 950.
    * A grade, os menus, os popovers e os modais continuam brancos (`.theme-neutral`).

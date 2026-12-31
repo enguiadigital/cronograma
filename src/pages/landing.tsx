@@ -1,22 +1,26 @@
 import {
+  ArrowRight,
   CalendarCheck,
-  LogIn,
   CalendarDays,
-  CalendarPlus,
-  CalendarRange,
-  ChartPie,
+  Check,
   ChevronDown,
   Info,
   Layers,
+  Link2,
+  LogIn,
   MapPin,
+  MessageCircle,
   Plus,
   Printer,
   Settings,
-  Sparkles,
+  SlidersHorizontal,
+  Smartphone,
   Star,
   Tags,
+  Undo2,
   Users,
   Video,
+  X,
 } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
@@ -30,22 +34,22 @@ import { DAYS, STEP, formatDuration, formatMinutes, formatRange } from '../lib/t
 import { firebaseEnabled } from '../data/firebase'
 
 /**
- * Landing page: a página inicial (`/`), e a única tela sem login. "Criar cronograma" abre a tela de novo
- * cronograma. Usa as mesmas cores, fontes e botões do app
- * (index.css), inclusive o tema escolhido lá.
+ * Landing page: a página inicial (`/`), e a única tela sem login, com a copy voltada para escolas (a recepção que
+ * marca reposições, aulas extras e reforço com os professores pelo WhatsApp). Sempre nas cores padrão do app
+ * (`.landing-theme`, sem seguir o tema escolhido) e com os mesmos botões e fontes (index.css). Seções, de cima para
+ * baixo: hero com a prévia interativa do app, identificação, como funciona, o fim do print da manhã, recursos,
+ * perguntas frequentes e a chamada final.
  */
 type Props = {
-  /** "Criar cronograma": abre a tela de novo cronograma. */
+  /** "Criar a agenda da minha escola": abre o "Novo profissional" (sem login, antes o "Entrar"). */
   onCreate: () => void
 }
 
 export function Landing({
   onCreate,
-  themeMenu,
   onOpenApp,
   onSignIn,
 }: Props & {
-  themeMenu: ReactNode
   /** Com login (ou sem o Firebase): "Abrir o app", no header, vai para a agenda. */
   onOpenApp?: () => void
   /** Sem login (com o Firebase configurado): "Entrar", no header, entra com o Google (e abre os dados da conta). */
@@ -53,94 +57,183 @@ export function Landing({
 }) {
   return (
     // Rola por conta própria (o app ocupa a altura da tela, sem rolagem da página).
-    <div className="min-h-0 flex-1 overflow-y-auto bg-(--theme-bg) text-(--theme-text-900)">
-      <Nav themeMenu={themeMenu} onOpenApp={onOpenApp} onSignIn={onSignIn} />
+    <div className="landing-theme min-h-0 flex-1 overflow-y-auto scroll-smooth bg-(--theme-bg) text-(--theme-text-900)">
+      <Nav onOpenApp={onOpenApp} onSignIn={onSignIn} />
       <main>
         <Hero onCreate={onCreate} />
+        <Pains />
+        <HowItWorks />
+        <MorningLink />
         <Features />
-        <ScenariosShowcase />
+        <Faq />
         <FinalCta onCreate={onCreate} />
       </main>
-      <footer className="px-6 py-10 text-center text-sm text-(--theme-text-500)">
-        Cronogramas ·{' '}
-        {firebaseEnabled
-          ? 'Seus cronogramas ficam salvos na sua conta do Google.'
-          : 'Seus cronogramas ficam salvos neste navegador.'}
-      </footer>
+      <Footer />
     </div>
   )
 }
 
-/** Botão "Criar cronograma" (no hero e no fim da página). */
-function CreateButton({ className, onClick }: { className: string; onClick: () => void }) {
+/* ---------- Peças comuns ---------- */
+
+/** Largura e respiro laterais de todas as seções. */
+const container = 'mx-auto w-full max-w-6xl px-6'
+
+/** Sombra dos cards brancos (a mesma dos painéis do app). */
+const panelShadow = 'shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
+
+/** Card branco das seções. */
+const cardClass = cn('theme-neutral rounded-2xl bg-white ring-1 ring-slate-900/5', panelShadow)
+
+/** Embaixo dos botões de criar: como começar (com login pelo Google ou, sem o Firebase, direto no navegador). */
+const START_NOTE = firebaseEnabled
+  ? 'Entre com sua conta Google. Nada para instalar.'
+  : 'Direto no navegador. Nada para instalar.'
+
+/**
+ * Uma seção da página: o selo (`eyebrow`), o título e o texto de abertura, alinhados ao centro, e o conteúdo embaixo.
+ * `band`: com o fundo branco na largura toda (as seções alternam com o fundo cinza da página).
+ */
+function Section({
+  id,
+  eyebrow,
+  title,
+  text,
+  band = false,
+  narrow = false,
+  children,
+}: {
+  id?: string
+  eyebrow?: ReactNode
+  title: ReactNode
+  text?: ReactNode
+  band?: boolean
+  /** Conteúdo mais estreito (listas e perguntas). */
+  narrow?: boolean
+  children?: ReactNode
+}) {
   return (
-    <button type="button" onClick={onClick} className={`btn min-h-12 px-7 text-base ${className}`}>
-      Criar cronograma
+    <section id={id} className={cn('scroll-mt-16 py-20 sm:py-28', band && 'theme-neutral bg-white')}>
+      <div className={cn(container, narrow && 'max-w-3xl')}>
+        <div className="mx-auto max-w-2xl text-center">
+          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+          <h2 className="mt-4 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{title}</h2>
+          {text && <p className="mt-5 text-lg leading-relaxed text-pretty text-(--theme-text-600)">{text}</p>}
+        </div>
+        {children && <div className="mt-14">{children}</div>}
+      </div>
+    </section>
+  )
+}
+
+/** Selo pequeno acima dos títulos. */
+function Eyebrow({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/5 px-3 py-1 text-sm font-medium text-(--theme-text-700)">
+      {children}
+    </span>
+  )
+}
+
+/** Ícone num quadrado arredondado (recursos). */
+function IconTile({ children }: { children: ReactNode }) {
+  return <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-900 text-white">{children}</span>
+}
+
+/** Botão "Criar a agenda da minha escola" (no hero e no fim da página). */
+function CreateButton({ className, onClick }: { className?: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className={cn('btn min-h-12 gap-2 px-7 text-base', className)}>
+      Criar a agenda da minha escola <ArrowRight size={18} />
     </button>
   )
 }
 
 function Brand() {
   return (
-    <span className="flex items-center gap-2.5 font-semibold">
+    <span className="flex items-center gap-2.5 font-semibold text-(--theme-text-900)">
       <Logo className="size-8" />
       Cronogramas
     </span>
   )
 }
 
-/**
- * Header: logo à esquerda e, à direita, o botão "Tema" (o mesmo menu de temas do app) e "Entrar" (sem login) ou
- * "Abrir o app".
- */
-function Nav({
-  themeMenu,
-  onOpenApp,
-  onSignIn,
-}: {
-  themeMenu: ReactNode
-  onOpenApp?: () => void
-  onSignIn?: () => void
-}) {
+/* ---------- Header ---------- */
+
+const NAV_LINKS = [
+  { href: '#como-funciona', label: 'Como funciona' },
+  { href: '#recursos', label: 'Recursos' },
+  { href: '#perguntas', label: 'Perguntas' },
+]
+
+/** Header fixo no topo da rolagem: o logo, os atalhos para as seções (no computador) e "Entrar" ou "Abrir o app". */
+function Nav({ onOpenApp, onSignIn }: { onOpenApp?: () => void; onSignIn?: () => void }) {
   return (
-    <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-      <Brand />
-      <div className="flex items-center gap-2">
-        {themeMenu}
-        {onSignIn && (
-          <button type="button" onClick={onSignIn} className="btn btn-secondary print:hidden">
-            <LogIn size={16} /> Entrar
-          </button>
-        )}
-        {onOpenApp && (
-          <button type="button" onClick={onOpenApp} className="btn btn-primary print:hidden">
-            Abrir o app
-          </button>
-        )}
+    <header className="sticky top-0 z-40 border-b border-slate-900/5 bg-(--theme-bg)/85 backdrop-blur">
+      <div className={cn(container, 'flex h-16 items-center justify-between gap-4')}>
+        <Brand />
+        <nav aria-label="Seções" className="hidden items-center gap-1 md:flex">
+          {NAV_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="rounded-full px-3.5 py-2 text-sm font-medium text-(--theme-text-600) outline-none hover:text-(--theme-text-900) focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2">
+          {onSignIn && (
+            <button type="button" onClick={onSignIn} className="btn btn-secondary print:hidden">
+              <LogIn size={16} /> Entrar
+            </button>
+          )}
+          {onOpenApp && (
+            <button type="button" onClick={onOpenApp} className="btn btn-primary print:hidden">
+              Abrir o app
+            </button>
+          )}
+        </div>
       </div>
     </header>
   )
 }
 
+/* ---------- Hero ---------- */
+
 function Hero({ onCreate }: Props) {
   return (
-    <section className="mx-auto max-w-7xl px-6 pt-12 pb-20 text-center sm:pt-20">
-      <h1 className="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-balance sm:text-5xl">
-        Equipe organizada, horários bem distribuídos{' '}
-        <span className="text-(--theme-text-500)">e uma semana que funciona de verdade.</span>
-      </h1>
-      <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-(--theme-text-600)">
-        Monte o cronograma semanal da sua equipe e acompanhe todos horários na agenda. Faça agendamentos de atendimentos
-        e reuniões e mantenha todos alinhados durante a semana.
-      </p>
-      <div className="mt-9 flex flex-col items-center gap-3">
-        <CreateButton className="btn-primary" onClick={onCreate} />
-        <p className="text-sm text-(--theme-text-500)">Grátis, direto no navegador. Sem cadastro.</p>
+    <section className="relative overflow-hidden">
+      {/* Fundo: um brilho branco suave atrás do título e da prévia. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[42rem] bg-[radial-gradient(60%_50%_at_50%_0%,white,transparent)]"
+      />
+      <div className={cn(container, 'relative pt-16 pb-20 text-center sm:pt-24 sm:pb-28')}>
+        <Eyebrow>
+          <MessageCircle size={15} className="text-(--theme-icon)" /> Para a recepção que marca aulas pelo WhatsApp
+        </Eyebrow>
+        <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-bold tracking-tight text-balance sm:text-6xl">
+          Reposição, aula extra, reforço:{' '}
+          <span className="text-(--theme-text-500)">marque tudo sem planilha e sem print.</span>
+        </h1>
+        <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-pretty text-(--theme-text-600)">
+          Veja na hora quais professores estão livres, marque a aula em poucos cliques e mande para cada professor as
+          aulas do dia dele, sempre atualizadas.
+        </p>
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <CreateButton className="btn-primary" onClick={onCreate} />
+          <a href="#como-funciona" className="btn btn-secondary min-h-12 px-7 text-base">
+            Ver como funciona
+          </a>
+        </div>
+        <p className="mt-4 text-sm text-(--theme-text-500)">{START_NOTE}</p>
+
+        <AppPreview />
+        <p className="mt-5 text-sm text-(--theme-text-500)">
+          Experimente: filtre a agenda pelo botão dos filtros, ou clique numa bolinha para ver a grade de cada professor.
+        </p>
       </div>
-      <GridPreview />
-      <p className="mt-4 text-sm text-(--theme-text-500)">
-        Clique numa bolinha para ver o cronograma de cada profissional, ou no logo para voltar à agenda.
-      </p>
     </section>
   )
 }
@@ -159,149 +252,126 @@ type PreviewCategory = { name: string; color: string }
 type PreviewSlot = [start: number, end: number, category: string]
 type PreviewSchedule = {
   name: string
-  categories: Record<string, PreviewCategory>
   /** Um item por dia (segunda a sexta). */
   days: PreviewSlot[][]
 }
 
-/** As categorias padrão do app (data/defaults.ts). */
-const DEFAULT_PREVIEW_CATEGORIES: Record<string, PreviewCategory> = {
-  atendimento: { name: 'Atendimento', color: '#93c5fd' },
-  planejamento: { name: 'Planejamento', color: '#86efac' },
-  administrativo: { name: 'Administrativo', color: '#fdba74' },
-  reuniao: { name: 'Reunião', color: '#c4b5fd' },
-  estudo: { name: 'Estudo', color: '#fde047' },
-  intervalo: { name: 'Intervalo/Almoço', color: '#cbd5e1' },
+/** Os tipos de aula da prévia (as categorias do app), nos tons 300 do Tailwind. */
+const PREVIEW_CATEGORIES: Record<string, PreviewCategory> = {
+  reposicao: { name: 'Reposição', color: '#93c5fd' },
+  extra: { name: 'Aula extra', color: '#c4b5fd' },
+  reforco: { name: 'Reforço', color: '#86efac' },
+  plantao: { name: 'Plantão de dúvidas', color: '#fde047' },
+  planejamento: { name: 'Planejamento', color: '#fdba74' },
+  intervalo: { name: 'Intervalo', color: '#cbd5e1' },
 }
+/** Os que se agendam (aparecem na agenda); planejamento e intervalo, não. */
+const BOOKABLE = new Set(['reposicao', 'extra', 'reforco', 'plantao'])
 
 const PREVIEW_SCHEDULES: PreviewSchedule[] = [
   {
-    name: 'Carla Mendes',
-    categories: DEFAULT_PREVIEW_CATEGORIES,
+    name: 'Ana Souza',
     days: [
       [
-        [0, 2, 'reuniao'],
-        [2, 7, 'atendimento'],
-        [7, 8, 'administrativo'],
+        [0, 2, 'planejamento'],
+        [2, 4, 'reposicao'],
+        [4, 6, 'reforco'],
         [8, 10, 'intervalo'],
-        [10, 14, 'atendimento'],
+        [10, 12, 'plantao'],
       ],
       [
-        [0, 4, 'planejamento'],
-        [4, 5, 'intervalo'],
-        [5, 8, 'atendimento'],
+        [0, 2, 'reforco'],
+        [2, 4, 'extra'],
         [8, 10, 'intervalo'],
-        [10, 13, 'estudo'],
-      ],
-      [
-        [1, 3, 'reuniao'],
-        [3, 8, 'atendimento'],
-        [8, 10, 'intervalo'],
-        [10, 12, 'administrativo'],
-        [12, 14, 'atendimento'],
-      ],
-      [
-        [0, 4, 'atendimento'],
-        [4, 6, 'estudo'],
-        [6, 8, 'atendimento'],
-        [8, 10, 'intervalo'],
-        [10, 12, 'reuniao'],
-      ],
-      [
-        [0, 2, 'reuniao'],
-        [2, 6, 'atendimento'],
-        [6, 8, 'planejamento'],
-        [8, 10, 'intervalo'],
-        [10, 14, 'administrativo'],
-      ],
-    ],
-  },
-  {
-    name: 'Rafael Lima',
-    categories: {
-      daily: { name: 'Daily', color: '#7dd3fc' },
-      desenvolvimento: { name: 'Desenvolvimento', color: '#a5b4fc' },
-      design: { name: 'Design', color: '#f9a8d4' },
-      revisao: { name: 'Revisão de código', color: '#5eead4' },
-      planejamento: { name: 'Planejamento', color: '#fdba74' },
-      almoco: { name: 'Almoço', color: '#cbd5e1' },
-    },
-    days: [
-      [
-        [0, 1, 'daily'],
-        [1, 4, 'planejamento'],
-        [4, 8, 'desenvolvimento'],
-        [8, 10, 'almoco'],
-        [10, 14, 'desenvolvimento'],
-      ],
-      [
-        [0, 1, 'daily'],
-        [1, 6, 'desenvolvimento'],
-        [6, 8, 'revisao'],
-        [8, 10, 'almoco'],
-        [10, 13, 'design'],
-      ],
-      [
-        [0, 1, 'daily'],
-        [1, 4, 'design'],
-        [4, 8, 'desenvolvimento'],
-        [8, 10, 'almoco'],
-        [11, 14, 'desenvolvimento'],
-      ],
-      [
-        [0, 1, 'daily'],
-        [1, 8, 'desenvolvimento'],
-        [8, 10, 'almoco'],
-        [10, 12, 'revisao'],
-        [12, 14, 'design'],
-      ],
-      [
-        [0, 1, 'daily'],
-        [1, 5, 'revisao'],
-        [5, 8, 'desenvolvimento'],
-        [8, 10, 'almoco'],
         [10, 13, 'planejamento'],
       ],
+      [
+        [1, 3, 'reposicao'],
+        [3, 6, 'reforco'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'extra'],
+      ],
+      [
+        [0, 3, 'planejamento'],
+        [4, 6, 'reposicao'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'plantao'],
+      ],
+      [
+        [0, 2, 'extra'],
+        [2, 4, 'reposicao'],
+        [8, 10, 'intervalo'],
+        [10, 13, 'reforco'],
+      ],
     ],
   },
   {
-    name: 'Júlia Alves',
-    categories: {
-      aula: { name: 'Aula', color: '#c4b5fd' },
-      pratica: { name: 'Prática', color: '#86efac' },
-      mentoria: { name: 'Mentoria', color: '#fda4af' },
-      leitura: { name: 'Leitura', color: '#93c5fd' },
-      almoco: { name: 'Almoço', color: '#cbd5e1' },
-    },
+    name: 'Bruno Lima',
     days: [
       [
-        [0, 4, 'aula'],
-        [4, 8, 'pratica'],
-        [8, 10, 'almoco'],
-        [10, 12, 'leitura'],
+        [0, 2, 'extra'],
+        [2, 4, 'planejamento'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'reposicao'],
       ],
       [
-        [2, 4, 'mentoria'],
-        [4, 8, 'pratica'],
-        [8, 10, 'almoco'],
-        [10, 14, 'pratica'],
+        [1, 3, 'reposicao'],
+        [3, 5, 'plantao'],
+        [8, 10, 'intervalo'],
+        [10, 13, 'reforco'],
       ],
       [
-        [0, 4, 'aula'],
-        [4, 6, 'leitura'],
-        [8, 10, 'almoco'],
-        [10, 14, 'pratica'],
+        [0, 2, 'reforco'],
+        [2, 5, 'planejamento'],
+        [8, 10, 'intervalo'],
+        [11, 13, 'extra'],
       ],
       [
-        [0, 6, 'pratica'],
-        [6, 8, 'mentoria'],
-        [8, 10, 'almoco'],
-        [10, 12, 'leitura'],
+        [0, 2, 'reposicao'],
+        [2, 4, 'extra'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'reforco'],
       ],
       [
-        [0, 4, 'aula'],
-        [4, 8, 'pratica'],
-        [8, 10, 'almoco'],
+        [1, 3, 'plantao'],
+        [3, 5, 'reposicao'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'planejamento'],
+      ],
+    ],
+  },
+  {
+    name: 'Carla Dias',
+    days: [
+      [
+        [0, 2, 'reforco'],
+        [2, 4, 'reposicao'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'extra'],
+      ],
+      [
+        [0, 3, 'planejamento'],
+        [4, 6, 'reposicao'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'plantao'],
+      ],
+      [
+        [0, 2, 'extra'],
+        [2, 4, 'reforco'],
+        [8, 10, 'intervalo'],
+        [10, 13, 'reposicao'],
+      ],
+      [
+        [1, 3, 'plantao'],
+        [3, 5, 'reforco'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'planejamento'],
+      ],
+      [
+        [0, 2, 'reposicao'],
+        [2, 4, 'extra'],
+        [8, 10, 'intervalo'],
+        [10, 12, 'reforco'],
       ],
     ],
   },
@@ -312,23 +382,223 @@ const rowMinutes = (row: number) => PREVIEW_START + row * STEP
 /** Linhas da grade: o início de cada meia hora. */
 const PREVIEW_ROWS = Array.from({ length: (PREVIEW_END - PREVIEW_START) / STEP }, (_, i) => rowMinutes(i))
 
-/** Sombra dos painéis brancos do app (grade e "Mais detalhes"). */
-const panelShadow = 'shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]'
+/** Altura das prévias (agenda e grade): cabeçalho dos dias, as linhas e as abas embaixo, para não mudar ao trocar. */
+const PREVIEW_HEIGHT = 37 + PREVIEW_ROWS.length * ROW + 38
+
+type PreviewStatus = 'all' | 'free' | 'booked'
+type PreviewFilter = { status: PreviewStatus; teachers: number[]; categories: string[] }
+const NO_PREVIEW_FILTER: PreviewFilter = { status: 'all', teachers: [], categories: [] }
+
+/** Painel ao lado do card (filtros na agenda, "Mais detalhes" na grade): abre e fecha animando a largura, como no app. */
+function PreviewSidePanel({ open, label, children }: { open: boolean; label: string; children: ReactNode }) {
+  const reduceMotion = useReducedMotion()
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          key={label}
+          className="hidden shrink-0 overflow-clip [overflow-clip-margin:4px] lg:flex"
+          initial={{ width: 0, marginLeft: -12, opacity: 0 }}
+          animate={{ width: 288, marginLeft: 0, opacity: 1 }}
+          exit={{ width: 0, marginLeft: -12, opacity: 0 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+        >
+          <aside
+            aria-label={label}
+            className={cn('theme-neutral flex w-72 shrink-0 flex-col overflow-hidden rounded-xl bg-white', panelShadow)}
+            style={{ height: PREVIEW_HEIGHT }}
+          >
+            <h4 className="shrink-0 border-b border-(--theme-border-strong) py-2 text-center text-sm font-semibold text-(--theme-text-900)">
+              {label}
+            </h4>
+            <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+          </aside>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** Botão redondo do header da prévia (filtros, "Mais detalhes"): aberto, com o fundo branco. Só em telas largas. */
+function PreviewHeaderButton({
+  label,
+  pressed,
+  onClick,
+  dot = false,
+  children,
+}: {
+  label: string
+  pressed: boolean
+  onClick: () => void
+  dot?: boolean
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        'relative hidden size-9 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) lg:grid',
+        pressed ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
+      )}
+    >
+      {children}
+      {dot && (
+        <span
+          aria-hidden
+          className="absolute top-1.5 right-1.5 size-2 rounded-full bg-(--theme-accent) ring-2 ring-(--theme-bg)"
+        />
+      )}
+    </button>
+  )
+}
 
 /**
- * Prévia do app, com a mesma estrutura e o mesmo visual dele: barra lateral (o logo, que abre a agenda, uma bolinha por
- * cronograma, o "+" e, embaixo, a engrenagem), título do cronograma no meio com o botão "Mais detalhes" à direita, a grade
- * (cabeçalho dos dias, horários, atividades e o rodapé com o total de cada dia) e o painel "Mais detalhes". Clicar numa bolinha
- * troca o cronograma; o botão de informação abre e fecha o painel (começa fechado); o logo mostra a agenda da semana (é por ela que a prévia começa).
+ * Prévia do app, com a mesma estrutura e o mesmo visual dele: a barra lateral (o logo e os ícones da agenda, dos
+ * professores e do +; um divisor e uma bolinha por professor; a engrenagem no fim) e, ao lado, a agenda ou a grade.
+ * - Agenda (é por ela que a prévia começa): a semana de hoje, dia a dia, com os horários livres e os agendados; o botão
+ *   dos filtros abre o painel ao lado, com a situação, os professores e os tipos de aula (funcionam de verdade).
+ * - Grade: a semana do professor (clicando na bolinha dele), com as abas dos cenários embaixo e o "Mais detalhes".
  */
-function GridPreview() {
+function AppPreview() {
   const [view, setView] = useState<'grid' | 'agenda'>('agenda')
   const [selected, setSelected] = useState(0)
-  const [summaryOpen, setSummaryOpen] = useState(false)
-  const reduceMotion = useReducedMotion()
-  const schedule = PREVIEW_SCHEDULES[selected]
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [filter, setFilter] = useState<PreviewFilter>(NO_PREVIEW_FILTER)
+
+  /** Um ícone da barra lateral, no estilo do app (o da tela aberta com o fundo branco). */
+  const sideIcon = (label: string, icon: ReactNode, active: boolean, onClick?: () => void) =>
+    onClick ? (
+      <button
+        type="button"
+        title={label}
+        aria-label={label}
+        aria-pressed={active}
+        onClick={onClick}
+        className={cn(
+          'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
+          active ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
+        )}
+      >
+        {icon}
+      </button>
+    ) : (
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full text-(--theme-text-500)">
+        {icon}
+      </span>
+    )
+
+  return (
+    <div className="relative mx-auto mt-16 text-left">
+      {/* Moldura: a "janela" do navegador, com uma sombra longa para descolar do fundo. */}
+      <div className="overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-30px_rgb(15_23_42/0.35)] ring-1 ring-slate-900/10">
+        <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-5 py-3.5">
+          <span className="size-2.5 rounded-full bg-slate-200" />
+          <span className="size-2.5 rounded-full bg-slate-200" />
+          <span className="size-2.5 rounded-full bg-slate-200" />
+        </div>
+
+        <div className="flex bg-(--theme-bg)">
+          {/* Barra lateral */}
+          <div className="flex w-15 shrink-0 flex-col items-center gap-3 p-3">
+            <button
+              type="button"
+              title="Agenda"
+              aria-label="Ver a agenda"
+              onClick={() => setView('agenda')}
+              className="shrink-0 cursor-pointer rounded-lg outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
+            >
+              <Logo className="size-9" />
+            </button>
+            {sideIcon('Agenda', <CalendarDays size={18} />, view === 'agenda', () => setView('agenda'))}
+            {sideIcon('Professores', <Users size={18} />, view === 'grid', () => setView('grid'))}
+            {sideIcon('Criar', <Plus size={20} />, false)}
+            <span aria-hidden className="h-px w-6 shrink-0 bg-(--theme-border-strong)" />
+            {PREVIEW_SCHEDULES.map((s, i) => (
+              <button
+                key={s.name}
+                type="button"
+                title={s.name}
+                aria-label={`Ver a grade de ${s.name}`}
+                aria-pressed={view === 'grid' && i === selected}
+                onClick={() => {
+                  setSelected(i)
+                  setView('grid')
+                }}
+                className={cn(
+                  'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong) transition outline-none hover:ring-(--theme-icon)/60 focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
+                  view === 'grid' &&
+                    i === selected &&
+                    'text-(--theme-text-900) ring-2 ring-(--theme-icon) ring-offset-2 ring-offset-(--theme-bg) hover:ring-(--theme-icon)',
+                )}
+              >
+                {initials(s.name)}
+              </button>
+            ))}
+            <div className="mt-auto">{sideIcon('Configurações', <Settings size={18} />, false)}</div>
+          </div>
+
+          {view === 'agenda' ? (
+            <AgendaPreview
+              filter={filter}
+              onFilterChange={setFilter}
+              filtersOpen={filtersOpen}
+              onToggleFilters={() => setFiltersOpen((open) => !open)}
+            />
+          ) : (
+            <GridPreview
+              schedule={PREVIEW_SCHEDULES[selected]}
+              scheduleIndex={selected}
+              detailsOpen={detailsOpen}
+              onToggleDetails={() => setDetailsOpen((open) => !open)}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Header da prévia (agenda e grade): o título no meio e, à direita, o botão do painel. */
+function PreviewHeader({ title, end }: { title: string; end: ReactNode }) {
+  return (
+    <div className="-mr-3 grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
+      <div />
+      <h3 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg">
+        {title}
+      </h3>
+      <div className="flex justify-end">{end}</div>
+    </div>
+  )
+}
+
+/* ---------- Prévia da grade ---------- */
+
+/** Cenários da prévia, nas abas embaixo da grade (o primeiro é o principal, com a estrela). */
+const PREVIEW_SCENARIOS = ['Grade do 1º semestre', 'Semana de provas']
+
+/**
+ * Prévia da grade de um professor: cabeçalho dos dias, horários e aulas, as abas dos cenários embaixo e, ao lado, o
+ * "Mais detalhes" (horas e atividades, por categoria ou por dia).
+ */
+function GridPreview({
+  schedule,
+  scheduleIndex,
+  detailsOpen,
+  onToggleDetails,
+}: {
+  schedule: PreviewSchedule
+  scheduleIndex: number
+  detailsOpen: boolean
+  onToggleDetails: () => void
+}) {
+  const [tab, setTab] = useState<'categories' | 'days'>('categories')
   const slots = schedule.days.flat()
-  const byCategory = Object.entries(schedule.categories)
+  const byCategory = Object.entries(PREVIEW_CATEGORIES)
     .map(([key, category]) => ({
       ...category,
       minutes: slots.reduce((sum, [start, end, cat]) => (cat === key ? sum + (end - start) * STEP : sum), 0),
@@ -336,266 +606,216 @@ function GridPreview() {
     .filter((c) => c.minutes > 0)
     .sort((a, b) => b.minutes - a.minutes)
   const total = byCategory.reduce((sum, c) => sum + c.minutes, 0)
+  const byDay = schedule.days.map((own) => own.reduce((sum, [start, end]) => sum + (end - start) * STEP, 0))
+  const busiest = Math.max(...byDay)
 
   return (
-    <div className="mx-auto mt-16 overflow-hidden rounded-2xl text-left shadow-[0_24px_60px_-20px_rgb(15_23_42/0.25)] ring-1 ring-slate-200">
-      {/* "Janela" do navegador */}
-      <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-5 py-3.5">
-        <span className="size-2.5 rounded-full bg-slate-200" />
-        <span className="size-2.5 rounded-full bg-slate-200" />
-        <span className="size-2.5 rounded-full bg-slate-200" />
-      </div>
-
-      {/* O app: fundo da página na cor do tema. */}
-      <div className="flex bg-(--theme-bg) transition-colors">
-        {/* Barra lateral */}
-        <div className="flex w-15 shrink-0 flex-col items-center gap-3 p-3">
-          {/* Logo: abre a agenda (como no app). */}
-          <button
-            type="button"
-            title="Agenda"
-            aria-label="Ver a agenda"
-            aria-pressed={view === 'agenda'}
-            onClick={() => setView('agenda')}
-            className="shrink-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-(--theme-icon)"
+    <div className="flex min-w-0 flex-1 flex-col pr-3 pb-3">
+      <PreviewHeader
+        title={schedule.name}
+        end={
+          <PreviewHeaderButton
+            label={detailsOpen ? 'Ocultar detalhes' : 'Mais detalhes'}
+            pressed={detailsOpen}
+            onClick={onToggleDetails}
           >
-            <Logo className="size-9" />
-          </button>
-          {PREVIEW_SCHEDULES.map((s, i) => (
-            <button
-              key={s.name}
-              type="button"
-              title={s.name}
-              aria-label={`Ver o cronograma de ${s.name}`}
-              aria-pressed={view === 'grid' && i === selected}
-              onClick={() => {
-                setSelected(i)
-                setView('grid')
-              }}
-              className={cn(
-                'grid size-8 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-semibold text-(--theme-text-700) ring-1 ring-(--theme-border-strong) transition outline-none hover:ring-(--theme-icon)/60 focus-visible:ring-2 focus-visible:ring-(--theme-icon)',
-                view === 'grid' &&
-                  i === selected &&
-                  'text-(--theme-text-900) ring-2 ring-(--theme-icon) ring-offset-2 ring-offset-(--theme-bg) hover:ring-(--theme-icon)',
-              )}
-            >
-              {initials(s.name)}
-            </button>
-          ))}
-          <span
-            aria-hidden
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-(--theme-border-strong) text-(--theme-text-500)"
-          >
-            <Plus size={16} />
-          </span>
-          {/* Engrenagem (no app, abre o tema). */}
-          <span aria-hidden className="mt-auto grid size-9 place-items-center text-(--theme-text-500)">
-            <Settings size={18} />
-          </span>
-        </div>
-
-        {view === 'agenda' ? (
-          <AgendaPreview />
-        ) : (
-          <div className="flex min-w-0 flex-1 flex-col pr-3 pb-3">
-            {/* Header: nome do cronograma no meio e, à direita, o botão "Mais detalhes". */}
-            <div className="-mr-3 grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
-              <div />
-              <h2 className="min-w-0 truncate px-1.5 py-0.5 text-center text-base font-semibold text-(--theme-text-900) sm:text-lg">
-                {schedule.name}
-              </h2>
-              <div className="flex justify-end">
-                {/* (o painel só cabe em telas largas, como no app) */}
-                <button
-                  type="button"
-                  title={summaryOpen ? 'Ocultar detalhes' : 'Mais detalhes'}
-                  aria-label="Mais detalhes"
-                  aria-pressed={summaryOpen}
-                  onClick={() => setSummaryOpen((open) => !open)}
-                  className={cn(
-                    'hidden size-9 cursor-pointer place-items-center rounded-full outline-none hover:bg-white hover:text-(--theme-icon) focus-visible:ring-2 focus-visible:ring-(--theme-icon) lg:grid',
-                    summaryOpen ? 'bg-white text-(--theme-icon)' : 'text-(--theme-text-500)',
-                  )}
-                >
-                  <Info size={18} />
-                </button>
+            <Info size={18} />
+          </PreviewHeaderButton>
+        }
+      />
+      <div className="flex min-w-0 gap-3">
+        {/* Grade e, embaixo, as abas dos cenários. */}
+        <div
+          aria-hidden
+          className={cn('theme-neutral flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white', panelShadow)}
+          style={{ height: PREVIEW_HEIGHT }}
+        >
+          <div className="min-h-0 flex-1 overflow-x-auto">
+            <div className="min-w-160">
+              <div className="flex border-b border-(--theme-border-strong)">
+                <div className="w-14 shrink-0 border-r border-(--theme-border)" />
+                {PREVIEW_DAYS.map((d) => (
+                  <div
+                    key={d}
+                    className="min-w-0 flex-1 border-r border-(--theme-border) py-2 text-center text-sm font-semibold text-(--theme-text-700) last:border-r-0"
+                  >
+                    {d}
+                  </div>
+                ))}
               </div>
-            </div>
-
-            <div className="flex min-w-0 gap-3">
-              {/* Grade */}
-              <div
-                aria-hidden
-                className={cn('theme-neutral min-w-0 flex-1 overflow-x-auto rounded-xl bg-(--theme-bg)', panelShadow)}
-              >
-                <div className="min-w-190">
-                  <div className="flex border-b border-(--theme-border-strong)">
-                    <div className="w-14 shrink-0 border-r border-(--theme-border)" />
-                    {PREVIEW_DAYS.map((d) => (
-                      <div
-                        key={d}
-                        className="min-w-0 flex-1 border-r border-(--theme-border) py-2 text-center text-sm font-semibold text-(--theme-text-700) last:border-r-0"
-                      >
-                        {d}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex">
-                    <div className="w-14 shrink-0 border-r border-(--theme-border)">
-                      {PREVIEW_ROWS.map((m) => (
-                        <div
-                          key={m}
-                          className={cn(
-                            'border-t pt-0.5 pr-1.5 text-right text-sm tabular-nums',
-                            m % 60 === 0
-                              ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)'
-                              : 'border-transparent',
-                          )}
-                          style={{ height: ROW }}
-                        >
-                          {m % 60 === 0 && formatMinutes(m)}
-                        </div>
-                      ))}
+              <div className="flex">
+                <div className="w-14 shrink-0 border-r border-(--theme-border)">
+                  {PREVIEW_ROWS.map((m) => (
+                    <div
+                      key={m}
+                      className={cn(
+                        'border-t pt-0.5 pr-1.5 text-right text-sm tabular-nums',
+                        m % 60 === 0
+                          ? 'border-(--theme-border-strong) font-medium text-(--theme-text-600)'
+                          : 'border-transparent',
+                      )}
+                      style={{ height: ROW }}
+                    >
+                      {m % 60 === 0 && formatMinutes(m)}
                     </div>
-                    {PREVIEW_DAYS.map((d, day) => (
-                      <div key={d} className="relative min-w-0 flex-1 border-r border-(--theme-border) last:border-r-0">
-                        {PREVIEW_ROWS.map((m) => (
-                          <div
-                            key={m}
-                            className={cn(
-                              'border-t',
-                              m % 60 === 0
-                                ? 'border-(--theme-border-strong)'
-                                : 'border-dashed border-(--theme-border-soft)',
-                            )}
-                            style={{ height: ROW }}
-                          />
-                        ))}
-                        {schedule.days[day].map(([start, end, cat]) => {
-                          const category = schedule.categories[cat]
-                          const compact = end - start === 1
-                          const time = formatRange(rowMinutes(start), rowMinutes(end))
-                          return (
-                            <div
-                              key={`${selected}-${start}`}
-                              className="absolute inset-x-px animate-[preview-in_200ms_ease-out] overflow-hidden rounded-md px-1.5 shadow-sm"
-                              style={{
-                                // (mesmo espaço do app: ver `geometry` em ActivityBlock)
-                                top: start * ROW + 2,
-                                height: (end - start) * ROW - 3,
-                                backgroundColor: category.color,
-                                color: contrastText(category.color),
-                              }}
-                            >
-                              {compact ? (
-                                <div className="flex h-full items-center gap-1.5 truncate text-sm leading-none">
-                                  <span className="truncate font-semibold">{category.name}</span>
-                                  <span className="shrink-0 text-xs opacity-80">{time}</span>
-                                </div>
-                              ) : (
-                                <div className="flex h-full flex-col py-1 text-sm leading-tight">
-                                  <span className="truncate font-semibold">{category.name}</span>
-                                  <span className="truncate text-xs opacity-80">{time}</span>
-                                </div>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
+                  ))}
+                </div>
+                {PREVIEW_DAYS.map((d, day) => (
+                  <div key={d} className="relative min-w-0 flex-1 border-r border-(--theme-border) last:border-r-0">
+                    {PREVIEW_ROWS.map((m) => (
+                      <div
+                        key={m}
+                        className={cn(
+                          'border-t',
+                          m % 60 === 0
+                            ? 'border-(--theme-border-strong)'
+                            : 'border-dashed border-(--theme-border-soft)',
+                        )}
+                        style={{ height: ROW }}
+                      />
                     ))}
-                  </div>
-                  {/* Rodapé: quantidade de atividades e total de horas de cada dia. */}
-                  <div className="flex border-t border-(--theme-border-strong)">
-                    <div className="w-14 shrink-0 border-r border-(--theme-border)" />
-                    {PREVIEW_DAYS.map((d, day) => {
-                      const own = schedule.days[day]
-                      const minutes = own.reduce((sum, [start, end]) => sum + (end - start) * STEP, 0)
+                    {schedule.days[day].map(([start, end, cat]) => {
+                      const category = PREVIEW_CATEGORIES[cat]
+                      const compact = end - start === 1
+                      const time = formatRange(rowMinutes(start), rowMinutes(end))
                       return (
                         <div
-                          key={d}
-                          className="min-w-0 flex-1 truncate border-r border-(--theme-border) py-2 pr-2 pl-3 text-center text-sm text-(--theme-text-500) tabular-nums last:border-r-0"
+                          key={`${scheduleIndex}-${start}`}
+                          className="absolute inset-x-px animate-[preview-in_200ms_ease-out] overflow-hidden rounded-md px-1.5 shadow-sm"
+                          style={{
+                            // (mesmo espaço do app: ver `geometry` em ActivityBlock)
+                            top: start * ROW + 2,
+                            height: (end - start) * ROW - 3,
+                            backgroundColor: category.color,
+                            color: contrastText(category.color),
+                          }}
                         >
-                          {own.length} atividades · {formatDuration(minutes)}
+                          {compact ? (
+                            <div className="flex h-full items-center gap-1.5 truncate text-sm leading-none">
+                              <span className="truncate font-semibold">{category.name}</span>
+                              <span className="shrink-0 text-xs opacity-80">{time}</span>
+                            </div>
+                          ) : (
+                            <div className="flex h-full flex-col py-1 text-sm leading-tight">
+                              <span className="truncate font-semibold">{category.name}</span>
+                              <span className="truncate text-xs opacity-80">{time}</span>
+                            </div>
+                          )}
                         </div>
                       )
                     })}
                   </div>
-                </div>
+                ))}
               </div>
-
-              {/* Painel "Mais detalhes": abre e fecha animando a largura, como no app (só em telas largas). */}
-              <AnimatePresence initial={false}>
-                {summaryOpen && (
-                  <motion.div
-                    key="summary"
-                    className="hidden shrink-0 overflow-clip [overflow-clip-margin:4px] lg:flex"
-                    initial={{ width: 0, marginLeft: -12, opacity: 0 }}
-                    animate={{ width: 320, marginLeft: 0, opacity: 1 }}
-                    exit={{ width: 0, marginLeft: -12, opacity: 0 }}
-                    transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-                  >
-                    <aside
-                      aria-label="Mais detalhes"
-                      className={cn(
-                        'theme-neutral flex w-80 shrink-0 flex-col rounded-xl bg-(--theme-bg)',
-                        panelShadow,
-                      )}
-                    >
-                      {/* As abas do app ("Detalhes" aberta; "Cenários" só de enfeite na prévia). */}
-                      <div className="flex border-b border-(--theme-border-strong) text-center text-sm font-semibold">
-                        <span className="relative flex-1 py-2 text-(--theme-text-900)">
-                          Detalhes
-                          <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-(--theme-accent)" />
-                        </span>
-                        <span className="flex-1 py-2 text-(--theme-text-500)">Cenários</span>
-                      </div>
-                      <div className="p-4">
-                        <dl className="mb-4 grid grid-cols-2 gap-3 border-b border-(--theme-border) pb-4">
-                          <div>
-                            <dt className="text-xs text-(--theme-text-500)">Horas</dt>
-                            <dd className="text-xl font-semibold text-(--theme-text-900) tabular-nums">
-                              {formatDuration(total)}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-(--theme-text-500)">Atividades</dt>
-                            <dd className="text-xl font-semibold text-(--theme-text-900) tabular-nums">
-                              {slots.length}
-                            </dd>
-                          </div>
-                        </dl>
-                        <ul className="space-y-3">
-                          {byCategory.map((c) => (
-                            <li key={c.name}>
-                              <div className="flex items-center justify-between gap-2 text-sm">
-                                <span className="flex min-w-0 items-center gap-2 text-(--theme-text-700)">
-                                  <span
-                                    className="size-2.5 shrink-0 rounded-full"
-                                    style={{ backgroundColor: c.color }}
-                                  />
-                                  <span className="truncate">{c.name}</span>
-                                </span>
-                                <span className="shrink-0 font-medium text-(--theme-text-900) tabular-nums">
-                                  {formatDuration(c.minutes)}
-                                </span>
-                              </div>
-                              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                                <div
-                                  className="h-full rounded-full transition-[width] duration-300"
-                                  style={{ width: `${(c.minutes / total) * 100}%`, backgroundColor: c.color }}
-                                />
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </aside>
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
           </div>
-        )}
+          {/* Abas dos cenários (como no app: a aberta com a linha de destaque em cima e o principal com a estrela). */}
+          <div className="flex h-[38px] shrink-0 items-stretch border-t border-(--theme-border-strong) bg-white">
+            {PREVIEW_SCENARIOS.map((name, i) => (
+              <span
+                key={name}
+                className={cn(
+                  '-mt-px flex shrink-0 items-center gap-1.5 border-t-2 border-r border-r-(--theme-border) py-2 pr-2 pl-3.5 text-sm',
+                  i === 0
+                    ? 'border-t-(--theme-accent) font-medium text-(--theme-text-900)'
+                    : 'border-t-transparent text-(--theme-text-500)',
+                )}
+              >
+                {i === 0 && <Star size={12} className="shrink-0 fill-current text-(--theme-accent)" />}
+                {name}
+                <ChevronDown size={14} className="text-(--theme-text-500)" />
+              </span>
+            ))}
+            <span className="mx-1 grid size-7 shrink-0 place-items-center self-center text-(--theme-text-500)">
+              <Plus size={16} />
+            </span>
+          </div>
+        </div>
+
+        <PreviewSidePanel open={detailsOpen} label="Detalhes">
+          <div className="p-4">
+            <dl className="mb-5 grid grid-cols-2 gap-3">
+              <div>
+                <dt className="text-xs text-(--theme-text-500)">Horas</dt>
+                <dd className="text-xl font-semibold text-(--theme-text-900) tabular-nums">{formatDuration(total)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-(--theme-text-500)">Atividades</dt>
+                <dd className="text-xl font-semibold text-(--theme-text-900) tabular-nums">{slots.length}</dd>
+              </div>
+            </dl>
+            <div role="tablist" aria-label="Resumo" className="mb-4 flex gap-4 border-b border-(--theme-border)">
+              {(
+                [
+                  ['categories', 'Por categoria'],
+                  ['days', 'Por dia'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === value}
+                  onClick={() => setTab(value)}
+                  className={cn(
+                    '-mb-px cursor-pointer border-b-2 pb-2 text-xs font-medium outline-none transition-colors',
+                    tab === value
+                      ? 'border-(--theme-text-900) text-(--theme-text-900)'
+                      : 'border-transparent text-(--theme-text-500) hover:text-(--theme-text-900)',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <ul className="space-y-3">
+              {tab === 'categories'
+                ? byCategory.map((c) => (
+                    <li key={c.name}>
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span className="flex min-w-0 items-center gap-2 text-(--theme-text-700)">
+                          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+                          <span className="truncate">{c.name}</span>
+                        </span>
+                        <span className="shrink-0 font-medium text-(--theme-text-900) tabular-nums">
+                          {formatDuration(c.minutes)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full transition-[width] duration-300"
+                          style={{ width: `${(c.minutes / total) * 100}%`, backgroundColor: c.color }}
+                        />
+                      </div>
+                    </li>
+                  ))
+                : PREVIEW_DAYS.map((d, day) => (
+                    <li key={d}>
+                      <div className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className="truncate text-(--theme-text-700)">{d}</span>
+                        <span className="shrink-0 font-medium text-(--theme-text-900) tabular-nums">
+                          {formatDuration(byDay[day])}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="flex h-full gap-px transition-[width] duration-300"
+                          style={{ width: `${(byDay[day] / busiest) * 100}%` }}
+                        >
+                          {schedule.days[day].map(([start, end, cat]) => (
+                            <span
+                              key={start}
+                              className="h-full first:rounded-l-full last:rounded-r-full"
+                              style={{ flexGrow: end - start, backgroundColor: PREVIEW_CATEGORIES[cat].color }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+            </ul>
+          </div>
+        </PreviewSidePanel>
       </div>
     </div>
   )
@@ -603,153 +823,482 @@ function GridPreview() {
 
 /* ---------- Prévia da agenda ---------- */
 
-/** Categorias que aparecem na prévia da agenda (os horários que se agendam), por cronograma. */
-const AGENDA_CATEGORIES = [['atendimento'], ['revisao', 'design'], ['mentoria']]
+type PreviewBooking = { title: string; description?: string; mode: 'presencial' | 'online'; place: string }
 
-/** Agendamentos da prévia: `cronograma-dia-linha` → o que foi agendado. */
-const PREVIEW_BOOKINGS: Record<
-  string,
-  { title: string; description?: string; mode: 'presencial' | 'online'; place: string }
-> = {
-  '0-0-2': { title: 'Atendimento: Marina Souza', mode: 'presencial', place: 'Sala 2' },
-  '1-0-10': { title: 'Revisão da tela de login', mode: 'online', place: 'meet.google.com/kfp-qzta-wre' },
-  '2-1-2': { title: 'Mentoria com a Ana', description: 'Plano de estudos do mês', mode: 'online', place: 'Online' },
-  '0-2-3': { title: 'Retorno: Lopes & Filhos', mode: 'presencial', place: 'Av. Brasil, 1200' },
-  '1-3-10': { title: 'Revisão do checkout', mode: 'online', place: 'Online' },
+/** Agendamentos da prévia: `professor-dia-linha` → o que foi agendado. */
+const PREVIEW_BOOKINGS: Record<string, PreviewBooking> = {
+  '0-0-2': { title: 'João Pedro · 7º A', description: 'Reposição de matemática', mode: 'presencial', place: 'Sala 4' },
+  '1-0-0': { title: 'Lucas Martins · 3º EM', description: 'Aula extra de inglês', mode: 'presencial', place: 'Sala 2' },
+  '2-0-2': { title: 'Beatriz Rocha · 9º B', mode: 'online', place: 'meet.google.com/kfp-qzta-wre' },
+  '0-1-2': { title: 'Maria Clara · 8º A', description: 'Aula extra antes da prova', mode: 'online', place: 'Online' },
+  '1-1-1': { title: 'Gabriel Nunes · 6º C', mode: 'presencial', place: 'Biblioteca' },
+  '2-2-0': {
+    title: 'Sofia Ribeiro · 1º EM',
+    description: 'Revisão de física',
+    mode: 'presencial',
+    place: 'Laboratório',
+  },
 }
 
-/** Altura da prévia da agenda: a mesma da grade (cabeçalho, linhas e rodapé), para a prévia não mudar de tamanho. */
-const AGENDA_HEIGHT = 37 + PREVIEW_ROWS.length * ROW + 37
+const STATUS_OPTIONS: { value: PreviewStatus; label: string }[] = [
+  { value: 'all', label: 'Todos' },
+  { value: 'free', label: 'Livres' },
+  { value: 'booked', label: 'Agendados' },
+]
 
 /**
- * Prévia da agenda, no visual do app: o título "Agenda" com o botão de novo agendamento, a barra de filtros (período,
- * situação, cronograma e categoria) e a semana de hoje, dia a dia, com os horários livres ("Livre · categoria") e os
- * agendados (título, descrição e local ou link) dos cronogramas da prévia.
+ * Prévia da agenda, no visual do app: o título "Agenda" com o botão dos filtros e a semana de hoje, dia a dia, com os
+ * horários livres ("Livre · tipo de aula") e os agendados (aluno, descrição e sala ou link). Ao lado, o painel dos
+ * filtros (situação, professores e tipos de aula), que filtra a lista de verdade.
  */
-function AgendaPreview() {
+function AgendaPreview({
+  filter,
+  onFilterChange,
+  filtersOpen,
+  onToggleFilters,
+}: {
+  filter: PreviewFilter
+  onFilterChange: (filter: PreviewFilter) => void
+  filtersOpen: boolean
+  onToggleFilters: () => void
+}) {
   const today = todayISO()
   const monday = weekOf(today).start
+  const marked = filter.teachers.length + filter.categories.length + (filter.status === 'all' ? 0 : 1)
   const days = PREVIEW_DAYS.map((_, day) => {
     const date = addDays(monday, day)
     const rows = PREVIEW_SCHEDULES.flatMap((schedule, s) =>
       schedule.days[day]
-        .filter(([, , cat]) => AGENDA_CATEGORIES[s].includes(cat))
+        .filter(([, , cat]) => BOOKABLE.has(cat))
         .map(([start, end, cat]) => ({
           key: `${s}-${day}-${start}`,
           start,
           end,
           s,
+          cat,
           schedule,
-          category: schedule.categories[cat],
+          category: PREVIEW_CATEGORIES[cat],
           booking: PREVIEW_BOOKINGS[`${s}-${day}-${start}`],
         })),
-    ).sort((a, b) => a.start - b.start || a.s - b.s)
+    )
+      .filter(
+        (r) =>
+          (filter.status === 'all' || (filter.status === 'booked') === !!r.booking) &&
+          (filter.teachers.length === 0 || filter.teachers.includes(r.s)) &&
+          (filter.categories.length === 0 || filter.categories.includes(r.cat)),
+      )
+      .sort((a, b) => a.start - b.start || a.s - b.s)
     return { date, rows }
   }).filter((d) => d.rows.length > 0)
 
+  const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
+
   return (
     <div className="flex min-w-0 flex-1 flex-col pr-3 pb-3">
-      {/* Header: "Agenda" no meio e, à direita, o novo agendamento. */}
-      <div className="-mr-3 grid min-h-15 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
-        <div />
-        <h2 className="text-center text-base font-semibold text-(--theme-text-900) sm:text-lg">Agenda</h2>
-        <div className="flex justify-end">
-          <span aria-hidden className="grid size-9 place-items-center rounded-full text-(--theme-text-500)">
-            <Plus size={20} />
-          </span>
-        </div>
-      </div>
-      <div
-        aria-hidden
-        className={cn('theme-neutral flex min-w-0 flex-col overflow-hidden rounded-xl bg-(--theme-bg)', panelShadow)}
-        style={{ height: AGENDA_HEIGHT }}
-      >
-        {/* Barra de filtros */}
-        <div className="flex shrink-0 items-center gap-2 overflow-hidden border-b border-(--theme-border) px-3 py-2.5">
-          <PreviewChip icon={<CalendarDays size={14} className="text-(--theme-icon)" />}>Esta semana</PreviewChip>
-          <PreviewChip>Todos</PreviewChip>
-          <PreviewChip>Profissional</PreviewChip>
-          <PreviewChip>Categoria</PreviewChip>
-        </div>
-        {/* Dias */}
-        <ol className="min-h-0 flex-1 space-y-4 overflow-hidden pt-2 pb-4">
-          {days.map((day) => {
-            const booked = day.rows.filter((r) => r.booking).length
-            return (
-              <li key={day.date}>
-                <h3 className="flex items-center gap-2 border-b border-(--theme-border-soft) px-4 py-2 text-sm font-semibold text-(--theme-text-800)">
-                  <span className="truncate first-letter:uppercase">{formatDateLong(day.date)}</span>
-                  {day.date === today && (
-                    <span className="shrink-0 rounded-full bg-(--theme-accent) px-2 py-0.5 text-[11px] font-semibold text-white">
-                      Hoje
-                    </span>
-                  )}
-                  <span className="ml-auto shrink-0 text-xs font-normal text-(--theme-text-500)">
-                    {day.rows.length} {day.rows.length === 1 ? 'horário' : 'horários'}
-                    {booked > 0 && ` · ${booked} ${booked === 1 ? 'agendado' : 'agendados'}`}
-                  </span>
-                </h3>
-                <ul>
-                  {day.rows.map((r) => (
-                    <li key={r.key} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                      <span className="w-24 shrink-0 text-(--theme-text-700) tabular-nums max-sm:hidden">
-                        {formatRange(rowMinutes(r.start), rowMinutes(r.end))}
-                      </span>
-                      <span className="flex w-32 shrink-0 items-center gap-2 text-(--theme-text-700) sm:w-44">
-                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold ring-1 ring-(--theme-border-strong)">
-                          {initials(r.schedule.name)}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block tabular-nums sm:hidden">
-                            {formatRange(rowMinutes(r.start), rowMinutes(r.end))}
-                          </span>
-                          <span className="block truncate max-sm:text-(--theme-text-500)">{r.schedule.name}</span>
-                        </span>
-                      </span>
-                      <span
-                        className="min-h-9 w-1 shrink-0 self-stretch rounded-full"
-                        style={{ backgroundColor: r.category.color }}
-                      />
-                      {r.booking ? (
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-(--theme-text-900)">{r.booking.title}</span>
-                          {r.booking.description && (
-                            <span className="block truncate text-(--theme-text-600)">{r.booking.description}</span>
-                          )}
-                          <span className="flex min-w-0 items-center gap-1.5 text-(--theme-text-500)">
-                            {r.booking.mode === 'presencial' ? (
-                              <MapPin size={16} className="shrink-0" />
-                            ) : (
-                              <Video size={16} className="shrink-0" />
-                            )}
-                            <span className="truncate">{r.booking.place}</span>
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="min-w-0 flex-1 truncate text-(--theme-text-500)">
-                          Livre <span className="text-(--theme-text-400)">· {r.category.name}</span>
+      <PreviewHeader
+        title="Agenda"
+        end={
+          <PreviewHeaderButton
+            label={filtersOpen ? 'Ocultar filtros' : 'Filtros'}
+            pressed={filtersOpen}
+            onClick={onToggleFilters}
+            dot={marked > 0}
+          >
+            <SlidersHorizontal size={18} />
+          </PreviewHeaderButton>
+        }
+      />
+      <div className="flex min-w-0 gap-3">
+        <div
+          aria-hidden
+          className={cn('theme-neutral min-w-0 flex-1 overflow-hidden rounded-xl bg-white', panelShadow)}
+          style={{ height: PREVIEW_HEIGHT }}
+        >
+          {days.length === 0 ? (
+            <p className="px-4 py-10 text-center text-sm text-(--theme-text-500)">
+              Nenhum horário com esses filtros nessas datas.
+            </p>
+          ) : (
+            <ol>
+              {days.map((day, i) => {
+                const booked = day.rows.filter((r) => r.booking).length
+                return (
+                  <li key={day.date} className={cn(i > 0 && 'border-t border-(--theme-border-strong)')}>
+                    <h4 className="flex items-center gap-2 border-b border-(--theme-border-strong) px-4 py-2 text-sm font-semibold text-(--theme-text-800)">
+                      <span className="truncate first-letter:uppercase">{formatDateLong(day.date)}</span>
+                      {day.date === today && (
+                        <span className="shrink-0 rounded-full bg-(--theme-accent) px-2 py-0.5 text-[11px] font-semibold text-white">
+                          Hoje
                         </span>
                       )}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            )
-          })}
-        </ol>
+                      <span className="ml-auto shrink-0 text-xs font-normal text-(--theme-text-500)">
+                        {day.rows.length} {day.rows.length === 1 ? 'horário' : 'horários'}
+                        {booked > 0 && ` · ${booked} ${booked === 1 ? 'agendado' : 'agendados'}`}
+                      </span>
+                    </h4>
+                    <ul>
+                      {day.rows.map((r) => (
+                        <li key={r.key} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                          <span className="w-24 shrink-0 text-(--theme-text-700) tabular-nums max-sm:hidden">
+                            {formatRange(rowMinutes(r.start), rowMinutes(r.end))}
+                          </span>
+                          <span className="flex w-32 shrink-0 items-center gap-2 text-(--theme-text-700) sm:w-36">
+                            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold ring-1 ring-(--theme-border-strong)">
+                              {initials(r.schedule.name)}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block tabular-nums sm:hidden">
+                                {formatRange(rowMinutes(r.start), rowMinutes(r.end))}
+                              </span>
+                              <span className="block truncate max-sm:text-(--theme-text-500)">{r.schedule.name}</span>
+                            </span>
+                          </span>
+                          <span
+                            className="min-h-9 w-1 shrink-0 self-stretch rounded-full"
+                            style={{ backgroundColor: r.category.color }}
+                          />
+                          {r.booking ? (
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium text-(--theme-text-900)">
+                                {r.booking.title}
+                              </span>
+                              {r.booking.description && (
+                                <span className="block truncate text-(--theme-text-600)">{r.booking.description}</span>
+                              )}
+                              <span className="flex min-w-0 items-center gap-1.5 text-(--theme-text-500)">
+                                {r.booking.mode === 'presencial' ? (
+                                  <MapPin size={16} className="shrink-0" />
+                                ) : (
+                                  <Video size={16} className="shrink-0" />
+                                )}
+                                <span className="truncate">{r.booking.place}</span>
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="min-w-0 flex-1 truncate text-(--theme-text-500)">
+                              Livre <span className="text-(--theme-text-400)">· {r.category.name}</span>
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </div>
+
+        <PreviewSidePanel open={filtersOpen} label="Filtros">
+          <PreviewFilterSection title="Período">
+            <span className="flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-(--theme-text-700) ring-1 ring-slate-200">
+              <CalendarDays size={16} className="text-(--theme-icon)" /> Esta semana
+            </span>
+          </PreviewFilterSection>
+          <PreviewFilterSection title="Situação">
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+              {STATUS_OPTIONS.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={filter.status === o.value}
+                  onClick={() => onFilterChange({ ...filter, status: o.value })}
+                  className={cn(
+                    'h-8 min-w-0 cursor-pointer truncate rounded-md px-1 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
+                    filter.status === o.value
+                      ? 'bg-white text-(--theme-text-900) shadow-sm'
+                      : 'text-(--theme-text-500) hover:text-(--theme-text-900)',
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </PreviewFilterSection>
+          <PreviewFilterSection title="Professores">
+            {PREVIEW_SCHEDULES.map((s, i) => (
+              <PreviewCheckRow
+                key={s.name}
+                checked={filter.teachers.includes(i)}
+                onClick={() => onFilterChange({ ...filter, teachers: toggle(filter.teachers, i) })}
+              >
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-semibold text-(--theme-text-600)">
+                  {initials(s.name)}
+                </span>
+                <span className="truncate">{s.name}</span>
+              </PreviewCheckRow>
+            ))}
+          </PreviewFilterSection>
+          <PreviewFilterSection title="Tipos de aula">
+            {[...BOOKABLE].map((key) => (
+              <PreviewCheckRow
+                key={key}
+                checked={filter.categories.includes(key)}
+                onClick={() => onFilterChange({ ...filter, categories: toggle(filter.categories, key) })}
+              >
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: PREVIEW_CATEGORIES[key].color }}
+                />
+                <span className="truncate">{PREVIEW_CATEGORIES[key].name}</span>
+              </PreviewCheckRow>
+            ))}
+          </PreviewFilterSection>
+        </PreviewSidePanel>
       </div>
     </div>
   )
 }
 
-/** Botão da barra de filtros da prévia (só a aparência). */
-function PreviewChip({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
+/** Uma seção do painel dos filtros da prévia: o título em maiúsculas e o conteúdo. */
+function PreviewFilterSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-full pr-2 pl-3 text-[13px] font-medium whitespace-nowrap text-(--theme-text-700) ring-1 ring-slate-200">
-      {icon}
+    <section className="border-b border-(--theme-border) p-4 last:border-b-0">
+      <h5 className="mb-2 text-xs font-semibold tracking-wide text-(--theme-text-500) uppercase">{title}</h5>
+      <div className="-mx-2 px-2">{children}</div>
+    </section>
+  )
+}
+
+/** Um item marcável dos filtros da prévia (professor ou tipo de aula). */
+function PreviewCheckRow({
+  checked,
+  onClick,
+  children,
+}: {
+  checked: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={onClick}
+      className="-mx-2 flex h-9 w-[calc(100%+1rem)] cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-sm text-(--theme-text-800) outline-none hover:bg-slate-100 focus-visible:bg-slate-100"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'grid size-4 shrink-0 place-items-center rounded border transition-colors',
+          checked ? 'border-(--theme-accent) bg-(--theme-accent) text-white' : 'border-slate-300 bg-white',
+        )}
+      >
+        {checked && <Check size={12} strokeWidth={3} />}
+      </span>
       {children}
-      <ChevronDown size={14} className="opacity-70" />
-    </span>
+    </button>
+  )
+}
+
+/* ---------- Identificação ---------- */
+
+/** Uma conversa típica, em mensagens: quem fala (a família ou a própria recepção) e o texto. */
+const PAINS: { from: 'family' | 'you'; text: string }[] = [
+  { from: 'family', text: '“O João faltou ontem, quando ele pode repor?”' },
+  { from: 'you', text: 'Você abre a planilha para ver quem tem horário, passa as opções e espera a resposta.' },
+  { from: 'family', text: '“Pode ser terça às 10h?”' },
+  { from: 'you', text: 'Outro aluno já pegou o horário. Começa tudo de novo.' },
+]
+
+const PAIN_POINTS = [
+  'Toda manhã, tirar print das aulas de cada professor e mandar um por um no WhatsApp.',
+  'A reposição mudou de horário e o professor chegou com o print de ontem.',
+  'Semana de prova é um caos: todo mundo quer aula de reforço ao mesmo tempo.',
+]
+
+/** Identificação: uma conversa típica (à esquerda) e as dores da rotina com planilha e prints (à direita). */
+function Pains() {
+  return (
+    <Section band eyebrow="Isso parece familiar?" title="Se a sua recepção funciona assim, você vai se reconhecer.">
+      <div className="grid items-center gap-12 lg:grid-cols-2">
+        {/* A conversa, no visual de um chat (sem ser de um app específico). */}
+        <div className="mx-auto w-full max-w-md rounded-3xl bg-neutral-100 p-5 sm:p-6">
+          <ul className="space-y-3">
+            {PAINS.map((m) => (
+              <li key={m.text} className={cn('flex', m.from === 'you' && 'justify-end')}>
+                <span
+                  className={cn(
+                    'max-w-[85%] rounded-2xl px-4 py-2.5 text-[15px] leading-snug text-pretty',
+                    m.from === 'family'
+                      ? cn('rounded-bl-md bg-white text-(--theme-text-900)', panelShadow)
+                      : 'rounded-br-md bg-slate-900 text-white',
+                  )}
+                >
+                  {m.text}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <ul className="space-y-5">
+            {PAIN_POINTS.map((point) => (
+              <li key={point} className="flex items-start gap-3">
+                <span className="mt-1 grid size-6 shrink-0 place-items-center rounded-full bg-red-50 text-red-600">
+                  <X size={14} strokeWidth={2.5} />
+                </span>
+                <span className="text-lg text-pretty text-(--theme-text-700)">{point}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-10 border-l-2 border-slate-900 pl-4 text-lg font-medium text-pretty">
+            O problema não é a sua organização. É fazer à mão, com planilha e print, o que uma agenda devia fazer
+            sozinha.
+          </p>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------- Como funciona ---------- */
+
+const STEPS: { title: string; text: string }[] = [
+  {
+    title: 'Monte a grade de cada professor',
+    text: 'Defina os dias e horários disponíveis de cada um e separe por tipo de aula (reposição, aula extra, reforço, plantão de dúvidas), cada tipo com a sua cor. Você faz isso uma vez.',
+  },
+  {
+    title: 'Agende direto nos horários livres',
+    text: 'Clique no horário, coloque o nome do aluno e pronto. Presencial, com a sala, ou online, com o link da aula. Precisa de um encaixe fora da grade? Também dá.',
+  },
+  {
+    title: 'Mande o link, não o print',
+    text: 'Cada professor recebe um link com a própria agenda. Abre no celular, sem login, e vê as aulas do dia. Se você remarcar, o link já mostra a mudança.',
+  },
+]
+
+/** A virada e o passo a passo: a grade de cada professor, a agenda com os livres e o link. */
+function HowItWorks() {
+  return (
+    <Section
+      id="como-funciona"
+      eyebrow="Como funciona"
+      title="Os horários de todos os professores, numa tela só."
+      text={
+        <>
+          A agenda junta a grade de cada professor e mostra, dia a dia, o que está{' '}
+          <strong className="font-semibold text-(--theme-text-900)">livre</strong> e o que já está{' '}
+          <strong className="font-semibold text-(--theme-text-900)">agendado</strong>. A família pergunta, você filtra
+          por professor ou tipo de aula e responde na hora.
+        </>
+      }
+    >
+      <ol className="grid gap-5 md:grid-cols-3">
+        {STEPS.map((step, i) => (
+          <li key={step.title} className={cn(cardClass, 'p-7')}>
+            <span className="grid size-11 place-items-center rounded-xl bg-slate-900 text-lg font-bold text-white">
+              {i + 1}
+            </span>
+            <h3 className="mt-5 text-lg font-semibold">{step.title}</h3>
+            <p className="mt-2 leading-relaxed text-pretty text-(--theme-text-600)">{step.text}</p>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  )
+}
+
+/* ---------- O fim do print da manhã ---------- */
+
+/** As aulas de hoje no link do professor (a prévia do celular). */
+const TEACHER_TODAY: { time: string; title: string; category: string; place: string; mode: 'presencial' | 'online' }[] =
+  [
+    { time: '09:00 – 10:00', title: 'João Pedro · 7º A', category: 'reposicao', place: 'Sala 4', mode: 'presencial' },
+    { time: '10:00 – 11:00', title: 'Maria Clara · 8º A', category: 'reforco', place: 'Online', mode: 'online' },
+    {
+      time: '13:00 – 14:00',
+      title: 'Plantão de dúvidas',
+      category: 'plantao',
+      place: 'Biblioteca',
+      mode: 'presencial',
+    },
+  ]
+
+/** O fim do print da manhã: antes e agora e, ao lado, o celular do professor com o link aberto. */
+function MorningLink() {
+  return (
+    <Section
+      band
+      eyebrow={
+        <>
+          <Link2 size={15} className="text-(--theme-icon)" /> Link do professor
+        </>
+      }
+      title="O fim do print das 7 da manhã."
+      text="Os professores já sabem as aulas do dia. Sem você mandar nada."
+    >
+      <div className="grid items-center gap-12 lg:grid-cols-2">
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-neutral-100 p-6">
+            <p className="text-sm font-semibold tracking-wide text-(--theme-text-500) uppercase">Antes</p>
+            <p className="mt-2 text-lg text-pretty text-(--theme-text-700)">
+              Abrir a planilha, recortar o dia de cada professor, mandar no WhatsApp e torcer para nada mudar.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-slate-900 p-6 text-white">
+            <p className="text-sm font-semibold tracking-wide text-white/60 uppercase">Agora</p>
+            <p className="mt-2 text-lg text-pretty">
+              Cada professor tem o link da agenda dele. Abriu, viu as aulas do dia, com o nome do aluno, o horário e a
+              sala ou o link.
+            </p>
+          </div>
+          <p className="flex items-center gap-2 pt-2 text-lg font-semibold text-pretty">
+            <Check size={20} className="shrink-0 text-green-600" />
+            Você manda o link uma vez. Ele vale para o ano letivo inteiro.
+          </p>
+        </div>
+
+        {/* Celular com o link do professor aberto (só a aparência). */}
+        <div aria-hidden className="mx-auto w-full max-w-xs">
+          <div className="rounded-[2.5rem] bg-slate-900 p-3 shadow-[0_30px_80px_-30px_rgb(15_23_42/0.45)]">
+            <div className="overflow-hidden rounded-[2rem] bg-neutral-100">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-6 pb-3">
+                <Logo className="size-7" />
+                <span className="text-sm font-semibold">{PREVIEW_SCHEDULES[0].name}</span>
+                <span />
+              </div>
+              <div className="theme-neutral mx-2 mb-2 rounded-2xl bg-white pb-2">
+                <p className="flex items-center gap-2 border-b border-(--theme-border-soft) px-4 py-2.5 text-sm font-semibold">
+                  Hoje
+                  <span className="ml-auto text-xs font-normal text-(--theme-text-500)">
+                    {TEACHER_TODAY.length} aulas
+                  </span>
+                </p>
+                <ul>
+                  {TEACHER_TODAY.map((item) => (
+                    <li key={item.time} className="flex gap-3 px-4 py-2.5 text-sm">
+                      <span
+                        className="w-1 shrink-0 self-stretch rounded-full"
+                        style={{ backgroundColor: PREVIEW_CATEGORIES[item.category].color }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs text-(--theme-text-500) tabular-nums">{item.time}</span>
+                        <span className="block truncate font-medium">{item.title}</span>
+                        <span className="flex items-center gap-1.5 text-(--theme-text-500)">
+                          {item.mode === 'presencial' ? <MapPin size={14} /> : <Video size={14} />}
+                          {item.place}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex justify-around border-t border-(--theme-border) bg-white pt-2 pb-4 text-[11px] font-medium text-(--theme-text-500)">
+                <span className="flex flex-col items-center gap-0.5 text-(--theme-text-900)">
+                  <CalendarDays size={18} /> Agenda
+                </span>
+                <span className="flex flex-col items-center gap-0.5">
+                  <Layers size={18} /> Cronograma
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Section>
   )
 }
 
@@ -757,202 +1306,159 @@ function PreviewChip({ icon, children }: { icon?: ReactNode; children: ReactNode
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   {
-    icon: <CalendarRange size={20} />,
-    title: 'Monte a escala em minutos',
-    text: 'Marque os horários de cada pessoa direto na semana e repita a mesma rotina nos outros dias.',
-  },
-  {
-    icon: <CalendarDays size={20} />,
-    title: 'Saiba quem está livre',
-    text: 'Os horários livres de toda a equipe numa só agenda, dia a dia. Encontre um horário sem trocar mensagens.',
-  },
-  {
     icon: <CalendarCheck size={20} />,
-    title: 'Agende atendimentos e reuniões',
-    text: 'Reserve um horário livre com o assunto e o local ou o link da chamada. Todo mundo sabe onde e quando.',
-  },
-  {
-    icon: <CalendarPlus size={20} />,
-    title: 'Encaixes de última hora',
-    text: 'Surgiu um compromisso fora da rotina? Agende na data e no horário que precisar.',
-  },
-  {
-    icon: <Users size={20} />,
-    title: 'Um cronograma para cada profissional',
-    text: 'Cada profissional com os seus dias e horários, e todos reunidos na mesma agenda.',
+    title: 'Nenhum aluno no mesmo horário',
+    text: 'O que está agendado sai dos livres. Você vê o dia de cada professor antes de confirmar.',
   },
   {
     icon: <Tags size={20} />,
-    title: 'A semana fácil de entender',
-    text: 'Atendimento, reunião, almoço: cada tipo de atividade com a sua cor, para ler a rotina num olhar.',
+    title: 'Cada tipo de aula com a sua cor',
+    text: 'Reposição, aula extra, reforço, plantão de dúvidas: separe por tipo e leia a semana num olhar.',
   },
   {
-    icon: <ChartPie size={20} />,
-    title: 'Horas bem distribuídas',
-    text: 'Veja quanto tempo cada pessoa dedica a atendimentos, reuniões e intervalos ao longo da semana.',
+    icon: <Video size={20} />,
+    title: 'Presencial ou online',
+    text: 'Coloque a sala ou o link da aula no agendamento: você e o professor sabem onde e quando.',
+  },
+  { icon: <Undo2 size={20} />, title: 'Errou? Desfaz.', text: 'Excluiu uma aula sem querer? Um Ctrl+Z volta atrás.' },
+  {
+    icon: <Smartphone size={20} />,
+    title: 'Na recepção ou no celular',
+    text: firebaseEnabled
+      ? 'Use no computador da recepção ou no celular. Tudo fica salvo na conta da escola.'
+      : 'Use no computador da recepção ou no celular, direto no navegador.',
   },
   {
     icon: <Printer size={20} />,
-    title: 'No mural ou no celular',
-    text: 'Imprima a semana para deixar à vista de todos ou consulte a agenda pelo celular.',
+    title: 'Quer a grade no mural? Imprime.',
+    text: 'A grade semanal de cada professor numa folha A4, com a legenda das cores.',
   },
-  firebaseEnabled
-    ? {
-        icon: <Sparkles size={20} />,
-        title: 'Grátis, é só entrar',
-        text: 'Entre com a sua conta do Google e comece a usar. Seus cronogramas abrem em qualquer dispositivo.',
-      }
-    : {
-        icon: <Sparkles size={20} />,
-        title: 'Grátis e sem cadastro',
-        text: 'Abra e comece a usar. Seus cronogramas ficam salvos no seu navegador.',
-      },
 ]
 
 function Features() {
   return (
-    <section className="mx-auto max-w-6xl px-6 py-20">
-      <div className="mx-auto max-w-2xl text-center">
-        <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Tudo o que a sua semana precisa</h2>
-        <p className="mt-4 text-lg text-pretty text-(--theme-text-600)">
-          Monte a escala da equipe e agende os horários livres em minutos, sem planilhas e sem complicação.
-        </p>
-      </div>
-      <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <Section
+      id="recursos"
+      eyebrow="Recursos"
+      title="Tudo o que a recepção precisa para marcar aulas."
+      text={'Do "tem horário?" no WhatsApp até o professor saber das aulas do dia, sem planilha e sem print.'}
+    >
+      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((f) => (
-          <li
-            key={f.title}
-            className="theme-neutral rounded-2xl bg-white p-6 shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]"
-          >
-            <span className="grid size-10 place-items-center rounded-xl bg-slate-100 text-(--theme-icon)">
-              {f.icon}
-            </span>
-            <h3 className="mt-4 font-semibold">{f.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-(--theme-text-600)">{f.text}</p>
+          <li key={f.title} className={cn(cardClass, 'p-7')}>
+            <IconTile>{f.icon}</IconTile>
+            <h3 className="mt-5 text-lg font-semibold">{f.title}</h3>
+            <p className="mt-2 leading-relaxed text-pretty text-(--theme-text-600)">{f.text}</p>
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   )
 }
 
-/** Cenários de exemplo da prévia: nome, atividades e horas. */
-const SHOWCASE_SCENARIOS = [
-  { id: 'atual', name: 'Escala atual', stats: '24 atividades · 32h' },
-  { id: 'ferias', name: 'Férias de julho', stats: '18 atividades · 24h' },
-  { id: 'novo', name: 'Novo horário de atendimento', stats: '26 atividades · 35h' },
+/* ---------- Perguntas frequentes ---------- */
+
+const FAQ: { question: string; answer: string }[] = [
+  {
+    question: 'Preciso instalar alguma coisa?',
+    answer: firebaseEnabled
+      ? 'Não. Funciona no navegador, no computador e no celular. É só entrar com uma conta Google.'
+      : 'Não. Funciona no navegador, no computador e no celular.',
+  },
+  {
+    question: 'Os professores precisam criar conta?',
+    answer: 'Não. Eles recebem um link e abrem direto, só para ver as próprias aulas.',
+  },
+  {
+    question: 'E se eu remarcar uma reposição depois de mandar o link?',
+    answer: 'O link se atualiza sozinho. O professor sempre vê a agenda mais recente.',
+  },
 ]
 
-/**
- * Seção dos cenários do cronograma: texto e, ao lado, uma prévia da aba "Cenários" do app. Clicar num
- * cenário da prévia faz dele o principal (estrela) e muda o que a "agenda" de exemplo mostra.
- */
-function ScenariosShowcase() {
-  const [mainId, setMainId] = useState(SHOWCASE_SCENARIOS[0].id)
-  const main = SHOWCASE_SCENARIOS.find((v) => v.id === mainId)!
+/** Perguntas frequentes, abrindo uma de cada vez (a primeira começa aberta). */
+function Faq() {
+  const [open, setOpen] = useState<string | null>(FAQ[0].question)
+  const reduceMotion = useReducedMotion()
   return (
-    <section className="mx-auto max-w-6xl px-6 py-20">
-      <div className="grid items-center gap-12 lg:grid-cols-2">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-medium text-(--theme-text-700) shadow-[0_1px_3px_0_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.04)]">
-            <Layers size={15} className="text-(--theme-icon)" /> Cenários
-          </span>
-          <h2 className="mt-4 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-            Faça mudanças sem afetar a agenda
-          </h2>
-          <p className="mt-4 text-lg text-pretty text-(--theme-text-600)">
-            Planeje a próxima escala enquanto a atual continua valendo. Crie cenários para editar à vontade e, quando
-            estiver tudo certo, escolha qual será o principal.
-          </p>
-        </div>
-
-        {/* Prévia da aba "Cenários", no mesmo card do painel "Mais detalhes" do app. */}
-        <div className="theme-neutral mx-auto w-full max-w-md">
-          <div className={cn('rounded-2xl bg-(--theme-bg) p-2', panelShadow)}>
-            <h3 className="border-b border-(--theme-border-strong) py-2 text-center text-sm font-semibold text-(--theme-text-900)">
-              Cenários
-            </h3>
-            <ul className="space-y-1 p-2 pt-3">
-              {SHOWCASE_SCENARIOS.map((v) => {
-                const isMain = v.id === mainId
-                return (
-                  <li key={v.id}>
-                    <button
-                      type="button"
-                      onClick={() => setMainId(v.id)}
-                      aria-pressed={isMain}
-                      className={cn(
-                        'flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
-                        isMain ? 'bg-(--theme-accent)/10' : 'hover:bg-slate-100',
-                      )}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium text-(--theme-text-900)">{v.name}</span>
-                          <AnimatePresence initial={false}>
-                            {isMain && (
-                              <motion.span
-                                key="star"
-                                initial={{ scale: 0, rotate: -45 }}
-                                animate={{ scale: 1, rotate: 0 }}
-                                exit={{ scale: 0 }}
-                                transition={{ type: 'spring', stiffness: 500, damping: 22 }}
-                                className="shrink-0 text-(--theme-accent)"
-                              >
-                                <Star size={14} aria-hidden className="fill-current" />
-                              </motion.span>
-                            )}
-                          </AnimatePresence>
-                        </span>
-                        <span className="block truncate text-xs text-(--theme-text-500)">{v.stats}</span>
-                      </span>
-                      {!isMain && (
-                        <span className="hidden shrink-0 text-xs font-medium text-(--theme-text-500) sm:inline">
-                          Usar na agenda
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-            <div className="m-2 mt-1 flex items-center justify-center gap-1.5 rounded-full border border-dashed border-(--theme-border-strong) py-2 text-sm font-medium text-(--theme-text-600)">
-              <Plus size={15} /> Novo cenário
-            </div>
-          </div>
-          {/* O que a agenda usa: muda junto com o principal. */}
-          <p className="mt-4 flex items-center justify-center gap-2 text-sm text-(--theme-text-600)">
-            <CalendarCheck size={16} className="text-(--theme-icon)" />
-            Na agenda agora:
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={main.id}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.15 }}
-                className="font-semibold text-(--theme-text-900)"
+    <Section id="perguntas" band narrow eyebrow="Perguntas frequentes" title="Ficou alguma dúvida?">
+      <ul className="divide-y divide-slate-900/10 border-y border-slate-900/10">
+        {FAQ.map(({ question, answer }) => {
+          const expanded = open === question
+          return (
+            <li key={question}>
+              <button
+                type="button"
+                onClick={() => setOpen(expanded ? null : question)}
+                aria-expanded={expanded}
+                className="flex w-full cursor-pointer items-center gap-4 py-5 text-left text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
               >
-                {main.name}
-              </motion.span>
-            </AnimatePresence>
-          </p>
-        </div>
-      </div>
-    </section>
+                <span className="min-w-0 flex-1">{question}</span>
+                <ChevronDown
+                  size={20}
+                  className={cn('shrink-0 text-(--theme-text-500) transition-transform', expanded && 'rotate-180')}
+                />
+              </button>
+              <AnimatePresence initial={false}>
+                {expanded && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
+                    className="overflow-hidden"
+                  >
+                    <p className="pb-5 leading-relaxed text-pretty text-(--theme-text-600)">{answer}</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
   )
 }
+
+/* ---------- Chamada final e rodapé ---------- */
 
 function FinalCta({ onCreate }: Props) {
   return (
-    <section className="mx-auto max-w-6xl px-6 py-10">
-      <div className="rounded-3xl bg-(--theme-icon) px-6 py-16 text-center text-white">
-        <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Organize a próxima semana hoje</h2>
-        <p className="mx-auto mt-4 max-w-lg text-lg text-pretty text-white/75">
-          Comece com um cronograma em branco, adicione as atividades da equipe e agende os horários livres na agenda.
-        </p>
-        <CreateButton className="mt-8 bg-white text-(--theme-icon) hover:bg-white/90" onClick={onCreate} />
+    <section className="py-20 sm:py-28">
+      <div className={container}>
+        <div className="rounded-3xl bg-slate-900 px-6 py-16 text-center text-white sm:px-12 sm:py-20">
+          <h2 className="mx-auto max-w-3xl text-3xl font-bold tracking-tight text-balance sm:text-5xl">
+            A próxima “quando ele pode repor?” você responde em segundos.
+          </h2>
+          <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-pretty text-white/70">
+            Troque a planilha e os prints por uma agenda que mostra os horários livres dos professores e avisa cada um
+            sozinha.
+          </p>
+          <div className="mt-10 flex justify-center">
+            <CreateButton className="bg-white text-slate-900 hover:bg-white/90" onClick={onCreate} />
+          </div>
+          <p className="mt-4 text-sm text-white/60">{START_NOTE}</p>
+        </div>
       </div>
     </section>
+  )
+}
+
+function Footer() {
+  return (
+    <footer className="border-t border-slate-900/5">
+      <div
+        className={cn(
+          container,
+          'flex flex-col items-center justify-between gap-4 py-10 text-sm text-(--theme-text-500) sm:flex-row',
+        )}
+      >
+        <Brand />
+        <p>
+          {firebaseEnabled
+            ? 'A agenda da escola fica salva na sua conta do Google.'
+            : 'A agenda da escola fica salva neste navegador.'}
+        </p>
+      </div>
+    </footer>
   )
 }

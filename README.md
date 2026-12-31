@@ -6,11 +6,18 @@ rotas continua `schedule`), e **categorias** compartilhadas por todos. O tema de
 30 minutos (por padrão de segunda a sábado, das 08:00 às 21:00; configurável por cronograma), com criação,
 movimentação e redimensionamento de atividades por clique e arraste.
 
-**Landing page:** é a página inicial (`/`), com "Abrir o app" (vai para a agenda). É uma landing page
-(`src/pages/landing.tsx`: hero, prévia interativa do app — começa na agenda da semana de hoje, com horários livres e
-agendados; clicando numa bolinha, a grade de um dos três cronogramas de exemplo, com o painel "Mais detalhes"; o logo volta à agenda —, recursos (cronograma, agenda,
-agendamentos, filtros, categorias, cenários, resumo…), uma seção sobre os cenários (texto e uma prévia da aba Cenários em que clicar num
-cenário faz dele o principal e muda o "Na agenda agora") e chamada final). "Criar cronograma" abre, por cima da landing (`/?new=schedule`), o modal
+**Landing page:** é a página inicial (`/`), com "Entrar" ou "Abrir o app" (vai para a agenda) e atalhos para as
+seções no header fixo. É uma landing page com a copy voltada para escolas (a recepção que marca reposições, aulas
+extras e reforço com os professores pelo WhatsApp), sempre nas cores padrão do app (`.landing-theme` no index.css: não
+segue o tema escolhido no app, e não há escolha de tema na landing). Seções, alternando o fundo cinza da página e
+faixas brancas, todas com o mesmo esqueleto (selo, título, texto e conteúdo) (`src/pages/landing.tsx`): hero com a
+prévia interativa do app, no visual atual dele (a barra lateral com o logo, Agenda, Professores, o +, as bolinhas e a
+engrenagem) — começa na agenda da semana de hoje, com horários livres e agendados de três professores de exemplo e
+tipos de aula (reposição, aula extra, reforço, plantão de dúvidas), e o botão dos filtros abre o painel ao lado
+(situação, professores e tipos de aula, que filtram a lista); clicando numa bolinha, a grade do professor, com as abas
+dos cenários embaixo e o "Mais detalhes" (por categoria ou por dia) —, identificação (uma conversa típica e as dores da
+rotina com planilha e prints), como funciona (3 passos), o fim do print da manhã (antes/agora e um celular com o link do
+professor aberto), recursos (6), perguntas frequentes (3, uma aberta por vez) e a chamada final. "Criar a agenda da minha escola" abre, por cima da landing (`/?new=schedule`), o modal
 "Novo profissional" (Cancelar volta para onde estava). Sem nenhum cronograma (primeiro acesso, ou todos excluídos), o app abre
 na agenda, com o aviso "Nenhum profissional ainda" e o botão **Novo profissional**.
 
@@ -342,7 +349,6 @@ src/
 │   ├── mobile-tab-bar.tsx      # celular: barra de abas para trocar entre Agenda, Cronogramas e Configurações
 │   ├── settings-sections.tsx   # seções das configurações (Conta, Categorias), do modal e da página
 │   ├── logo.tsx                # logo do app (blocos nas cores do tema) com a animação de hover e clique
-│   ├── theme-menu.tsx          # botão "Tema" da landing (Padrão + cores do Tailwind)
 │   ├── tooltip.tsx             # botão com tooltip (Base UI)
 │   ├── color-palette-picker.tsx  # paleta de cores (popover da cor da categoria)
 │   ├── action-menu.tsx         # menu de ações (Menu do Base UI, com submenus): bolinha do cronograma e atividades

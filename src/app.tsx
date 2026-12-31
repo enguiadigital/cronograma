@@ -39,7 +39,6 @@ import type { AppointmentValues } from './hooks/use-appointment-form'
 import { AgendaPage } from './pages/agenda-page'
 import { SchedulePage } from './pages/schedule-page'
 import { ScheduleSidebar } from './components/schedule-sidebar'
-import { ThemeMenu } from './components/theme-menu'
 import { LoadingScreen } from './components/loading-screen'
 import { Logo } from './components/logo'
 import { loadSelectedScheduleId, loadTheme, saveSelectedScheduleId, saveTheme } from './data/schedule-repository'
@@ -1541,7 +1540,6 @@ export default function App() {
           <Landing
             // Sem login, "Criar cronograma" abre antes o "Entrar"; ao entrar, o "Novo profissional" (por cima da landing).
             onCreate={signedOut ? () => openLogin('/?new=schedule') : openNewSchedule}
-            themeMenu={<ThemeMenu value={theme} onChange={setTheme} />}
             onOpenApp={!signedOut ? () => void navigate({ to: '/agenda' }) : undefined}
             onSignIn={signedOut ? () => openLogin() : undefined}
           />
