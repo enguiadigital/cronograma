@@ -265,3 +265,10 @@ export const isBookable = (category: Category) => category.bookable !== false
 /** A agenda ainda não perguntou quais categorias aceitam agendamentos: nenhuma tem a escolha guardada. */
 export const bookableUnset = (categories: Category[]) =>
   categories.length > 0 && categories.every((c) => c.bookable === undefined)
+
+/**
+ * A agenda precisa perguntar quais categorias aceitam agendamentos: ainda não perguntou, ou nenhuma aceita (todas
+ * foram desmarcadas). Sem nenhuma categoria, não (antes é preciso criá-las).
+ */
+export const needsBookableChoice = (categories: Category[]) =>
+  bookableUnset(categories) || (categories.length > 0 && !categories.some(isBookable))

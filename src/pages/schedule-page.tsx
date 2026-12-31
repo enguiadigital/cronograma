@@ -1,4 +1,5 @@
-import { ChevronLeft, Plus } from 'lucide-react'
+import { ChevronLeft, Plus, Users } from 'lucide-react'
+import { EmptyState } from '../components/empty-state'
 import type { ReactNode } from 'react'
 import { DetailsPanel, DetailsToggle } from '../components/details-panel'
 import { Legend } from '../components/legend'
@@ -54,13 +55,17 @@ export function SchedulePage({
   if (!schedule || !scenario) {
     return (
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="grid flex-1 place-items-center border-t border-(--theme-border) p-10 text-center">
-          <div>
-            <p className="font-medium text-(--theme-text-800)">Nenhum profissional ainda</p>
-            <button type="button" onClick={onCreateSchedule} className="btn btn-primary mt-3">
-              <Plus size={16} /> Novo profissional
-            </button>
-          </div>
+        <div className="flex flex-1 border-t border-(--theme-border)">
+          <EmptyState
+            icon={<Users size={24} />}
+            title="Nenhum profissional ainda"
+            text="Cadastre cada profissional com o cronograma da semana dele. Os horários livres aparecem na agenda, prontos para agendar."
+            action={
+              <button type="button" onClick={onCreateSchedule} className="btn btn-primary">
+                <Plus size={16} /> Novo profissional
+              </button>
+            }
+          />
         </div>
       </main>
     )

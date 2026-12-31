@@ -5,6 +5,7 @@ import {
   NO_FILTER,
   agendaDays,
   bookableUnset,
+  needsBookableChoice,
   filterSlots,
   formatDateRange,
   DEFAULT_AGENDA_PREFS,
@@ -187,6 +188,13 @@ describe('categorias que aceitam agendamentos', () => {
     expect(bookableUnset(d.categories)).toBe(true)
     expect(bookableUnset([])).toBe(false)
     expect(bookableUnset([{ ...d.categories[0], bookable: true }, d.categories[1]])).toBe(false)
+    // Pergunta de novo se nenhuma aceita (todas desmarcadas); uma nova (sem a escolha) aceita.
+    const none = d.categories.map((c) => ({ ...c, bookable: false }))
+    expect(needsBookableChoice(d.categories)).toBe(true)
+    expect(needsBookableChoice(none)).toBe(true)
+    expect(needsBookableChoice([...none, { id: 'nova', name: 'Nova', color: '#000' }])).toBe(false)
+    expect(needsBookableChoice([{ ...d.categories[0], bookable: true }, ...none.slice(1)])).toBe(false)
+    expect(needsBookableChoice([])).toBe(false)
   })
   it('a escolha é guardada nos dados', () => {
     const d = data()

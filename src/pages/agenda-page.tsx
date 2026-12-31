@@ -1,4 +1,16 @@
-import { CalendarCheck, Check, MapPin, NotebookPen, Plus, SlidersHorizontal, Tags, Video } from 'lucide-react'
+import {
+  CalendarCheck,
+  CalendarX2,
+  Check,
+  MapPin,
+  NotebookPen,
+  Plus,
+  SearchX,
+  SlidersHorizontal,
+  Tags,
+  Video,
+} from 'lucide-react'
+import { EmptyState } from '../components/empty-state'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadAgendaPrefs, saveAgendaPrefs } from '../data/schedule-repository'
@@ -6,7 +18,7 @@ import type { AgendaDay, AgendaFilter, AgendaPeriod, AgendaView, DateRange, Date
 import {
   NO_FILTER,
   agendaDays,
-  bookableUnset,
+  needsBookableChoice,
   filterSlots,
   parseAgendaPrefs,
   isBookable,
@@ -128,7 +140,7 @@ export function AgendaPage({
   }
   // Sem cronograma, ou configurando as categorias (ver AgendaDays): sem filtros.
   const setup =
-    data.schedules.length === 0 || (!readOnly && (data.categories.length === 0 || bookableUnset(data.categories)))
+    data.schedules.length === 0 || (!readOnly && (data.categories.length === 0 || needsBookableChoice(data.categories)))
   // Marcados: cada cronograma e categoria, e a situação (livres ou agendados).
   const marked = active.scheduleIds.length + active.categoryIds.length + (active.status === 'all' ? 0 : 1)
 
@@ -166,13 +178,13 @@ export function AgendaPage({
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Header: no meio, o título (no celular, à esquerda o logo). */}
-      {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão) e os filtros. */}
+      {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão; só com profissionais e categorias que aceitam agendamentos) e os filtros. */}
       <PageHeader
         title={title}
         start={headerStart}
         end={
           <div className="-mr-1 flex items-center gap-1">
-            {!readOnly && onNewAppointment && (
+            {!readOnly && onNewAppointment && !setup && (
               <TooltipButton
                 data-new-appointment
                 onClick={onNewAppointment}
@@ -218,7 +230,7 @@ export function AgendaPage({
           )}
         >
           {data.schedules.length === 0 ? (
-            <EmptyState onCreate={onCreateSchedule} />
+            <NoSchedules onCreate={onCreateSchedule} />
           ) : (
             <AgendaDays
               data={data}
@@ -258,25 +270,21 @@ export function AgendaPage({
   )
 }
 
-function EmptyState({ onCreate }: { onCreate?: () => void }) {
+/** Agenda sem nenhum profissional: o convite para criar o primeiro. */
+function NoSchedules({ onCreate }: { onCreate?: () => void }) {
   return (
-    <div className="grid flex-1 place-items-center p-10 text-center">
-      <div className="max-w-sm">
-        <span className="mx-auto grid size-12 place-items-center rounded-full bg-slate-100 text-(--theme-icon)">
-          <NotebookPen size={22} />
-        </span>
-        <p className="mt-4 font-medium text-(--theme-text-900)">Nenhum profissional ainda</p>
-        <p className="mt-1 text-sm text-(--theme-text-500)">
-          A agenda mostra, dia a dia, os horários dos cronogramas dos profissionais. Adicione um profissional para
-          começar.
-        </p>
-        {onCreate && (
-          <button type="button" onClick={onCreate} className="btn btn-primary mt-5">
+    <EmptyState
+      icon={<NotebookPen size={24} />}
+      title="Nenhum profissional ainda"
+      text="A agenda mostra, dia a dia, os horários dos cronogramas dos profissionais. Adicione um profissional para começar."
+      action={
+        onCreate && (
+          <button type="button" onClick={onCreate} className="btn btn-primary">
             <Plus size={16} /> Novo profissional
           </button>
-        )}
-      </div>
-    </div>
+        )
+      }
+    />
   )
 }
 
@@ -317,8 +325,9 @@ function AgendaDays({
   // Sem nenhuma categoria, pede para criar (depois de criadas, vem a pergunta).
   // (Só para ver: nada disso; a agenda aparece como está.)
   if (!readOnly && data.categories.length === 0) return <NoCategories onCreate={onManageCategories} />
-  if (!readOnly && bookableUnset(data.categories))
-    return <BookableSetup categories={data.categories} onSave={onSaveBookable} onManage={onManageCategories} />
+  // Também quando nenhuma aceita (todas desmarcadas em Configurações › Categorias): sem elas, não há horário livre.
+  if (!readOnly && needsBookableChoice(data.categories))
+    return <BookableSetup categories={data.categories} onSave={onSaveBookable} />
 
   return (
     <>
@@ -337,24 +346,26 @@ function AgendaDays({
         />
       ) : (
         /* Só a lista rola. */
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', withSlots.length === 0 && 'flex')}>
           {withSlots.length === 0 ? (
-            <div className="px-4 py-10 text-center text-sm text-(--theme-text-500)">
-              <p>
-                {filtering
-                  ? 'Nenhum horário com esses filtros nessas datas.'
-                  : 'Nenhum horário nessas datas. Os horários vêm dos cronogramas dos profissionais.'}
-              </p>
-              {filtering && (
-                <button
-                  type="button"
-                  onClick={() => onFilterChange(NO_FILTER)}
-                  className="btn btn-secondary btn-sm mt-3"
-                >
-                  Limpar filtros
-                </button>
-              )}
-            </div>
+            filtering ? (
+              <EmptyState
+                icon={<SearchX size={24} />}
+                title="Nenhum horário com esses filtros"
+                text="Nenhum horário nessas datas combina com os filtros marcados."
+                action={
+                  <button type="button" onClick={() => onFilterChange(NO_FILTER)} className="btn btn-secondary">
+                    Limpar filtros
+                  </button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<CalendarX2 size={24} />}
+                title="Nenhum horário nessas datas"
+                text="Os horários vêm dos cronogramas dos profissionais. Escolha outro período ou monte os cronogramas."
+              />
+            )
           ) : (
             <ol>
               {withSlots.map((day, i) => (
@@ -538,99 +549,83 @@ const rowClass =
  */
 function NoCategories({ onCreate }: { onCreate: () => void }) {
   return (
-    <section
-      aria-labelledby="no-categories-title"
-      className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10 text-center"
-    >
-      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-(--theme-icon)">
-        <Tags size={22} />
-      </span>
-      <h3 id="no-categories-title" className="mt-4 text-lg font-semibold text-balance text-(--theme-text-900)">
-        Crie as categorias primeiro
-      </h3>
-      <p className="mt-1.5 max-w-md text-sm text-pretty text-(--theme-text-600)">
-        Os horários da agenda vêm dos cronogramas dos profissionais, e cada atividade tem uma categoria (ex.:
-        Atendimento, Reunião). Depois de criar, escolha quais podem receber agendamentos.
-      </p>
-      <button type="button" onClick={onCreate} className="btn btn-primary mt-6">
-        Criar categorias
-      </button>
-    </section>
+    <div className="flex min-h-0 flex-1 overflow-y-auto">
+      <EmptyState
+        icon={<Tags size={24} />}
+        title="Crie as categorias primeiro"
+        text="Os horários da agenda vêm dos cronogramas dos profissionais, e cada atividade tem uma categoria (ex.: Atendimento, Reunião). Depois de criar, escolha quais podem receber agendamentos."
+        action={
+          <button type="button" onClick={onCreate} className="btn btn-primary">
+            Criar categorias
+          </button>
+        }
+      />
+    </div>
   )
 }
 
 /**
- * Configuração da agenda, na primeira vez (enquanto nenhuma categoria tem a escolha guardada): ocupa a área toda,
- * centralizada, no lugar dos filtros e dos horários. Pergunta quais categorias podem receber agendamentos; todas
- * começam desmarcadas e tocar numa marca ou desmarca ("Salvar" só com pelo menos uma marcada). "Salvar" guarda a escolha nas categorias (as desmarcadas deixam de
- * aparecer como horários livres) e a agenda aparece. "Gerenciar categorias" abre Configurações › Categorias.
+ * Quais categorias podem receber agendamentos: na primeira vez (nenhuma tem a escolha guardada) e sempre que nenhuma
+ * aceita (todas desmarcadas), a mesma tela, no visual das telas vazias, no lugar dos filtros e dos horários. Todas
+ * começam desmarcadas e tocar numa marca ou desmarca ("Salvar" só com pelo menos uma marcada). "Salvar" guarda a
+ * escolha nas categorias (as desmarcadas deixam de aparecer como horários livres) e a agenda aparece.
  */
-function BookableSetup({
-  categories,
-  onSave,
-  onManage,
-}: {
-  categories: Category[]
-  onSave: (categoryIds: string[]) => void
-  onManage: () => void
-}) {
+function BookableSetup({ categories, onSave }: { categories: Category[]; onSave: (categoryIds: string[]) => void }) {
   const [checked, setChecked] = useState<string[]>([])
   const toggle = (id: string) => setChecked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   return (
-    <section
-      aria-labelledby="bookable-setup-title"
-      className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10 text-center"
-    >
-      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-(--theme-icon)">
-        <CalendarCheck size={22} />
-      </span>
-      <h3 id="bookable-setup-title" className="mt-4 text-lg font-semibold text-balance text-(--theme-text-900)">
-        Quais categorias podem receber agendamentos?
-      </h3>
-      <div
-        role="group"
-        aria-label="Categorias que aceitam agendamentos"
-        className="mt-6 flex max-w-lg flex-wrap justify-center gap-2"
-      >
-        {categories.map((c) => {
-          const on = checked.includes(c.id)
-          return (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggle(c.id)}
-              className={cn(
-                'inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm ring-1 transition outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
-                on
-                  ? 'font-medium text-(--theme-text-900) ring-(--theme-border-strong)'
-                  : 'text-(--theme-text-500) ring-(--theme-border) hover:bg-slate-50',
-              )}
+    <div className="flex min-h-0 flex-1 overflow-y-auto">
+      <EmptyState
+        icon={<CalendarCheck size={24} />}
+        wide
+        title="Quais categorias podem receber agendamentos?"
+        text="Só as atividades dessas categorias aparecem como horários livres na agenda."
+        action={
+          <>
+            <div
+              role="group"
+              aria-label="Categorias que aceitam agendamentos"
+              className="flex flex-wrap justify-center gap-2"
             >
-              <span
-                aria-hidden
-                className={cn('size-2.5 shrink-0 rounded-full transition-opacity', !on && 'opacity-40')}
-                style={{ backgroundColor: c.color }}
-              />
-              <span>{c.name}</span>
-              {on && <Check size={14} className="-mr-0.5 shrink-0 text-(--theme-accent)" />}
-            </button>
-          )
-        })}
-      </div>
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
-        <button type="button" onClick={onManage} className="btn btn-secondary">
-          <Tags size={16} aria-hidden /> Gerenciar categorias
-        </button>
-        <button
-          type="button"
-          disabled={checked.length === 0}
-          onClick={() => onSave(checked)}
-          className="btn btn-primary"
-        >
-          Salvar
-        </button>
-      </div>
-    </section>
+              {categories.map((c) => {
+                const on = checked.includes(c.id)
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggle(c.id)}
+                    className={cn(
+                      'inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm ring-1 transition outline-none focus-visible:ring-2 focus-visible:ring-(--theme-accent)',
+                      on
+                        ? 'font-medium text-(--theme-text-900) ring-(--theme-border-strong)'
+                        : 'text-(--theme-text-500) ring-(--theme-border) hover:bg-slate-50',
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn('size-2.5 shrink-0 rounded-full transition-opacity', !on && 'opacity-40')}
+                      style={{ backgroundColor: c.color }}
+                    />
+                    <span>{c.name}</span>
+                    {on && <Check size={14} className="-mr-0.5 shrink-0 text-(--theme-accent)" />}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="mt-8 flex justify-center">
+              <button
+                type="button"
+                disabled={checked.length === 0}
+                onClick={() => onSave(checked)}
+                className="btn btn-primary"
+              >
+                Salvar
+              </button>
+            </div>
+          </>
+        }
+      />
+    </div>
   )
 }

@@ -2,6 +2,7 @@ import { Link, useParams } from '@tanstack/react-router'
 import { CalendarDays, LayoutGrid } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { DetailsPanel, DetailsToggle } from '../components/details-panel'
+import { EmptyState } from '../components/empty-state'
 import { SMALL_SCREEN } from '../components/drawer-styles'
 import { LoadingScreen } from '../components/loading-screen'
 import { Logo } from '../components/logo'
@@ -267,12 +268,8 @@ function SharedGrid({
 /** Link sem cronograma (não existe mais, ou falha ao abrir): o aviso no meio da tela. */
 function Message({ title, text }: { title: string; text: string }) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-(--theme-bg) p-6 text-center">
-      <div>
-        <Logo className="mx-auto size-10" />
-        <p className="mt-4 font-medium text-(--theme-text-900)">{title}</p>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-(--theme-text-500)">{text}</p>
-      </div>
+    <div className="flex min-h-dvh bg-(--theme-bg)">
+      <EmptyState art={<Logo className="size-14" />} title={title} text={text} />
     </div>
   )
 }

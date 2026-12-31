@@ -1,4 +1,5 @@
-import { MapPin, Video } from 'lucide-react'
+import { CalendarX2, MapPin, Video } from 'lucide-react'
+import { EmptyState } from './empty-state'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { AgendaDay, DatedSlot } from '../lib/agenda'
@@ -88,9 +89,13 @@ export function AgendaGrid({ days, schedules, today, activeSlotKey, onOpenSlot, 
 
   if (shown.length === 0)
     return (
-      <p className="min-h-0 flex-1 px-4 py-10 text-center text-sm text-(--theme-text-500)">
-        Nenhum horário nessas datas.
-      </p>
+      <div className="flex min-h-0 flex-1 overflow-y-auto">
+        <EmptyState
+          icon={<CalendarX2 size={24} />}
+          title="Nenhum horário nessas datas"
+          text="Os horários vêm dos cronogramas dos profissionais. Escolha outro período ou monte os cronogramas."
+        />
+      </div>
     )
 
   return (

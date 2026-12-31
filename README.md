@@ -174,9 +174,10 @@ algo muda). O logo fica à esquerda do título de cada aba.
 - **Categorias que aceitam agendamentos:** só as atividades das categorias que aceitam aparecem como horários livres
   (e só elas entram no filtro de Categoria). Enquanto nenhuma categoria tem essa escolha guardada, a agenda mostra só a
   pergunta **"Quais categorias podem receber agendamentos?"**, centralizada na área toda (sem filtros nem horários),
-  com todas desmarcadas: tocar numa marca ou desmarca e **Salvar** (com pelo menos uma marcada) guarda a escolha e mostra a agenda (um Ctrl+Z desfaz); **Gerenciar categorias** abre Configurações › Categorias. Sem nenhuma categoria, a agenda mostra no lugar **"Crie as categorias primeiro"**, com
+  com todas desmarcadas: tocar numa marca ou desmarca e **Salvar** (com pelo menos uma marcada) guarda a escolha e mostra a agenda (um Ctrl+Z desfaz). Enquanto a agenda mostra essa pergunta (ou falta profissional ou categoria), o + do novo agendamento não aparece. Sem nenhuma categoria, a agenda mostra no lugar **"Crie as categorias primeiro"**, com
   **Criar categorias** (abre Configurações › Categorias); criadas, vem a pergunta. Depois, muda-se pelo botão de calendário de cada
-  categoria em Configurações › Categorias. Categorias novas aceitam.
+  categoria em Configurações › Categorias; se nenhuma aceitar mais (todas desmarcadas), a agenda volta a mostrar a
+  mesma pergunta. Categorias novas aceitam.
 - **Agendar** (na agenda): clique num horário livre ("Livre · categoria"; no computador, "Agendar" aparece no hover; no
   celular, o +) para abrir um popover no centro da tela (na horizontal), com o topo no topo da linha, que fica destacada (perto do fim
   da tela, ele sobe e termina no fim da linha) (no celular, um drawer que sobe de baixo; fecha com Esc, clique
@@ -341,6 +342,7 @@ src/
 │   ├── categories-editor.tsx   # lista de categorias do modal: editar, cor, reordenar (Motion), excluir; campo "Nova categoria"
 │   ├── settings-panels.tsx     # seções das Configurações: Conta (e o tema) e Categorias
 │   ├── details-panel.tsx       # "Mais detalhes": o botão do header e o painel ao lado da grade / drawer (app e link compartilhado)
+│   ├── empty-state.tsx         # tela vazia padrão (ilustração ou ícone, título, texto e ação): profissionais, agenda, link
 │   ├── share-dialog.tsx        # modal "Compartilhar" (menu do cronograma): criar link, copiar, parar
 │   ├── view-popover.tsx        # popovers só para ver (link compartilhado): a atividade e o horário/agendamento
 │   ├── grid-settings-editor.tsx  # campos da grade: dias da semana e período
