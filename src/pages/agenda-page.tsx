@@ -10,6 +10,7 @@ import {
   SearchX,
   SlidersHorizontal,
   Tags,
+  Users,
   Video,
 } from 'lucide-react'
 import { EmptyState } from '../components/empty-state'
@@ -36,7 +37,7 @@ import { lastPointerWasTouch } from '../lib/pointer'
 import { formatRange } from '../lib/time'
 import { useMediaQuery } from '../hooks/use-media-query'
 import type { AppData, Category } from '../types'
-import { AgendaFiltersContent } from '../components/agenda-filters-panel'
+import { CategoryChecks, FilterPopover, ScheduleChecks } from '../components/agenda-filters'
 import { AgendaGrid } from '../components/agenda-grid'
 import { SidePanel } from '../components/details-panel'
 import { useSidePanel } from '../hooks/use-details-panel'
@@ -71,7 +72,10 @@ type Props = {
    * de cronograma (é um só); os horários não são clicáveis e o período e os filtros não ficam salvos.
    */
   readOnly?: boolean
-  /** Título do header (padrão: "Agenda"; no link compartilhado, o nome do cronograma). */
+  /**
+   * Título do header (no link compartilhado, o nome do cronograma; o período fica no painel dos filtros). Sem ele, o
+   * título é o período: tocar abre os atalhos e o calendário.
+   */
   title?: string
   /** Sem nenhum cronograma: o botão "Novo cronograma" do aviso. */
   onCreateSchedule?: () => void
@@ -97,8 +101,8 @@ const RANGE_PRESETS: PeriodPreset[] = [
 
 /**
  * A agenda (caderno de agendamento): uma visualização dos horários das atividades dos cronogramas, dia a dia, num
- * período — por padrão, a semana de hoje. No header, à direita, o "Novo agendamento" e o botão dos filtros, que abre
- * o painel ao lado (como o "Mais detalhes"; no celular, um drawer) com o período, os cronogramas e as categorias. No meio, os horários e, embaixo, a situação (todos, livres ou
+ * período — por padrão, hoje. No header, no meio, o período (tocar abre os atalhos e o calendário); à direita, o "Novo agendamento" e o botão dos filtros, que abre
+ * o painel ao lado (como o "Mais detalhes"; no celular, um drawer) com os cronogramas e as categorias. No meio, os horários e, embaixo, a situação (todos, livres ou
  * agendados) em abas e, à direita delas, o botão que troca entre lista e grade. Clicar num horário
  * agenda (ou abre o agendamento).
  */
@@ -113,7 +117,7 @@ export function AgendaPage({
   onSaveBookable,
   onManageCategories,
   readOnly = false,
-  title = 'Agenda',
+  title,
   onCreateSchedule,
 }: Props) {
   const today = todayISO()
@@ -143,8 +147,6 @@ export function AgendaPage({
   // Sem cronograma, ou configurando as categorias (ver AgendaDays): sem filtros.
   const setup =
     data.schedules.length === 0 || (!readOnly && (data.categories.length === 0 || needsBookableChoice(data.categories)))
-  // Marcados: cada cronograma e categoria (a situação fica nas abas embaixo da agenda).
-  const marked = active.scheduleIds.length + active.categoryIds.length
 
   // Datas escolhidas: se forem as de hoje ou as da semana, marca essa opção.
   const pickRange = (r: DateRange) => {
@@ -156,23 +158,19 @@ export function AgendaPage({
 
   // Período (no painel dos filtros): atalhos (hoje, amanhã, esta semana…) e o calendário. No celular, um mês só.
   const oneMonth = useMediaQuery('(max-width: 767px)')
+  // No link compartilhado (o título é o nome do profissional), o período fica no painel dos filtros.
+  const periodPanel = !!title && !setup
   const filtersContent = (sectionClassName: string) => (
-    <AgendaFiltersContent
-      period={
-        <PeriodPicker
-          range={range}
-          presets={RANGE_PRESETS}
-          onChange={pickRange}
-          months={oneMonth ? 1 : 2}
-          className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-(--theme-text-700) ring-1 ring-slate-200 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-400 [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&>span]:text-left"
-        />
-      }
-      schedules={readOnly ? [] : data.schedules}
-      categories={bookable}
-      filter={active}
-      onFilterChange={setFilter}
-      sectionClassName={sectionClassName}
-    />
+    <section className={sectionClassName}>
+      <h3 className="mb-2 text-xs font-semibold tracking-wide text-(--theme-text-500) uppercase">Período</h3>
+      <PeriodPicker
+        range={range}
+        presets={RANGE_PRESETS}
+        onChange={pickRange}
+        months={oneMonth ? 1 : 2}
+        className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-(--theme-text-700) ring-1 ring-slate-200 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-400 [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&>span]:text-left"
+      />
+    </section>
   )
 
   return (
@@ -180,7 +178,22 @@ export function AgendaPage({
       {/* Header: no meio, o título (no celular, à esquerda o logo). */}
       {/* À direita: agendar algo fora dos horários do cronograma (o popover abre embaixo do botão; só com profissionais e categorias que aceitam agendamentos) e os filtros. */}
       <PageHeader
-        title={title}
+        title={
+          // O título é o período (com a setinha, abre os atalhos e o calendário); configurando ou sem profissionais, "Agenda".
+          title ??
+          (setup ? (
+            'Agenda'
+          ) : (
+            <PeriodPicker
+              variant="title"
+              range={range}
+              presets={RANGE_PRESETS}
+              onChange={pickRange}
+              months={oneMonth ? 1 : 2}
+              className="-my-1 inline-flex max-w-full cursor-pointer items-center gap-1 rounded-lg px-2 py-1 align-middle outline-none hover:bg-slate-900/5 focus-visible:ring-2 focus-visible:ring-(--theme-accent) data-popup-open:bg-slate-900/5"
+            />
+          ))
+        }
         start={headerStart}
         end={
           <div className="-mr-1 flex items-center gap-1">
@@ -197,23 +210,17 @@ export function AgendaPage({
                 <Plus size={20} />
               </TooltipButton>
             )}
-            {!setup && (
-              // Filtros: abre e fecha o painel (aberto, fica com o fundo branco); com algum filtro marcado, um ponto.
+            {periodPanel && (
+              // Filtros (só no link compartilhado, com o período): abre e fecha o painel (aberto, fica com o fundo branco).
               <TooltipButton
                 onClick={filtersPanel.toggle}
                 content={filtersPanel.shown ? 'Ocultar filtros' : 'Filtros'}
                 side="bottom"
-                aria-label={marked ? `Filtros (${marked} marcados)` : 'Filtros'}
+                aria-label="Filtros"
                 aria-pressed={filtersPanel.shown}
                 className={cn('btn-icon relative', filtersPanel.shown && 'bg-white text-(--theme-icon)')}
               >
                 <SlidersHorizontal size={18} />
-                {marked > 0 && (
-                  <span
-                    aria-hidden
-                    className="absolute top-1.5 right-1.5 size-2 rounded-full bg-(--theme-accent) ring-2 ring-(--theme-bg)"
-                  />
-                )}
               </TooltipButton>
             )}
           </div>
@@ -239,6 +246,8 @@ export function AgendaPage({
               onFilterChange={setFilter}
               view={view}
               onViewChange={setView}
+              // Um dia só, com o período no título (que já mostra a data): a lista e a grade não repetem o dia.
+              dayInTitle={!title && range.start === range.end}
               activeSlotKey={activeSlotKey}
               onOpenSlot={onOpenSlot}
               onSlotContextMenu={onSlotContextMenu}
@@ -248,8 +257,8 @@ export function AgendaPage({
             />
           )}
         </div>
-        {/* Filtros: o painel ao lado da agenda (em telas menores, o drawer). */}
-        {!setup && (
+        {/* Filtros (só no link compartilhado): o painel ao lado da agenda (em telas menores, o drawer). */}
+        {periodPanel && (
           <SidePanel
             state={filtersPanel}
             mobile={oneMonth}
@@ -297,6 +306,7 @@ function AgendaDays({
   onFilterChange,
   view,
   onViewChange,
+  dayInTitle,
   activeSlotKey,
   onOpenSlot,
   onSlotContextMenu,
@@ -310,6 +320,8 @@ function AgendaDays({
   active: AgendaFilter
   view: AgendaView
   onViewChange: (view: AgendaView) => void
+  /** O dia já está no título do header: a lista e a grade ficam sem o cabeçalho do dia. */
+  dayInTitle: boolean
   activeSlotKey: string | null
   onFilterChange: (filter: AgendaFilter) => void
   onOpenSlot: (slot: DatedSlot) => void
@@ -346,6 +358,7 @@ function AgendaDays({
           onOpenSlot={onOpenSlot}
           onSlotContextMenu={onSlotContextMenu}
           readOnly={readOnly}
+          dayInTitle={dayInTitle}
         />
       ) : (
         /* Só a lista rola. */
@@ -374,27 +387,29 @@ function AgendaDays({
               {withSlots.map((day, i) => (
                 // Linha em cima de cada dia (menos o primeiro), como na grade.
                 <li key={day.date} className={cn(i > 0 && 'border-t border-(--theme-border-strong)')}>
-                  {/* Dia: fica no topo enquanto rola os horários dele. */}
-                  <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b border-(--theme-border-strong) bg-(--theme-bg)/95 px-4 py-2 text-sm font-semibold text-(--theme-text-800) backdrop-blur">
-                    <span className="min-w-0 truncate first-letter:uppercase">{formatDateLong(day.date)}</span>
-                    {day.date === today && (
-                      <span className="shrink-0 rounded-full bg-(--theme-accent) px-2 py-0.5 text-[11px] font-semibold text-white">
-                        Hoje
+                  {/* Dia: fica no topo enquanto rola os horários dele (sem ele quando o título já mostra o dia). */}
+                  {!dayInTitle && (
+                    <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b border-(--theme-border-strong) bg-(--theme-bg)/95 px-4 py-2 text-sm font-semibold text-(--theme-text-800) backdrop-blur">
+                      <span className="min-w-0 truncate first-letter:uppercase">{formatDateLong(day.date)}</span>
+                      {day.date === today && (
+                        <span className="shrink-0 rounded-full bg-(--theme-accent) px-2 py-0.5 text-[11px] font-semibold text-white">
+                          Hoje
+                        </span>
+                      )}
+                      <span className="ml-auto shrink-0 text-xs font-normal whitespace-nowrap text-(--theme-text-500)">
+                        {/* No celular, curto: agendados/horários (ex.: 1/3). */}
+                        <span className="sm:hidden">
+                          {booked(day) > 0
+                            ? `${booked(day)}/${day.slots.length}`
+                            : `${day.slots.length} ${day.slots.length === 1 ? 'horário' : 'horários'}`}
+                        </span>
+                        <span className="max-sm:hidden">
+                          {day.slots.length} {day.slots.length === 1 ? 'horário' : 'horários'}
+                          {booked(day) > 0 && ` · ${booked(day)} ${booked(day) === 1 ? 'agendado' : 'agendados'}`}
+                        </span>
                       </span>
-                    )}
-                    <span className="ml-auto shrink-0 text-xs font-normal whitespace-nowrap text-(--theme-text-500)">
-                      {/* No celular, curto: agendados/horários (ex.: 1/3). */}
-                      <span className="sm:hidden">
-                        {booked(day) > 0
-                          ? `${booked(day)}/${day.slots.length}`
-                          : `${day.slots.length} ${day.slots.length === 1 ? 'horário' : 'horários'}`}
-                      </span>
-                      <span className="max-sm:hidden">
-                        {day.slots.length} {day.slots.length === 1 ? 'horário' : 'horários'}
-                        {booked(day) > 0 && ` · ${booked(day)} ${booked(day) === 1 ? 'agendado' : 'agendados'}`}
-                      </span>
-                    </span>
-                  </h3>
+                    </h3>
+                  )}
                   <ul>
                     {day.slots.map((slot) => {
                       const { appointment } = slot
@@ -541,6 +556,38 @@ function AgendaDays({
       <StatusTabs
         value={active.status}
         onChange={(status) => onFilterChange({ ...active, status })}
+        filters={
+          <>
+            {!readOnly && data.schedules.length > 0 && (
+              <FilterPopover
+                icon={<Users size={16} />}
+                label="Profissionais"
+                count={active.scheduleIds.length}
+                onClear={() => onFilterChange({ ...active, scheduleIds: [] })}
+              >
+                <ScheduleChecks
+                  schedules={data.schedules}
+                  value={active.scheduleIds}
+                  onChange={(scheduleIds) => onFilterChange({ ...active, scheduleIds })}
+                />
+              </FilterPopover>
+            )}
+            {data.categories.some(isBookable) && (
+              <FilterPopover
+                icon={<Tags size={16} />}
+                label="Categorias"
+                count={active.categoryIds.length}
+                onClear={() => onFilterChange({ ...active, categoryIds: [] })}
+              >
+                <CategoryChecks
+                  categories={data.categories.filter(isBookable)}
+                  value={active.categoryIds}
+                  onChange={(categoryIds) => onFilterChange({ ...active, categoryIds })}
+                />
+              </FilterPopover>
+            )}
+          </>
+        }
         view={view}
         onViewChange={onViewChange}
       />
@@ -562,10 +609,13 @@ const STATUS_OPTIONS: { value: AgendaFilter['status']; label: string }[] = [
 function StatusTabs({
   value,
   onChange,
+  filters,
   view,
   onViewChange,
 }: {
   value: AgendaFilter['status']
+  /** À direita, antes do botão de lista ou grade: os filtros de profissionais e de categorias. */
+  filters: ReactNode
   onChange: (status: AgendaFilter['status']) => void
   view: AgendaView
   /** À direita: um botão alterna entre lista e grade (mostra o ícone da outra visualização). */
@@ -596,12 +646,13 @@ function StatusTabs({
           )
         })}
       </div>
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-2">{filters}</div>
       <TooltipButton
         onClick={() => onViewChange(next)}
         content={next === 'grid' ? 'Ver em grade' : 'Ver em lista'}
         side="top"
         aria-label={next === 'grid' ? 'Ver em grade' : 'Ver em lista'}
-        className="mr-1.5 ml-auto grid size-7 shrink-0 cursor-pointer place-items-center self-center rounded-md text-(--theme-text-500) outline-none hover:bg-slate-900/5 hover:text-(--theme-text-900) focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
+        className="mr-1.5 ml-0.5 grid size-7 shrink-0 cursor-pointer place-items-center self-center rounded-md text-(--theme-text-500) outline-none hover:bg-slate-900/5 hover:text-(--theme-text-900) focus-visible:ring-2 focus-visible:ring-(--theme-accent)"
       >
         {next === 'grid' ? <LayoutGrid size={16} /> : <List size={16} />}
       </TooltipButton>

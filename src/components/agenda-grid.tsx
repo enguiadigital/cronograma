@@ -22,6 +22,8 @@ type Props = {
   onSlotContextMenu?: (slot: DatedSlot, x: number, y: number) => void
   /** Só para ver (link compartilhado): o clique abre o horário só para ver, sem o menu do botão direito. */
   readOnly: boolean
+  /** O dia já está no título do header (um dia só): sem a linha do dia. */
+  dayInTitle?: boolean
 }
 
 /** Coluna dos agendamentos sem cronograma (avulsos), quando algum dia tem um. */
@@ -35,7 +37,16 @@ const NO_SCHEDULE = '__avulsos__'
  * como na lista; o botão direito abre as opções. Com um dia só, as linhas esticam para ocupar a altura toda; ao abrir
  * (ou trocar de período), rola até hoje, se estiver nele.
  */
-export function AgendaGrid({ days, schedules, today, activeSlotKey, onOpenSlot, onSlotContextMenu, readOnly }: Props) {
+export function AgendaGrid({
+  days,
+  schedules,
+  today,
+  activeSlotKey,
+  onOpenSlot,
+  onSlotContextMenu,
+  readOnly,
+  dayInTitle,
+}: Props) {
   const shown = days.filter((d) => d.slots.length > 0)
   const allSlots = shown.flatMap((d) => d.slots)
 
@@ -148,35 +159,37 @@ export function AgendaGrid({ days, schedules, today, activeSlotKey, onOpenSlot, 
             // linha do dia: presa no topo, ela não dobra a linha do cabeçalho.
             className={cn(i > 0 && 'border-t border-(--theme-border-strong)')}
           >
-            {/* Linha do dia (fica no topo, embaixo do cabeçalho, enquanto rola os horários dele). */}
-            <h3
-              data-day-row
-              className="sticky z-25 flex items-center border-b border-(--theme-border-strong) bg-(--theme-bg)/95 py-2 text-sm font-semibold text-(--theme-text-800) backdrop-blur"
-              style={{ top: headerHeight }}
-            >
-              {/* (o texto fica parado à esquerda ao rolar na horizontal) */}
-              <span className="sticky left-0 flex min-w-0 items-center gap-2 px-4">
-                <span className="truncate first-letter:uppercase">{formatDateLong(day.date)}</span>
-                {day.date === today && (
-                  <span className="shrink-0 rounded-full bg-(--theme-accent) px-2 py-0.5 text-[11px] font-semibold text-white">
-                    Hoje
+            {/* Linha do dia (fica no topo, embaixo do cabeçalho, enquanto rola os horários dele; sem ela quando o título já mostra o dia). */}
+            {!dayInTitle && (
+              <h3
+                data-day-row
+                className="sticky z-25 flex items-center border-b border-(--theme-border-strong) bg-(--theme-bg)/95 py-2 text-sm font-semibold text-(--theme-text-800) backdrop-blur"
+                style={{ top: headerHeight }}
+              >
+                {/* (o texto fica parado à esquerda ao rolar na horizontal) */}
+                <span className="sticky left-0 flex min-w-0 items-center gap-2 px-4">
+                  <span className="truncate first-letter:uppercase">{formatDateLong(day.date)}</span>
+                  {day.date === today && (
+                    <span className="shrink-0 rounded-full bg-(--theme-accent) px-2 py-0.5 text-[11px] font-semibold text-white">
+                      Hoje
+                    </span>
+                  )}
+                </span>
+                {/* As contagens no lado oposto, como na lista (paradas à direita ao rolar na horizontal). */}
+                <span className="sticky right-0 ml-auto shrink-0 px-4 text-xs font-normal whitespace-nowrap text-(--theme-text-500)">
+                  {/* No celular, curto: agendados/horários (ex.: 1/3). */}
+                  <span className="sm:hidden">
+                    {booked(day) > 0
+                      ? `${booked(day)}/${day.slots.length}`
+                      : `${day.slots.length} ${day.slots.length === 1 ? 'horário' : 'horários'}`}
                   </span>
-                )}
-              </span>
-              {/* As contagens no lado oposto, como na lista (paradas à direita ao rolar na horizontal). */}
-              <span className="sticky right-0 ml-auto shrink-0 px-4 text-xs font-normal whitespace-nowrap text-(--theme-text-500)">
-                {/* No celular, curto: agendados/horários (ex.: 1/3). */}
-                <span className="sm:hidden">
-                  {booked(day) > 0
-                    ? `${booked(day)}/${day.slots.length}`
-                    : `${day.slots.length} ${day.slots.length === 1 ? 'horário' : 'horários'}`}
+                  <span className="max-sm:hidden">
+                    {day.slots.length} {day.slots.length === 1 ? 'horário' : 'horários'}
+                    {booked(day) > 0 && ` · ${booked(day)} ${booked(day) === 1 ? 'agendado' : 'agendados'}`}
+                  </span>
                 </span>
-                <span className="max-sm:hidden">
-                  {day.slots.length} {day.slots.length === 1 ? 'horário' : 'horários'}
-                  {booked(day) > 0 && ` · ${booked(day)} ${booked(day) === 1 ? 'agendado' : 'agendados'}`}
-                </span>
-              </span>
-            </h3>
+              </h3>
+            )}
 
             <div className="flex">
               {/* Coluna fixa dos horários (só as horas cheias com rótulo). */}

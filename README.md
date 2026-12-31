@@ -160,19 +160,21 @@ prévia da landing.
 - **Excluir** (menu do cronograma): exclui o cronograma e as atividades dele, após confirmação (um Ctrl+Z desfaz).
 - **Agenda** (caderno de agendamento; o logo no topo da barra lateral; no celular, a aba **Agenda**,
   a página principal): uma visualização dos horários das atividades de todos os cronogramas, dia a dia, num
-  intervalo de datas — por padrão, sempre a **semana de hoje** (segunda a domingo). No header, à direita do **+** (novo
-  agendamento), o botão **Filtros** (com um ponto quando há cronograma ou categoria marcados) abre um painel ao lado da
-  agenda, igual ao "Mais detalhes" (em telas menores, um drawer que sobe de baixo; aberto ou fechado como da última
-  vez), com as seções **Período**, **Profissionais** e **Categorias** (caixas de
-  marcar; nenhuma marcada = todos; "Todos" desmarca a seção e **Limpar filtros**, tudo). O **período** é um botão
+  intervalo de datas — por padrão, sempre **hoje**. No meio do header, no lugar do título, fica o **período** (o nome em
+  negrito com a setinha; num dia só, também a data — "Hoje, 31 de dez."; fora de hoje, amanhã e ontem, o dia da semana
+  ("Quarta-feira, 24 de dezembro") — e a lista e a grade ficam sem o cabeçalho do dia; sem profissionais ou configurando as categorias, "Agenda"); à direita, o **+** (novo
+  agendamento). No link compartilhado, cujo título é o nome do profissional, o **Período** fica num painel aberto pelo
+  botão **Filtros** (ao lado da agenda; em telas menores, um drawer). O **período** é um botão
   com o nome do atalho escolhido (ex.: "Hoje", o padrão) ou as datas ("22 de dez. a 24 de dez."),
   que abre um painel no estilo do app: à esquerda, os atalhos — **Hoje**, **Amanhã**, **Ontem**, **Esta semana**,
   **Próxima semana**, **Semana passada**, **Este mês**, **Próximo mês** (tocar num já aplica e fecha; o escolhido fica
   com ✓) —; ao lado, o calendário do [baseui-cn](https://www.baseui-cn.com/docs/components/date-picker) (dois meses; no
   celular, um, com os atalhos numa faixa em cima; semanas de segunda a domingo) para marcar início e fim, que só vale ao
   tocar em **Aplicar** (embaixo, as datas marcadas e **Cancelar**).
-  Embaixo da agenda, a **situação** em abas, iguais às dos cenários embaixo da grade: **Todos**, **Livres** e **Agendados**; à direita, um botão alterna entre
-  **lista** e **grade** (mostra o ícone da outra visualização).
+  Embaixo da agenda, a **situação** em abas, iguais às dos cenários embaixo da grade: **Todos**, **Livres** e **Agendados**; à direita, os ícones que filtram
+  **Profissionais** e **Categorias** (cada um abre, acima dele, a lista para marcar; nenhuma marcada = todos; com algum
+  marcado, o ícone fica destacado com um ponto e "Todos" desmarca) e um botão que alterna entre **lista** e **grade**
+  (mostra o ícone da outra visualização).
   Em cada dia, os horários ficam em ordem de início e, no mesmo horário, na ordem dos cronogramas. O dia de hoje aparece com a etiqueta "Hoje"; dias
   sem horário não aparecem. Para voltar à grade de um cronograma, abra-o pela lista de **Profissionais**. As opções da agenda — situação, cronogramas,
   categorias, visualização e o painel dos filtros — também (`cronograma:agenda`), e voltam como estavam. O período não fica guardado: a agenda abre sempre em **Hoje**.
@@ -337,7 +339,7 @@ src/
 │   ├── date-field.tsx          # campo de data padrão (agendamento): digitável (DD/MM/AAAA, hoje, amanhã…) + calendário
 │   ├── time-field.tsx          # campo de hora padrão (agendamento, atividade, período da grade): texto livre + sugestões
 │   ├── period-picker.tsx       # período da agenda: atalhos + calendário (o DateRangePicker do baseui-cn)
-│   ├── agenda-filters-panel.tsx  # filtros da agenda (painel lateral/drawer): período, cronogramas, categorias
+│   ├── agenda-filters.tsx      # filtros do rodapé da agenda: popover com a lista de profissionais ou de categorias
 │   ├── agenda-grid.tsx         # agenda em grade: os dias em linhas, os horários à esquerda e os cronogramas em colunas
 │   ├── ui/                     # copiados do baseui-cn (date-picker e o que ele usa: button, field, input, popover, spinner);
 │   │                           # o date-picker foi traduzido (pt-BR); cores ligadas às do app em index.css; `@/` = src/

@@ -3,12 +3,14 @@ import { CalendarDays, Check, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { formatDateRange, sameRange } from '../lib/agenda'
 import type { DateRange } from '../lib/agenda'
-import { fromISODate, toISODate, todayISO } from '../lib/dates'
+import { formatDateLong, formatDateShort, fromISODate, toISODate, todayISO } from '../lib/dates'
 import { cn } from '../lib/misc'
 import { DateRangePicker } from './ui/date-picker'
 import type { DateRangeValue } from './ui/date-picker'
 
 export type PeriodPreset = { label: string; range: (today: string) => DateRange }
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 const toValue = (r: DateRange): DateRangeValue => ({ from: fromISODate(r.start), to: fromISODate(r.end) })
 
@@ -16,7 +18,9 @@ const toValue = (r: DateRange): DateRangeValue => ({ from: fromISODate(r.start),
  * Período da agenda, no padrão do app: um botão como os outros da barra de filtros (o nome do atalho escolhido, ou as
  * datas) que abre um painel com os atalhos à esquerda — tocar num já aplica — e, ao lado, o calendário (o do
  * baseui-cn) para marcar início e fim, que só vale ao tocar em "Aplicar". No celular, os atalhos ficam numa faixa em
- * cima e o calendário mostra um mês.
+ * cima e o calendário mostra um mês. Como título (`variant="title"`, no header da agenda): só o nome em negrito e a
+ * setinha, sem o ícone do calendário, e o painel abre centralizado embaixo; um dia só mostra também a data ("Hoje, 31 de
+ * dez."; fora de hoje, amanhã e ontem, o dia da semana: "Quarta-feira, 24 de dezembro").
  */
 export function PeriodPicker({
   range,
@@ -24,6 +28,7 @@ export function PeriodPicker({
   onChange,
   months,
   className,
+  variant = 'field',
 }: {
   range: DateRange
   presets: PeriodPreset[]
@@ -32,13 +37,20 @@ export function PeriodPicker({
   months: number
   /** Classes do botão (ex.: o estilo dos botões da barra). */
   className?: string
+  variant?: 'field' | 'title'
 }) {
+  const title = variant === 'title'
   const today = todayISO()
   const [open, setOpen] = useState(false)
   // Datas marcadas no calendário (ainda não aplicadas); ao abrir, as da tela.
   const [draft, setDraft] = useState<DateRangeValue | undefined>(() => toValue(range))
   const current = presets.find((p) => sameRange(p.range(today), range))
-  const label = current?.label ?? formatDateRange(range)
+  const label =
+    title && range.start === range.end
+      ? current
+        ? `${current.label}, ${formatDateShort(range.start)}`
+        : capitalize(formatDateLong(range.start))
+      : (current?.label ?? formatDateRange(range))
   const complete = !!draft?.from && !!draft.to
   const draftRange = complete ? { start: toISODate(draft.from!), end: toISODate(draft.to!) } : null
 
@@ -53,15 +65,20 @@ export function PeriodPicker({
 
   return (
     <BasePopover.Root open={open} onOpenChange={openChange}>
-      <BasePopover.Trigger aria-label={`Período: ${label}`} className={cn(className, 'pr-2 data-popup-open:ring-2')}>
-        <CalendarDays size={14} className="shrink-0 text-(--theme-icon)" />
-        <span aria-live="polite">{label}</span>
-        <ChevronDown size={14} className="shrink-0 opacity-70" />
+      <BasePopover.Trigger
+        aria-label={`Período: ${label}`}
+        className={cn(className, !title && 'pr-2 data-popup-open:ring-2')}
+      >
+        {!title && <CalendarDays size={14} className="shrink-0 text-(--theme-icon)" />}
+        <span aria-live="polite" className={cn(title && 'min-w-0 truncate')}>
+          {label}
+        </span>
+        <ChevronDown size={title ? 16 : 14} className="shrink-0 opacity-70" />
       </BasePopover.Trigger>
       <BasePopover.Portal>
         <BasePopover.Positioner
           side="bottom"
-          align="start"
+          align={title ? 'center' : 'start'}
           sideOffset={6}
           collisionPadding={8}
           className="z-60 outline-none"
